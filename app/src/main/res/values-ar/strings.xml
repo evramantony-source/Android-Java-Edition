@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="debug_title">اختبار المحرك</string>
+    <string name="username">اسم المستخدم (بدون اتصال)</string>
+    <string name="username_invalid">من 3 إلى 16 حرفًا: حروف لاتينية وأرقام و _</string>
+    <string name="version">إصدار ماينكرافت</string>
+    <string name="renderer">المُصيِّر</string>
+    <string name="memory">الذاكرة (ميغابايت)</string>
+    <string name="install_and_launch">تثبيت وتشغيل</string>
+    <string name="unofficial_notice">نسخة غير رسمية. تحتوي على محرك التشغيل من Zalith Launcher 2 ‏(GPL-3.0)؛ غير تابعة لفريق Zalith Launcher.</string>
+    <string name="game_running">ماينكرافت قيد التشغيل</string>
+    <string name="keyboard">لوحة المفاتيح</string>
+    <string name="log">السجل</string>
+    <string name="share_log">مشاركة السجل</string>
+</resources>

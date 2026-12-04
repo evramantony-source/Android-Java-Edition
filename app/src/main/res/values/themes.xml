@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Verdant" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="android:windowBackground">@color/verdant_bg</item>
+        <item name="android:statusBarColor">@color/verdant_bg</item>
+        <item name="android:navigationBarColor">@color/verdant_bg</item>
+    </style>
+    <style name="Theme.Verdant.Game" parent="Theme.Verdant">
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowBackground">@android:color/black</item>
+    </style>
+    <color name="verdant_bg">#111315</color>
+    <color name="verdant_green">#2BD67B</color>
+</resources>

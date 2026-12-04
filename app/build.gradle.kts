@@ -1,0 +1,204 @@
+import com.android.build.api.variant.impl.VariantOutputImpl
+import com.android.build.gradle.tasks.MergeSourceSetFolders
+import groovy.json.JsonOutput
+import java.security.MessageDigest
+
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.hilt)
+}
+
+val appName = providers.gradleProperty("app_name").get()
+val appId = providers.gradleProperty("app_id").get()
+val appIdentifier = providers.gradleProperty("app_identifier").get()
+
+// ---- versioning: versionCode = CI run number, versionName = latest tag ---------------------
+val ciRunNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+val gitTag: String = runCatching {
+    providers.exec { commandLine("git", "describe", "--tags", "--abbrev=0") }.standardOutput.asText.get().trim()
+}.getOrNull()?.takeIf { it.isNotBlank() } ?: "v0.1.0"
+val shortSha: String = (System.getenv("GITHUB_SHA")?.take(7)) ?: runCatching {
+    providers.exec { commandLine("git", "rev-parse", "--short=7", "HEAD") }.standardOutput.asText.get().trim()
+}.getOrDefault("local")
+val versionNameValue = gitTag.removePrefix("v")
+
+// ---- signing: from CI secrets, else debug key (see docs/DECISIONS.md D-009) -----------------
+val keystoreFile = System.getenv("KEYSTORE_FILE")?.let { file(it) }?.takeIf { it.isFile }
+val hasReleaseKey = keystoreFile != null && !System.getenv("KEYSTORE_PASSWORD").isNullOrEmpty()
+
+android {
+    namespace = "dev.verdant.launcher"
+    compileSdk { version = release(libs.versions.compileSdk.get().toInt()) { minorApiLevel = 2 } }
+    ndkVersion = libs.versions.ndk.get()
+
+    defaultConfig {
+        applicationId = appId
+        minSdk = libs.versions.minSdk.get().toInt()
+        targetSdk = libs.versions.targetSdk.get().toInt()
+        versionCode = ciRunNumber
+        versionName = versionNameValue
+        manifestPlaceholders["app_name"] = appName
+        buildConfigField("String", "APP_NAME", "\"$appName\"")
+        buildConfigField("String", "APP_IDENTIFIER", "\"$appIdentifier\"")
+        buildConfigField("String", "GIT_SHA", "\"$shortSha\"")
+        buildConfigField("String", "MS_CLIENT_ID", "\"${System.getenv("MS_CLIENT_ID") ?: ""}\"")
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    signingConfigs {
+        if (hasReleaseKey) {
+            create("release") {
+                storeFile = keystoreFile
+                storePassword = System.getenv("KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("KEY_ALIAS")
+                keyPassword = System.getenv("KEY_PASSWORD")
+            }
+        }
+    }
+
+    flavorDimensions += "abi"
+    productFlavors {
+        create("arm64") {
+            dimension = "abi"
+            ndk { abiFilters += listOf("arm64-v8a") }
+        }
+        create("universal") {
+            dimension = "abi"
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64") }
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = if (hasReleaseKey) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
+        }
+        debug {
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+        }
+    }
+
+    packaging {
+        // The JVM dlopen()s renderer and runtime libraries by path: they must be extracted.
+        jniLibs {
+            useLegacyPackaging = true
+            pickFirsts += listOf("**/libbytehook.so", "**/libc++_shared.so")
+        }
+        resources { excludes += listOf("META-INF/{AL2.0,LGPL2.1}", "META-INF/versions/9/OSGI-INF/MANIFEST.MF") }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
+        warningsAsErrors = false
+    }
+    testOptions { unitTests.isReturnDefaultValues = true }
+}
+
+// ---- asset post-processing (port of Zalith Launcher 2's build logic, GPL-3.0) ---------------
+fun File.sha1Hex(): String {
+    val md = MessageDigest.getInstance("SHA-1")
+    inputStream().use { s -> val b = ByteArray(8192); while (true) { val n = s.read(b); if (n < 0) break; md.update(b, 0, n) } }
+    return md.digest().joinToString("") { "%02x".format(it) }
+}
+
+fun writeAssetManifest(assetsDir: File, component: String) {
+    val dir = File(assetsDir, component)
+    if (!dir.isDirectory) return
+    val files = dir.walkTopDown().filter { it.isFile }.map { it.relativeTo(dir).invariantSeparatorsPath }
+        .filter { it != "version" && it != "manifest.json" }.sorted()
+        .map { linkedMapOf("path" to it, "size" to File(dir, it).length(), "sha1" to File(dir, it).sha1Hex()) }.toList()
+    if (files.isEmpty()) return
+    File(dir, "manifest.json").writeText(
+        JsonOutput.prettyPrint(JsonOutput.toJson(linkedMapOf("formatVersion" to 1, "component" to component, "algorithm" to "SHA-1", "files" to files))) + "\n"
+    )
+}
+
+androidComponents {
+    onVariants { variant ->
+        val flavor = variant.productFlavors.firstOrNull { it.first == "abi" }?.second ?: "universal"
+        val abi = if (flavor == "arm64") "arm64-v8a" else null
+        val arch = if (flavor == "arm64") "arm64" else null
+        val variantName = variant.name.replaceFirstChar { it.uppercaseChar() }
+        afterEvaluate {
+            tasks.named("merge${variantName}Assets", MergeSourceSetFolders::class.java).configure {
+                inputs.property("abiFlavor", flavor)
+                doLast {
+                    val assetsDir = outputDir.get().asFile
+                    if (arch != null) {
+                        listOf("jre-8", "jre-17", "jre-21", "jre-25").forEach { jre ->
+                            File(assetsDir, "runtimes/$jre").listFiles()?.forEach {
+                                if (it.name != "version" && !it.name.contains("universal") && it.name != "bin-$arch.tar.xz") it.delete()
+                            }
+                        }
+                        File(assetsDir, "app_runtime/lwjgl").listFiles()?.forEach { v ->
+                            File(v, "natives").listFiles()?.forEach { d -> if (d.isDirectory && d.name != abi) d.deleteRecursively() }
+                        }
+                        File(assetsDir, "runtimes/jna").listFiles()?.forEach { v ->
+                            File(v, "natives").listFiles()?.forEach { d -> if (d.isDirectory && d.name != abi) d.deleteRecursively() }
+                        }
+                    }
+                    val components = mutableListOf("components/auth_libs", "components/caciocavallo", "components/caciocavallo17", "components/launcher", "runtimes/jna")
+                    File(assetsDir, "app_runtime/lwjgl").listFiles()?.filter { it.isDirectory }?.forEach { components += "app_runtime/lwjgl/${it.name}" }
+                    components.forEach { writeAssetManifest(assetsDir, it) }
+                }
+            }
+        }
+        variant.outputs.forEach { output ->
+            if (output is VariantOutputImpl) {
+                val signed = if (variant.buildType == "release" && !hasReleaseKey) "-unsigned-release" else ""
+                val type = if (variant.buildType == "debug") "-debug" else ""
+                output.outputFileName.set("$appIdentifier-$versionNameValue-$shortSha-$flavor$type$signed.apk")
+            }
+        }
+    }
+}
+
+dependencies {
+    implementation(project(":core"))
+    implementation(project(":engine"))
+    // Engine natives and assets: renderers, OpenAL, SDL, LWJGL natives (pinned Zalith Launcher 2 submodule).
+    implementation(fileTree(mapOf("dir" to rootProject.file("third_party/zalith/ZalithLauncher/libs"), "include" to listOf("*.aar"))))
+    implementation(project(":ui"))
+    implementation(project(":feature-accounts"))
+    implementation(project(":feature-instances"))
+    implementation(project(":feature-browse"))
+    implementation(project(":feature-controls"))
+    implementation(project(":feature-settings"))
+    implementation(project(":feature-diagnostics"))
+
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.appcompat)
+    implementation(libs.material)
+    implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.activity.compose)
+    implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.androidx.ui)
+    implementation(libs.androidx.ui.graphics)
+    implementation(libs.androidx.ui.tooling.preview)
+    debugImplementation(libs.androidx.ui.tooling)
+    implementation(libs.androidx.material3)
+    implementation(libs.androidx.material.icons.core)
+    implementation(libs.androidx.hilt.navigation.compose)
+    implementation(libs.dagger.hilt.android)
+    ksp(libs.dagger.hilt.compiler)
+    implementation(libs.kotlinx.serialization.json)
+
+    testImplementation(libs.junit)
+}

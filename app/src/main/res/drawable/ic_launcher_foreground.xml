@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Original icon: a leaf on an isometric cube. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#1E8F55" android:pathData="M54,30 L76,42 L76,66 L54,78 L32,66 L32,42 Z"/>
+    <path android:fillColor="#2BD67B" android:pathData="M54,30 L76,42 L54,54 L32,42 Z"/>
+    <path android:fillColor="#17734A" android:pathData="M54,54 L76,42 L76,66 L54,78 Z"/>
+    <path android:fillColor="#E9FFF2" android:pathData="M46,50 C46,40 58,36 64,36 C64,44 60,56 50,56 C49,56 47.5,55.5 46.5,54.8 L42,60 L40.5,58.6 L45,53.5 C45.4,52.5 46,51.4 46,50 Z"/>
+</vector>

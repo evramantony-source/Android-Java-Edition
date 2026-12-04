@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="debug_title">Engine test</string>
+    <string name="username">Offline username</string>
+    <string name="username_invalid">3–16 characters: letters, numbers and _</string>
+    <string name="version">Minecraft version</string>
+    <string name="renderer">Renderer</string>
+    <string name="memory">Memory (MB)</string>
+    <string name="install_and_launch">Install &amp; launch</string>
+    <string name="unofficial_notice">Unofficial build. Contains the launch engine of Zalith Launcher 2 (GPL-3.0); not affiliated with the Zalith Launcher team.</string>
+    <string name="game_running">Minecraft is running</string>
+    <string name="keyboard">Keyboard</string>
+    <string name="log">Log</string>
+    <string name="share_log">Share log</string>
+</resources>
