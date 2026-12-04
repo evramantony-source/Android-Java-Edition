@@ -45,6 +45,8 @@ android {
         buildConfigField("String", "APP_IDENTIFIER", "\"$appIdentifier\"")
         buildConfigField("String", "GIT_SHA", "\"$shortSha\"")
         buildConfigField("String", "MS_CLIENT_ID", "\"${System.getenv("MS_CLIENT_ID") ?: ""}\"")
+        // Optional; without it Browse offers Modrinth only. CurseForge keys contain "$", which is fine in a Java string.
+        buildConfigField("String", "CURSEFORGE_API_KEY", "\"${(System.getenv("CURSEFORGE_API_KEY") ?: "").replace("\\", "\\\\").replace("\"", "\\\"")}\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

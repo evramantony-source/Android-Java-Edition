@@ -29,6 +29,9 @@ object Mirrors {
         "https://maven.neoforged.net/releases/" to "https://bmclapi2.bangbang93.com/maven/",
         "https://maven.fabricmc.net/" to "https://bmclapi2.bangbang93.com/maven/",
         "https://meta.fabricmc.net/" to "https://bmclapi2.bangbang93.com/fabric-meta/",
+        // MCIM mirror of Modrinth (no API key is involved, so nothing secret leaves the app).
+        "https://api.modrinth.com/" to "https://mod.mcimirror.top/modrinth/",
+        "https://cdn.modrinth.com/" to "https://mod.mcimirror.top/",
     )
 
     private fun map(url: String, table: List<Pair<String, String>>): String? =

@@ -74,7 +74,7 @@ object InstanceFiles {
     }
 
     fun safeName(name: String): String =
-        name.substringAfterLast('/').substringAfterLast('\\').replace(Regex("[\\u0000-\\u001f:*?\"<>|]"), "_").trim().ifEmpty { "file" }.take(120)
+        name.substringAfterLast('/').substringAfterLast('\\').replace(Regex("[\\u0000-\\u001f:*?\"<>|]"), "_").trim().take(120).takeUnless { it.isEmpty() || it == "." || it == ".." } ?: "file"
 
     fun worlds(gameDir: File): List<WorldInfo> =
         File(gameDir, "saves").listFiles().orEmpty().filter { it.isDirectory && File(it, "level.dat").isFile }.map(::world).sortedByDescending { it.lastPlayed }

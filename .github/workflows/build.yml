@@ -12,6 +12,7 @@ on:
       KEY_ALIAS: { required: false }
       KEY_PASSWORD: { required: false }
       MS_CLIENT_ID: { required: false }
+      CURSEFORGE_API_KEY: { required: false }
 
 concurrency:
   group: build-${{ github.ref }}
@@ -27,6 +28,7 @@ jobs:
     env:
       NDK_VERSION: "25.2.9519653"
       MS_CLIENT_ID: ${{ secrets.MS_CLIENT_ID }}
+      CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
       KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
       KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
       KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}

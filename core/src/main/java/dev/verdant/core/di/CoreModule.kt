@@ -82,6 +82,22 @@ object CoreModule {
     }
 
     @Provides @Singleton
+    fun contentSources(@Named("curseforgeKey") cfKey: String): dev.verdant.core.content.ContentSources =
+        dev.verdant.core.content.ContentSources(
+            dev.verdant.core.content.ModrinthSource(),
+            cfKey.takeIf { it.isNotBlank() }?.let { dev.verdant.core.content.CurseForgeSource(it) },
+        )
+
+    @Provides @Singleton
+    fun contentInstaller(sources: dev.verdant.core.content.ContentSources) = dev.verdant.core.content.ContentInstaller(sources)
+
+    @Provides @Singleton
+    fun modpackInstaller(
+        paths: LauncherPaths, instances: dev.verdant.core.repo.InstanceRepository,
+        sources: dev.verdant.core.content.ContentSources, games: dev.verdant.core.install.GameInstaller,
+    ) = dev.verdant.core.content.modpack.ModpackInstaller(paths, instances, sources, games)
+
+    @Provides @Singleton
     fun catalog(installer: VanillaInstaller, @ApplicationContext ctx: Context): VersionCatalog =
         VersionCatalog(installer, { assetOrNull(ctx, "game/unlist_versions.json") }, { assetOrNull(ctx, "game/version-alias.csv") })
 

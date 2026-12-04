@@ -30,4 +30,7 @@ object AppModule {
 
     /** Azure application (client) ID from the MS_CLIENT_ID CI secret; empty disables Microsoft sign-in. */
     @Provides @Named("msClientId") fun msClientId(): String = BuildConfig.MS_CLIENT_ID
+
+    /** CurseForge API key from the CURSEFORGE_API_KEY CI secret; empty hides CurseForge in Browse. */
+    @Provides @Named("curseforgeKey") fun curseforgeKey(): String = BuildConfig.CURSEFORGE_API_KEY
 }
