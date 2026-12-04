@@ -8,19 +8,20 @@ Legend: ✅ verified working · ❌ verified failing · ⚠️ works with issues
 
 ## Automated (CI)
 
-| Check | Phase 1 | Phase 2 | Phase 3 |
-|---|---|---|---|
-| `./gradlew lint test assembleRelease` | Passed locally and on GitHub Actions (run 47381694548) | Passed locally and on GitHub Actions (run 47386546001) | See the Phase 3 report; the Build workflow run for the commit is the record |
-| Unit tests: offline UUID/name rules, Maven paths, library rules and replacements, official-only URLs, download retry/fallback/SHA-1 verification, version ordering, argument splitting | 22 tests, all passing | Still passing | Still passing |
-| Unit tests: Microsoft device-code flow (pending, slow_down, XBL→XSTS→Minecraft chain, XErr messages, game not owned, client ID not approved, expired refresh token, no client ID), authlib-injector (ALI header, character choice and binding, wrong password, validate), nide8auth IDs, instances (create, unique ids, fixed id, rename, pin order, duplicate, delete, play time, isolation, corrupt JSON), settings (defaults, persistence, corrupt data), PNG skin size, offline skin server (signed textures verify with the served key, slim/classic metadata, name lookup, unknown players) | — | 54 tests, all passing |
-| Unit tests: NBT reader (level.dat, servers.dat, gzip), instance files (enable/disable, import naming, worlds, servers, logs), task queue (progress, failure, cancel before start), library sort and grouping, launcher log (writing, retention), cape sizes | — | — | All passing |
-| APK contains every native library and engine asset upstream ships (39 `.so` for arm64, 4 JREs, LWJGL 3.3.3/3.4.1, components with SHA-1 manifests) | Checked by listing the APK | Unchanged | Unchanged |
+| Check | Phase 1 | Phase 2 | Phase 3 | Phase 4 |
+|---|---|---|---|---|
+| `./gradlew lint test assembleRelease` | Passed locally and on GitHub Actions (run 47381694548) | Passed locally and on GitHub Actions (run 47386546001) | Passed locally and on GitHub Actions (run 47395506431) | Passed locally. The Build workflow run for the Phase 4 commit is the record |
+| Unit tests: offline UUID/name rules, Maven paths, library rules and replacements, official-only URLs, download retry/fallback/SHA-1 verification, version ordering, argument splitting | 22 tests, all passing | Still passing | Still passing | Still passing |
+| Unit tests: Microsoft device-code flow (pending, slow_down, XBL→XSTS→Minecraft chain, XErr messages, game not owned, client ID not approved, expired refresh token, no client ID), authlib-injector (ALI header, character choice and binding, wrong password, validate), nide8auth IDs, instances (create, unique ids, fixed id, rename, pin order, duplicate, delete, play time, isolation, corrupt JSON), settings (defaults, persistence, corrupt data), PNG skin size, offline skin server (signed textures verify with the served key, slim/classic metadata, name lookup, unknown players) | — | 54 tests, all passing | Still passing | Still passing |
+| Unit tests: NBT reader (level.dat, servers.dat, gzip), instance files (enable/disable, import naming, worlds, servers, logs), task queue (progress, failure, cancel before start), library sort and grouping, launcher log (writing, retention), cape sizes | — | — | All passing | Still passing |
+| APK contains every native library and engine asset upstream ships (39 `.so` for arm64, 4 JREs, LWJGL 3.3.3/3.4.1, components with SHA-1 manifests) | Checked by listing the APK | Unchanged | Unchanged | Unchanged |
+| Unit tests: loader version lists (Fabric, Quilt, Forge, NeoForge Maven metadata, stable/recommended, NeoForge for 1.20.1, version order), Maven `.sha1` checks (download, offline cache, mismatch refused), Modrinth and CurseForge request building and parsing (facets, loader ids, sort, paging limits, dependencies, SHA-1), install plans (required dependencies, already installed, SHA-1 refused), modpack formats (`.mrpack`, CurseForge, MultiMC, MCBBS, format detection, zip-slip paths), mod metadata (fabric.mod.json, quilt.mod.json, mods.toml, mcmod.info), OptiFine download page parsing, world zip import, data packs, favourites, open-by-ID parsing, Markdown rendering | — | — | — | All passing |
 
 ## Launch matrix (device)
 
 Fill in device, SoC/GPU and Android version for each run. From Phase 3 on, launch vanilla rows from
 an instance's **Play** button. The debug screen is still under Settings → Diagnostics. Loader rows
-become testable in Phase 4.
+L1–L10 are testable from Phase 4 (steps P4-1 to P4-6).
 
 | # | Minecraft | Java (auto) | Loader / content | MobileGlues | Krypton Wrapper | GL4ES | Kopper Zink | VirGL | Freedreno | Panfrost |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -29,10 +30,16 @@ become testable in Phase 4.
 | M3 | 1.16.5 | 8 | vanilla | Not verified | Not verified | Not verified | Not verified | Not verified | Not verified | Not verified |
 | M4 | 1.12.2 | 8 | vanilla | Not verified | Not verified | Not verified | Not verified | Not verified | Not verified | Not verified |
 | M5 | latest release | 21+ | vanilla | Not verified | Not verified | — (max 1.21.4) | Not verified | Not verified | Not verified | — (max 1.21.4) |
-| L1 | 1.21.x | 21 | Fabric + Sodium | Phase 4 | | | | | | |
-| L2 | 1.20.1 | 17 | Forge, 50+ mods | Phase 4 | | | | | | |
-| L3 | 1.21.x | 21 | NeoForge | Phase 4 | | | | | | |
-| L4 | 1.21.x | 21 | Fabric + Iris + a shader pack | Phase 4 | | | | | | |
+| L1 | 1.21.x | 21 | Fabric + Sodium | Not verified | Not verified | Not verified | Not verified | Not verified | Not verified | Not verified |
+| L2 | 1.20.1 | 17 | Forge, 50+ mods (modpack) | Not verified | Not verified | Not verified | Not verified | Not verified | Not verified | Not verified |
+| L3 | 1.21.1 | 21 | NeoForge | Not verified | Not verified | Not verified | Not verified | Not verified | Not verified | Not verified |
+| L4 | 1.21.x | 21 | Fabric + Iris + a shader pack | Not verified | Not verified | Not verified | Not verified | Not verified | Not verified | Not verified |
+| L5 | 1.20.1 | 17 | Quilt + Fabric API | Not verified | Not verified | Not verified | Not verified | Not verified | Not verified | Not verified |
+| L6 | 1.8.9 | 8 | Legacy Fabric | Not verified | Not verified | Not verified | Not verified | Not verified | Not verified | Not verified |
+| L7 | 1.12.2 | 8 | Forge | Not verified | Not verified | Not verified | Not verified | Not verified | Not verified | Not verified |
+| L8 | 1.16.5 | 8 | Forge | Not verified | Not verified | Not verified | Not verified | Not verified | Not verified | Not verified |
+| L9 | 1.20.1 | 17 | OptiFine on its own | Not verified | Not verified | Not verified | Not verified | Not verified | Not verified | Not verified |
+| L10 | 1.20.1 | 17 | Forge + OptiFine as a mod | Not verified | Not verified | Not verified | Not verified | Not verified | Not verified | Not verified |
 
 Device results:
 
@@ -369,13 +376,168 @@ run **over** the Phase 2 app. Accounts, settings and downloaded game files are k
 Reply with pass or fail for each P3 test, plus the device details listed under "What to send back".
 Launch rows in the matrix stay **Not verified** until you report them.
 
+## Phase 4 manual test steps
+
+Install the `apk-arm64-v8a` APK from the Phase 4 Build run over the Phase 3 one; your accounts and
+instances stay. A loader (Fabric, Forge and the rest) downloads the first time you press **Play** or
+**Repair**, so the first start of a modded instance takes longer. Forge and NeoForge then run their
+installer, which can take several minutes on a phone. The task panel (top bar) shows each step.
+
+Use **MobileGlues** for the loader rows unless a step says otherwise, then repeat a row with the other
+renderers if you have time. Matrix rows L1–L10 cover these tests.
+
+### P4-1: Fabric + Sodium (matrix L1)
+1. **Library → Create instance**: latest 1.21.x, loader **Fabric**, newest loader version. Leave
+   **Install Fabric API** on. Tap **Create**.
+   **Expected:** the instance appears at once. The task panel shows "Installing Fabric API" and
+   finishes. The instance's **Content → Mods** lists Fabric API with its icon and version.
+2. Tap **Browse** in the Content tab. **Expected:** Browse opens on **Mods**, with a bar saying it installs to
+   this instance and only shows content for its version and loader.
+3. Search `Sodium` and tap **Install** on Sodium, then **Install** in the dialog.
+   **Expected:** the dialog names Sodium's version. Once the task ends, the button reads
+   **Installed**, and the instance lists Sodium.
+4. Go back to the instance and tap **Play**.
+   **Expected:** the task panel shows the Fabric loader downloading, then the game starts. F3 shows
+   `fabric` next to the version (top left). **Options → Video Settings** opens Sodium's settings
+   screen.
+
+### P4-2: Forge 1.20.1 with 50+ mods (matrix L2)
+1. If the phone has 8 GB of RAM or more, set **Settings → Java → Memory** (or the instance's
+   memory) to 4096 MB first.
+2. **Browse → Modpacks**. Open **Filters** and pick game version **1.20.1** and loader **Forge**.
+   Choose a pack with 50–150 mods. The pack page's description usually gives the count. Avoid
+   packs with several hundred mods on a phone.
+3. Tap **Install**. **Expected:** "Installs as a new instance". The task panel shows the pack's
+   files downloading, then "Installing Minecraft 1.20.1", then the Forge installer steps. A new
+   instance named after the pack appears in **Library**.
+4. Tap **Play**. **Expected:** Forge's loading screen with a progress bar, then the main menu. The
+   **Mods** button lists all the pack's mods (50+). Write down how long the first start took.
+
+### P4-3: NeoForge (matrix L3)
+1. Create an instance: **1.21.1**, loader **NeoForge**, newest version. Tap **Create**, then **Play**.
+   **Expected:** the NeoForge installer steps run in the task panel, then the game starts. The main
+   menu's bottom-left corner names NeoForge and its version, and there's a **Mods** button.
+
+### P4-4: Iris + shader pack (matrix L4)
+1. Create a Fabric instance for latest 1.21.x (Fabric API on). **Browse** (Content tab), search `Iris`
+   and tap **Install**.
+   **Expected:** the dialog says Sodium is installed with it as a required dependency, unless it's
+   already there.
+2. Switch the type pill to **Shaders**, search `Complementary` (or `BSL`) and tap **Install**.
+   **Expected:** the pack goes to the instance's **Content → Shader packs**.
+3. **Play**, then **Options → Video Settings → Shader Packs**, and pick the pack.
+   **Expected:** the world renders with shadows and the shader's lighting. Note the FPS (F3) and the
+   renderer. A renderer that can't run shaders is a result to record, not a launcher bug.
+
+### P4-5: Quilt, Legacy Fabric, older Forge (matrix L5–L8)
+For each row, create the instance, tap **Play**, and check that the main menu appears:
+- **L5:** 1.20.1 **Quilt** with **Install Fabric API** on. **Expected:** F3 shows `quilt`.
+- **L6:** 1.8.9 **Legacy Fabric**. **Expected:** the main menu appears (Java 8 chosen automatically).
+- **L7:** 1.12.2 **Forge**, the recommended build. **Expected:** the installer runs, then Forge's
+  1.12.2 loading screen, then the menu with **Mods**.
+- **L8:** 1.16.5 **Forge**. **Expected:** as L7.
+
+### P4-6: OptiFine (matrix L9, L10)
+1. **L9, OptiFine on its own:** create a **1.20.1** instance with loader **OptiFine** and the newest
+   build, then **Play**.
+   **Expected:** the task panel shows OptiFine downloading from optifine.net, then "Running OptiFine's
+   patcher", then the game starts. **Options → Video Settings** has OptiFine's pages (**Shaders…**,
+   **Quality…**, **Performance…**).
+2. **L10, OptiFine with Forge:** open a **Forge 1.20.1** instance. In **Content → Mods** tap
+   **Add OptiFine** and pick a build.
+   **Expected:** the OptiFine jar appears in the mod list. The picker says which Forge version the
+   build needs. On **Play**, Forge's **Mods** list shows OptiFine and the OptiFine video settings
+   appear. If the Forge version doesn't suit the build, the game stops with a crash screen. Record
+   that, and the Forge version, as the result.
+
+### P4-7: Browse
+1. Open **Browse** from the navigation. Tap each type pill (**Modpacks**, **Mods**, **Resource
+   packs**, **Data packs**, **Shaders**).
+   **Expected:** each shows popular projects with icon, name, author, summary, downloads and
+   follows.
+2. Search `map`, change **Sort** (Relevance, Downloads, Follows, Newest, Updated), and set
+   **Filters** (game version, loader, two categories).
+   **Expected:** results change to match and the filter button shows a count. **Clear all** resets
+   it.
+3. Scroll to the bottom. **Expected:** more results load until there are no more.
+4. Open a project. **Expected:** header with icon, author, downloads, followers and links. The
+   **Description** tab shows the formatted text with images. **Versions** lists versions with
+   Release/Beta/Alpha badges and game versions. **Gallery** shows images, when there are any.
+5. Turn on airplane mode and search.
+   **Expected:** an error message with **Retry** instead of an empty list. Retry works once you're
+   back online.
+
+### P4-8: Dependencies
+1. Create a Fabric 1.21.x instance with **Install Fabric API** off. **Browse** (Content tab), search
+   `Mod Menu`, tap **Install**.
+   **Expected:** the dialog lists Fabric API as installed with it. Both appear in the instance.
+2. Install Mod Menu again. **Expected:** the button reads **Installed**. The dialog says this version
+   is already installed.
+
+### P4-9: CurseForge (only if the build has `CURSEFORGE_API_KEY`)
+1. In **Browse**, the platform pills show **Modrinth** and **CurseForge**. Pick **CurseForge** and
+   search `Just Enough Items` from a Forge 1.20.1 instance's **Browse** (Content tab).
+   **Expected:** results from CurseForge. **Install** adds JEI to the instance.
+2. Without the key, **Expected:** only Modrinth is offered.
+3. If a CurseForge pack includes a file whose author blocks downloads from other apps,
+   **Expected:** after the install, the instance shows **N files need a manual download** with
+   **Open page**. Download the file in your browser and add it with **Content → Add from file**. The card
+   disappears once the file is there.
+
+### P4-10: Import a modpack from a file
+For each file you can get, tap the **upload** icon at the top of **Library** and choose it:
+1. A `.mrpack` downloaded from modrinth.com in your browser.
+2. A CurseForge modpack `.zip` downloaded from curseforge.com.
+3. A MultiMC or Prism Launcher instance `.zip`, exported from a computer.
+4. An MCBBS modpack `.zip` (has `mcbbs.packmeta` inside), if you have one.
+
+**Expected:** the task panel shows the import. A new instance appears with the pack's name, version
+and loader, and **Play** starts it. A file that isn't a modpack shows "This file isn't a modpack
+the launcher can read."
+
+### P4-11: Export and re-import
+1. On a modded instance, open the **⋮** menu → **Export** → **Modrinth pack (.mrpack)**. Enter a version,
+   leave **Include worlds** off, and save.
+   **Expected:** a `.mrpack` file where you saved it. Importing it (P4-10) gives an instance with the
+   same mods and config.
+2. Do the same with **Full backup (.zip)** and **Include worlds** on.
+   **Expected:** the import includes the worlds as well.
+
+### P4-12: Worlds, data packs and screenshots
+1. **Worlds → Import world**, choose a `.zip` of a world.
+   **Expected:** the world appears in the list. A name that's already taken gets a number added.
+2. On a world, tap the **data packs** button. Add a data pack `.zip`, turn it off and on, then delete
+   it. **Expected:** the list follows each change.
+3. **Browse → Data packs**, install one from an instance.
+   **Expected:** you're asked which world, and it appears in that world's data packs.
+4. In game, press F2 (or the screenshot key) a few times, then quit.
+   **Expected:** **Screenshots** shows them in a grid. **Share** opens the share sheet with the image
+   and **Delete** removes it.
+
+### P4-13: Content details
+1. Add a Fabric or Forge mod `.jar` from your phone with **Content → Add from file**.
+   **Expected:** the row shows the mod's own name, version and icon, not only the file name.
+2. Delete a mod installed from Browse, then find it in **Browse** (Content tab).
+   **Expected:** the button reads **Install** again.
+
+### P4-14: Favourites and open by ID
+1. On a mod's page, tap the **heart** (top bar). **Expected:** it fills. In **Browse → Mods**, the
+   **Favourites** pill lists the mod. Tapping the heart again removes it from the list.
+2. **Browse → ⋮ → Open by ID or link**, enter `AANobbMI`.
+   **Expected:** Sodium's page opens. `https://modrinth.com/mod/iris` opens Iris. With a CurseForge
+   key, `238222` with **CurseForge** opens Just Enough Items.
+3. Enter `not a project`. **Expected:** "No project with that ID or link".
+
+Reply with pass or fail for each P4 test and fill in matrix rows L1–L10 for each renderer you tried.
+Include the device details listed under "What to send back".
+
 ## What to send back
 
 For each test: **pass/fail**, phone model, Android version, the renderer used, and on failure:
 - a screenshot, and
-- the log files from `Android/data/dev.verdant.launcher/files/instances/debug-<version>/logs/`
-  (`launcher_latest.log` and `latest.log`). On Android 11+ the easiest way to get them is the
-  **Share log** button on the debug screen. Over USB:
+- the log files: on the crash screen, or the instance's **Logs** tab, tap **Share log**. They are
+  `launcher_latest.log` and `latest.log` in the instance's `logs/` folder. For a loader that fails
+  to install, also send **Settings → Diagnostics → Launcher logs**. Over USB:
   `adb pull /sdcard/Android/data/dev.verdant.launcher/files/instances/ ./verdant-logs`.
 
 Results are recorded in the tables above. A launch stays **Not verified** until you report it.

@@ -68,6 +68,7 @@ Add each of these:
 | `KEY_ALIAS` | `verdant` (or the alias you chose) |
 | `KEY_PASSWORD` | the same password again |
 | `MS_CLIENT_ID` | *optional*: an Azure application (client) ID for Microsoft login (see below) |
+| `CURSEFORGE_API_KEY` | *optional*: a CurseForge API key, which turns on CurseForge in Browse (see below) |
 
 Or, with the GitHub CLI from the folder that holds the files:
 
@@ -77,6 +78,7 @@ gh secret set KEYSTORE_PASSWORD      # prompts for the value
 gh secret set KEY_ALIAS --body verdant
 gh secret set KEY_PASSWORD           # prompts for the value
 gh secret set MS_CLIENT_ID           # optional
+gh secret set CURSEFORGE_API_KEY     # optional
 ```
 
 You can delete `verdant-release.jks.b64` afterwards. Keep the `.jks` file backed up somewhere private.
@@ -90,6 +92,18 @@ Offline accounts work without this. To enable Microsoft sign-in:
 3. Request Minecraft API access for the app through Microsoft's official form. Until Microsoft approves
    it, sign-in fails at the Minecraft step with a clear message.
 4. Copy the **Application (client) ID** into the `MS_CLIENT_ID` secret.
+
+### CurseForge API key (optional)
+
+Modrinth needs no key. Without a CurseForge key, Browse offers Modrinth only and CurseForge modpacks
+can't be imported. To turn CurseForge on:
+1. Sign in at the CurseForge for Studios console (console.curseforge.com) and create an API key. You
+   must accept CurseForge's API terms.
+2. Put the key in the `CURSEFORGE_API_KEY` secret.
+
+The key is built into the APK, so anyone who unpacks the APK can read it. The app sends it only to
+`api.curseforge.com`, never through a mirror (DECISIONS D-036). Revoke it in the console if it leaks.
+Builds from forks and pull requests don't get repository secrets, so they have no CurseForge.
 
 ## 3. Download an APK
 

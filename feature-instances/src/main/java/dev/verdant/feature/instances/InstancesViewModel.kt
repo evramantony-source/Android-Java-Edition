@@ -31,6 +31,9 @@ class InstancesViewModel @Inject constructor(
     private val repo: InstanceRepository,
     private val settings: SettingsRepository,
     val launcher: LaunchController,
+    @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
+    private val modpacks: dev.verdant.core.content.modpack.ModpackInstaller,
+    private val tasks: dev.verdant.core.tasks.TaskQueue,
 ) : ViewModel() {
     val instances: StateFlow<List<Instance>> = repo.instances
     private val _library = MutableStateFlow(LibraryUi())
@@ -63,6 +66,29 @@ class InstancesViewModel @Inject constructor(
     fun pin(i: Instance) = viewModelScope.launch { repo.setPinned(i.id, !i.pinned) }
     fun duplicate(i: Instance, name: String) = viewModelScope.launch { repo.duplicate(i.id, name) }
     fun delete(i: Instance) = viewModelScope.launch { repo.delete(i.id) }
+
+    /**
+     * Imports a modpack (.mrpack, CurseForge zip, MultiMC/Prism zip) or a launcher export as a
+     * new instance. Runs as a task so it continues if the user leaves the page.
+     */
+    fun importPack(uri: android.net.Uri) {
+        val name = context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+            if (c.moveToFirst()) c.getString(0) else null
+        } ?: "modpack.zip"
+        tasks.run("Importing $name") { h ->
+            val tmp = java.io.File(context.cacheDir, "import/" + dev.verdant.core.repo.InstanceFiles.safeName(name)).apply { parentFile?.mkdirs() }
+            try {
+                h.update("Reading $name")
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    (context.contentResolver.openInputStream(uri) ?: error("Couldn't open the file.")).use { i -> tmp.outputStream().use { i.copyTo(it) } }
+                }
+                val r = modpacks.install(tmp) { stage, p -> h.update(stage, p) }
+                if (r.manual.isEmpty()) "Created ${r.instance.name}" else "Created ${r.instance.name}; ${r.manual.size} files must be downloaded by hand (see the instance)"
+            } finally {
+                tmp.delete()
+            }
+        }
+    }
 
     companion object {
         fun filterSortGroup(list: List<Instance>, ui: LibraryUi, other: String): List<Pair<String?, List<Instance>>> {

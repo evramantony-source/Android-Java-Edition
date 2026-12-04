@@ -11,7 +11,7 @@ import java.io.File
 
 /** Shares files (logs, crash reports) through the system share sheet via the app's FileProvider. */
 object Share {
-    fun files(context: Context, files: List<File>, subject: String, emptyMessage: String) {
+    fun files(context: Context, files: List<File>, subject: String, emptyMessage: String, mime: String = "text/plain") {
         val existing = files.filter { it.isFile && it.length() > 0 }
         if (existing.isEmpty()) { Toast.makeText(context, emptyMessage, Toast.LENGTH_LONG).show(); return }
         val authority = context.packageName + ".files"
@@ -19,7 +19,7 @@ object Share {
             Toast.makeText(context, it.message ?: "Can't share files from this storage location.", Toast.LENGTH_LONG).show(); return
         }
         val send = Intent(if (uris.size == 1) Intent.ACTION_SEND else Intent.ACTION_SEND_MULTIPLE).apply {
-            type = "text/plain"
+            type = mime
             if (uris.size == 1) putExtra(Intent.EXTRA_STREAM, uris[0]) else putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
             putExtra(Intent.EXTRA_SUBJECT, subject)
             clipData = ClipData.newRawUri("file", uris[0]).also { c -> uris.drop(1).forEach { c.addItem(ClipData.Item(it)) } }

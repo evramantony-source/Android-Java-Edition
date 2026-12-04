@@ -70,13 +70,18 @@ object CoreModule {
     }
 
     @Provides @Singleton
+    fun optiFine(paths: LauncherPaths, installer: VanillaInstaller, runner: dev.verdant.core.install.loader.JavaRunner) =
+        dev.verdant.core.install.loader.OptiFineProvider(paths, installer, runner)
+
+    @Provides @Singleton
     fun gameInstaller(
         paths: LauncherPaths, installer: VanillaInstaller, instances: dev.verdant.core.repo.InstanceRepository,
-        runner: dev.verdant.core.install.loader.JavaRunner,
+        runner: dev.verdant.core.install.loader.JavaRunner, optiFine: dev.verdant.core.install.loader.OptiFineProvider,
     ): dev.verdant.core.install.GameInstaller {
         val providers = buildMap<LoaderType, LoaderProvider> {
             listOf(LoaderType.FABRIC, LoaderType.QUILT, LoaderType.LEGACY_FABRIC).forEach { put(it, FabricLikeProvider(it, paths)) }
             listOf(LoaderType.FORGE, LoaderType.NEOFORGE).forEach { put(it, ForgeLikeProvider(it, paths, installer, runner)) }
+            put(LoaderType.OPTIFINE, optiFine)
         }
         return dev.verdant.core.install.GameInstaller(paths, installer, instances, providers)
     }
@@ -96,6 +101,9 @@ object CoreModule {
         paths: LauncherPaths, instances: dev.verdant.core.repo.InstanceRepository,
         sources: dev.verdant.core.content.ContentSources, games: dev.verdant.core.install.GameInstaller,
     ) = dev.verdant.core.content.modpack.ModpackInstaller(paths, instances, sources, games)
+
+    @Provides @Singleton
+    fun favorites(paths: LauncherPaths) = dev.verdant.core.content.FavoritesStore(java.io.File(paths.root, "favorites.json"))
 
     @Provides @Singleton
     fun catalog(installer: VanillaInstaller, @ApplicationContext ctx: Context): VersionCatalog =

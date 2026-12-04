@@ -5,6 +5,13 @@ import androidx.compose.material.icons.automirrored.rounded.Article
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.automirrored.rounded.ViewList
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.FilterList
+import androidx.compose.material.icons.rounded.DataObject
+import androidx.compose.material.icons.rounded.Inventory2
+import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.Photo
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -98,4 +105,11 @@ object Icons {
     val Upload = M.Rounded.Upload
     val Library = M.Rounded.ViewModule
     val Warning = M.Rounded.Warning
+    val Heart = M.Rounded.Favorite
+    val HeartOutline = M.Rounded.FavoriteBorder
+    val Filter = M.Rounded.FilterList
+    val DataPacks = M.Rounded.DataObject
+    val Modpacks = M.Rounded.Inventory2
+    val Link = M.Rounded.Link
+    val Screenshot = M.Rounded.Photo
 }

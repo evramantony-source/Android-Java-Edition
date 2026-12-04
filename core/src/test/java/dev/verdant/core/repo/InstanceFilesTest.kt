@@ -69,4 +69,32 @@ class InstanceFilesTest {
         assertEquals("zipped", InstanceFiles.readLog(File(tmp.root, "logs/2024-01-01-1.log.gz")))
         assertFalse(InstanceFiles.readLog(File(tmp.root, "crash-reports/crash-1.txt")).isEmpty())
     }
+
+    private fun zip(entries: Map<String, String>): File {
+        val f = File(tmp.root, "w${entries.hashCode()}.zip")
+        java.util.zip.ZipOutputStream(f.outputStream()).use { z -> entries.forEach { (n, t) -> z.putNextEntry(java.util.zip.ZipEntry(n)); z.write(t.toByteArray()); z.closeEntry() } }
+        return f
+    }
+
+    @Test fun importsWorldZips() {
+        val game = tmp.newFolder("gw")
+        val w1 = InstanceFiles.importWorld(game, zip(mapOf("My World/level.dat" to "x", "My World/region/r.0.0.mca" to "y")), "dl.zip")
+        assertEquals("My World", w1.name)
+        assertTrue(File(w1, "region/r.0.0.mca").isFile)
+        val w2 = InstanceFiles.importWorld(game, zip(mapOf("level.dat" to "x")), "Flat.zip")
+        assertEquals("Flat", w2.name)
+        val w3 = InstanceFiles.importWorld(game, zip(mapOf("My World/level.dat" to "z")), "again.zip")
+        assertEquals("My World (2)", w3.name)
+        try { InstanceFiles.importWorld(game, zip(mapOf("readme.txt" to "no")), "x.zip"); fail() } catch (_: IllegalArgumentException) {}
+        try { InstanceFiles.importWorld(game, zip(mapOf("level.dat" to "x", "../../evil" to "x")), "e.zip"); fail() } catch (_: IllegalArgumentException) {}
+        assertFalse(File(game, "evil").exists())
+    }
+
+    @Test fun datapacksLiveInWorlds() {
+        val world = tmp.newFolder("gd", "saves", "W")
+        File(world, "datapacks").mkdirs()
+        File(world, "datapacks/pack.zip").writeText("z")
+        File(world, "datapacks/folder").mkdirs()
+        assertEquals(2, InstanceFiles.content(world, ContentKind.DATAPACKS).size)
+    }
 }

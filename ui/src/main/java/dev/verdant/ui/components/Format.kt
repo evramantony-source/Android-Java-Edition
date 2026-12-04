@@ -25,3 +25,7 @@ fun relativeTime(time: Long): String =
 
 @Composable
 fun fileSize(bytes: Long): String = Formatter.formatShortFileSize(LocalContext.current, bytes)
+
+/** "1.2M", "34K": short counts for downloads and followers. */
+fun compactNumber(n: Long): String =
+    android.icu.text.CompactDecimalFormat.getInstance(java.util.Locale.getDefault(), android.icu.text.CompactDecimalFormat.CompactStyle.SHORT).format(n)

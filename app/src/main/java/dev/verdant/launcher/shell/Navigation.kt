@@ -17,6 +17,7 @@ import androidx.navigation.toRoute
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.verdant.feature.accounts.AccountsScreen
 import dev.verdant.feature.browse.BrowseScreen
+import dev.verdant.feature.browse.ProjectScreen
 import dev.verdant.feature.diagnostics.CrashScreen
 import dev.verdant.feature.instances.CreateInstanceSheet
 import dev.verdant.feature.instances.HomeScreen
@@ -37,6 +38,8 @@ import kotlinx.serialization.Serializable
 @Serializable object SettingsRoute
 @Serializable object EngineTestRoute
 @Serializable data class InstanceRoute(val id: String)
+@Serializable data class InstanceBrowseRoute(val instanceId: String, val type: String)
+@Serializable data class ProjectRoute(val platform: String, val id: String, val instanceId: String? = null)
 @Serializable data class CrashRoute(val code: Int, val signal: Boolean, val gameDir: String? = null, val instanceId: String? = null)
 
 private val TOP = listOf(
@@ -64,12 +67,15 @@ fun VerdantNavHost(vm: MainViewModel, crash: CrashRoute?, onCrashShown: () -> Un
         restoreState = true
     }
     fun open(id: String) = nav.navigate(InstanceRoute(id)) { launchSingleTop = true }
+    fun project(platform: String, id: String, instanceId: String?) = nav.navigate(ProjectRoute(platform, id, instanceId))
 
     AppShell(vm, TOP, selected, ::top, ::open, onManageAccounts = { top(AccountsRoute) }, showChrome = chrome) { modifier ->
         NavHost(nav, startDestination = HomeRoute, modifier = modifier) {
             composable<HomeRoute> { HomeScreen(onOpen = ::open, onCreate = { creating = true }, onLibrary = { top(LibraryRoute) }) }
             composable<LibraryRoute> { LibraryScreen(onOpen = ::open, onCreate = { creating = true }) }
-            composable<BrowseRoute> { BrowseScreen() }
+            composable<BrowseRoute> { BrowseScreen(onOpenProject = ::project) }
+            composable<InstanceBrowseRoute> { BrowseScreen(onOpenProject = ::project, onBack = { nav.popBackStack() }) }
+            composable<ProjectRoute> { ProjectScreen(onBack = { nav.popBackStack() }) }
             composable<AccountsRoute> { AccountsScreen() }
             composable<SettingsRoute> {
                 SettingsScreen(
@@ -78,7 +84,7 @@ fun VerdantNavHost(vm: MainViewModel, crash: CrashRoute?, onCrashShown: () -> Un
                 )
             }
             composable<EngineTestRoute> { DebugLaunchScreen() }
-            composable<InstanceRoute> { InstanceScreen(onBack = { nav.popBackStack() }, onOpen = ::open) }
+            composable<InstanceRoute> { InstanceScreen(onBack = { nav.popBackStack() }, onOpen = ::open, onBrowse = { id, type -> nav.navigate(InstanceBrowseRoute(id, type)) }) }
             composable<CrashRoute> { e ->
                 val r = e.toRoute<CrashRoute>()
                 CrashScreen(

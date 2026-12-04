@@ -14,7 +14,7 @@ import kotlinx.serialization.json.jsonObject
 import java.io.File
 import java.util.zip.ZipFile
 
-enum class PackFormat { MRPACK, CURSEFORGE, MULTIMC, VERDANT }
+enum class PackFormat { MRPACK, CURSEFORGE, MCBBS, MULTIMC, VERDANT }
 
 /** What a modpack file says about itself; read without installing anything. */
 data class PackInfo(
@@ -30,6 +30,9 @@ data class PackInfo(
     val downloads: Int,
 )
 
+/** Launch settings an MCBBS pack asks for; applied to the new instance. */
+data class McbbsLaunch(val jvmArgs: String?, val gameArgs: String?, val minMemoryMb: Int?)
+
 /** One file a Modrinth pack downloads. */
 data class MrpackFile(val path: String, val urls: List<String>, val sha1: String, val size: Long, val clientUnsupported: Boolean)
 
@@ -41,6 +44,7 @@ object Packs {
     const val MR_INDEX = "modrinth.index.json"
     const val CF_MANIFEST = "manifest.json"
     const val VERDANT_INSTANCE = "verdant-instance.json"
+    const val MCBBS_META = "mcbbs.packmeta"
 
     /** Hosts a Modrinth pack may download from (Modrinth's own pack rules). */
     val MRPACK_HOSTS = setOf("cdn.modrinth.com", "github.com", "raw.githubusercontent.com", "gitlab.com")
@@ -50,14 +54,64 @@ object Packs {
         return when {
             MR_INDEX in names -> PackFormat.MRPACK
             VERDANT_INSTANCE in names -> PackFormat.VERDANT
-            CF_MANIFEST in names && runCatching { LenientJson.parseToJsonElement(zip.text(CF_MANIFEST)).jsonObject.str("manifestType") == "minecraftModpack" }.getOrDefault(false) -> PackFormat.CURSEFORGE
+            // Zalith's order: an MCBBS pack may also carry a CurseForge-style manifest.json.
+            MCBBS_META in names -> PackFormat.MCBBS
+            CF_MANIFEST in names -> when (manifestKind(zip.text(CF_MANIFEST))) {
+                PackFormat.CURSEFORGE -> PackFormat.CURSEFORGE
+                PackFormat.MCBBS -> PackFormat.MCBBS
+                else -> multiMcRoot(names)?.let { PackFormat.MULTIMC } ?: throw notAPack()
+            }
             multiMcRoot(names) != null -> PackFormat.MULTIMC
-            else -> throw ContentException(
-                "This file isn't a modpack the launcher can read.",
-                "Supported: Modrinth .mrpack, CurseForge modpack .zip, MultiMC/Prism instance .zip and launcher exports.",
-            )
+            else -> throw notAPack()
         }
     }
+
+    private fun notAPack() = ContentException(
+        "This file isn't a modpack the launcher can read.",
+        "Supported: Modrinth .mrpack, CurseForge modpack .zip, MCBBS modpack .zip, MultiMC/Prism instance .zip and launcher exports.",
+    )
+
+    /** Both formats call themselves "minecraftModpack"; CurseForge has a `minecraft` section, MCBBS has `addons`. */
+    fun manifestKind(json: String): PackFormat? {
+        val o = runCatching { LenientJson.parseToJsonElement(json).jsonObject }.getOrNull() ?: return null
+        if (o.str("manifestType") != "minecraftModpack") return null
+        return when {
+            o.obj("minecraft") != null -> PackFormat.CURSEFORGE
+            o.arr("addons").any { it.o?.str("id") == "game" } -> PackFormat.MCBBS
+            else -> null
+        }
+    }
+
+    /** mcbbs.packmeta (or an MCBBS manifest.json): game version and loader from `addons`. */
+    fun mcbbsInfo(json: String): Pair<PackInfo, McbbsLaunch> {
+        val o = LenientJson.parseToJsonElement(json).jsonObject
+        val addons = o.arr("addons").mapNotNull { it.o }
+        fun v(id: String) = addons.firstOrNull { it.str("id") == id }?.str("version")?.trim()?.ifEmpty { null }
+        val mc = v("game") ?: throw ContentException("The pack doesn't say which Minecraft version it needs.")
+        val (loader, lv) = when {
+            v("neoforge") != null -> LoaderType.NEOFORGE to v("neoforge")
+            v("forge") != null -> LoaderType.FORGE to v("forge")
+            v("quilt") != null -> LoaderType.QUILT to v("quilt")
+            v("fabric") != null -> LoaderType.FABRIC to v("fabric")
+            v("optifine") != null -> LoaderType.OPTIFINE to optiFineEdition(mc, v("optifine")!!)
+            else -> LoaderType.VANILLA to null
+        }
+        val li = o.obj("launchInfo")
+        fun args(key: String) = li?.arr(key)?.mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }?.joinToString(" ")?.trim()?.ifEmpty { null }
+        val launch = McbbsLaunch(args("javaArgument"), args("launchArgument"), li?.long("minMemory")?.toInt()?.takeIf { it > 0 })
+        val summary = o.str("author")?.trim()?.ifEmpty { null }?.let { "by $it" } ?: o.str("description")
+        return PackInfo(PackFormat.MCBBS, o.str("name") ?: "Modpack", o.str("version"), summary, mc, loader, lv, 0) to launch
+    }
+
+    /** The OptiFine edition an MCBBS pack names next to Forge ("HD_U_I6", sometimes with the game version in front). */
+    fun mcbbsOptiFine(json: String): String? {
+        val o = LenientJson.parseToJsonElement(json).jsonObject
+        val addons = o.arr("addons").mapNotNull { it.o }
+        val mc = addons.firstOrNull { it.str("id") == "game" }?.str("version") ?: return null
+        return addons.firstOrNull { it.str("id") == "optifine" }?.str("version")?.let { optiFineEdition(mc, it) }
+    }
+
+    private fun optiFineEdition(mc: String, v: String) = v.trim().removePrefix("${mc}_").removePrefix("$mc-")
 
     /** Folder prefix ("" or "Name/") that holds mmc-pack.json. */
     fun multiMcRoot(names: List<String>): String? =

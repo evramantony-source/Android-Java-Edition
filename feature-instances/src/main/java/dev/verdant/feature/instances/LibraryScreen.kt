@@ -45,6 +45,7 @@ fun LibraryScreen(onOpen: (String) -> Unit, onCreate: () -> Unit, vm: InstancesV
     val other = stringResource(R.string.ungrouped)
     val groups = remember(instances, ui, other) { InstancesViewModel.filterSortGroup(instances, ui, other) }
     val actions = remember(vm) { InstanceActions({ onOpen(it.id) }, { vm.play(it.id) }, vm::stop, vm::pin, vm::duplicate, vm::delete) }
+    val importPick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { it?.let(vm::importPack) }
 
     LazyVerticalGrid(
         columns = if (ui.grid) GridCells.Adaptive(220.dp) else GridCells.Fixed(1),
@@ -59,6 +60,9 @@ fun LibraryScreen(onOpen: (String) -> Unit, onCreate: () -> Unit, vm: InstancesV
                     ui.query, vm::setQuery, Modifier.weight(1f), singleLine = true, shape = MaterialTheme.shapes.small,
                     placeholder = { Text(stringResource(R.string.search_instances)) }, leadingIcon = { Icon(Icons.Search, null) },
                 )
+                IconButton(onClick = { importPick.launch(arrayOf("application/zip", "application/x-modrinth-modpack+zip", "application/octet-stream", "*/*")) }) {
+                    Icon(Icons.Upload, stringResource(R.string.import_pack))
+                }
                 Button(onClick = onCreate) { Icon(Icons.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text(stringResource(R.string.new_instance)) }
             }
         }

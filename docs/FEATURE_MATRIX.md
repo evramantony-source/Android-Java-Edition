@@ -48,28 +48,29 @@ Status: `Planned (Pn)` → `Implemented` (code in the build; launch-related item
 ## C. Loaders
 | Feature | Zalith reference | Module | Status | Test method |
 |---|---|---|---|---|
-| Fabric + Fabric API | `game/addons/modloader/fabriclike/fabric` | core | Planned (P4) | U+M |
-| Legacy Fabric | `fabriclike/legacyfabric` | core | Planned (P4) | M |
-| Quilt + QSL | `fabriclike/quilt` | core | Planned (P4) | M |
-| Forge (incl. legacy installers) | `forgelike/forge`, `components/launcher/forge_installer.jar` | core | Planned (P4) | M |
-| NeoForge | `forgelike/neoforge` | core | Planned (P4) | M |
-| OptiFine (standalone or as Forge mod) | `modloader/optifine` | core | Planned (P4) | M |
-| Cleanroom (Forge 1.12.2 fork) | *not in Zalith — enhancement* | core | Planned (P4) | M |
-| Mirror: BMCLAPI for loaders/assets | `game/addons/mirror` | core | Implemented (P1 assets/libraries; loaders P4) | U |
+| Fabric + Fabric API | `game/addons/modloader/fabriclike/fabric` | core | Implemented (P4). Fabric API offered on create (D-044) | U+M |
+| Legacy Fabric | `fabriclike/legacyfabric` | core | Implemented (P4) | M |
+| Quilt + QSL | `fabriclike/quilt` | core | Implemented (P4). Quilt instances take Fabric API and Fabric mods (D-044) | M |
+| Forge (incl. legacy installers) | `forgelike/forge`, `components/launcher/forge_installer.jar` | core | Implemented (P4): installer processors in the `:jvm` process (D-032), old Maven host rewritten (D-035) | U+M |
+| NeoForge | `forgelike/neoforge` | core | Implemented (P4) | U+M |
+| OptiFine (standalone or as Forge mod) | `modloader/optifine` | core | Implemented (P4): standalone through OptiFine's patcher, or as a mod with **Add OptiFine** (D-042, D-043) | U+M |
+| Cleanroom (Forge 1.12.2 fork) | *not in Zalith — enhancement* | core | Not in v1.0 (D-048) | — |
+| Mirror: BMCLAPI for loaders/assets | `game/addons/mirror` | core | Implemented (P1 assets/libraries, P4 loader metadata and OptiFine), opt-in (D-010) | U |
 
 ## D. Content
 | Feature | Zalith reference | Module | Status | Test method |
 |---|---|---|---|---|
-| Modrinth search/download (mods, modpacks, RP, shaders, datapacks, worlds) | `game/download/addon/platform/modrinth` | feature-browse | Planned (P4) | U+M |
-| CurseForge search/download (API key via secret) | `platform/curseforge` | feature-browse | Planned (P4) | U+M |
-| MCIM mirror for CurseForge/Modrinth | `platform/mcim` | feature-browse | Planned (P4) | U |
-| Dependency resolution (required deps auto-install) | `addon/utils` | core | Planned (P4) | U |
-| Favourites | `addon/favorites` | feature-browse | Planned (P4) | M |
-| Search by project ID | `SearchIdScreen.kt` | feature-browse | Planned (P4) | M |
-| Modpack import: Modrinth `.mrpack`, CurseForge zip, MultiMC, MCBBS | `game/download/modpack/platform/*` | core | Planned (P4) | U+M |
-| Local file import (mods/RP/shaders), saves import with auto-extract | `filemanager`, `SavesManagerScreen.kt` | instances | Mods, resource and shader packs implemented (P3). Saves import in P4 | M |
-| Mod manager: enable/disable/delete, sort, metadata (fabric.mod.json, mods.toml) | `ModsManagerScreen.kt` | feature-instances | Enable, disable, delete and search implemented (P3). Metadata in P4 | U+M |
-| Resource pack / shader pack / datapack / world / screenshot managers | `*ManagerScreen.kt` | feature-instances | Resource packs, shader packs and worlds implemented (P3). Datapacks and screenshots in P4 | M |
+| Modrinth search/download (mods, modpacks, RP, shaders, datapacks, worlds) | `game/download/addon/platform/modrinth` | feature-browse | Implemented (P4): search, sort, filters, project page, versions, gallery. Worlds are imported from files (P4-12) | U+M |
+| CurseForge search/download (API key via secret) | `platform/curseforge` | feature-browse | Implemented (P4), with the optional `CURSEFORGE_API_KEY` (D-036). Author-blocked files are listed for manual download (D-037) | U+M |
+| MCIM mirror for CurseForge/Modrinth | `platform/mcim` | feature-browse | Implemented for Modrinth in the BMCLAPI modes (D-039). Not for CurseForge (D-036) | U |
+| Dependency resolution (required deps auto-install) | `addon/utils` | core | Implemented (P4): required dependencies, already-installed and incompatible checks | U+M |
+| Favourites | `addon/favorites` | feature-browse | Implemented (P4, D-047) | U+M |
+| Search by project ID | `SearchIdScreen.kt` | feature-browse | Implemented (P4): **Open by ID or link** (D-047) | U+M |
+| Modpack import: Modrinth `.mrpack`, CurseForge zip, MultiMC, MCBBS | `game/download/modpack/platform/*` | core | Implemented (P4), plus this launcher's own zip export (D-040, D-041, D-046) | U+M |
+| Modpack export (`.mrpack`, full zip) | `VersionExportScreen.kt` | core | Implemented (P4) | M |
+| Local file import (mods/RP/shaders), saves import with auto-extract | `filemanager`, `SavesManagerScreen.kt` | instances | Implemented (P3 files, P4 world zips) | U+M |
+| Mod manager: enable/disable/delete, sort, metadata (fabric.mod.json, mods.toml) | `ModsManagerScreen.kt` | feature-instances | Implemented (P3 manage, P4 metadata and icons, D-045) | U+M |
+| Resource pack / shader pack / datapack / world / screenshot managers | `*ManagerScreen.kt` | feature-instances | Implemented (P3 packs and worlds, P4 data packs per world and screenshots) | U+M |
 | Server list (servers.dat via NBT) | `ServerListScreen.kt`, OpenNBT | feature-instances | Implemented (P3, read-only, own NBT reader) | U |
 | File manager with text editor and trash | `FileManagerRootScreen.kt`, `FmEditorScreen.kt`, `FmTrashScreen.kt` | feature-instances | Planned (P5) | M |
 

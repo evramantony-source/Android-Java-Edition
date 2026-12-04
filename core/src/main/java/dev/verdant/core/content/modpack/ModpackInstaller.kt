@@ -24,6 +24,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
 import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.zip.ZipFile
@@ -32,6 +33,7 @@ import java.util.zip.ZipFile
 data class PackResult(val instance: Instance, val manual: List<ManualFile>)
 
 /** A CurseForge file whose author blocks third-party downloads; [folder] is where it belongs. */
+@Serializable
 data class ManualFile(val title: String, val fileName: String, val folder: String, val pageUrl: String)
 
 /** Where an instance came from, kept in `.verdant/pack.json` for updates and re-export. */
@@ -55,6 +57,7 @@ class ModpackInstaller(
             when (Packs.detect(zip)) {
                 PackFormat.MRPACK -> Packs.mrpackInfo(zip.text(Packs.MR_INDEX)).first
                 PackFormat.CURSEFORGE -> Packs.curseForgeInfo(zip.text(Packs.CF_MANIFEST)).first
+                PackFormat.MCBBS -> Packs.mcbbsInfo(mcbbsMeta(zip)).first
                 PackFormat.MULTIMC -> {
                     val root = Packs.multiMcRoot(zip.entries().asSequence().map { it.name }.toList()).orEmpty()
                     Packs.multiMcInfo(zip.text("${root}mmc-pack.json"), zip.getEntry("${root}instance.cfg")?.let { zip.text(it.name) })
@@ -89,6 +92,7 @@ class ModpackInstaller(
                 when (info.format) {
                     PackFormat.MRPACK -> { installMrpack(zip, gameDir, onProgress); emptyList() }
                     PackFormat.CURSEFORGE -> installCurseForge(zip, gameDir, onProgress)
+                    PackFormat.MCBBS -> { val (i, m) = installMcbbs(zip, inst, gameDir, onProgress); inst = i; m }
                     PackFormat.MULTIMC -> { installMultiMc(zip, gameDir, onProgress); emptyList() }
                     PackFormat.VERDANT -> { inst = installVerdant(zip, inst, gameDir, onProgress); emptyList() }
                 }
@@ -96,6 +100,7 @@ class ModpackInstaller(
             iconUrl?.let { url -> runCatching { Http.download(listOf(url), File(gameDir, "icon.png")); inst = instances.update(inst.id) { it.copy(iconPath = File(gameDir, "icon.png").absolutePath) } ?: inst } }
             File(gameDir, ".verdant").mkdirs()
             File(gameDir, ".verdant/pack.json").writeText(LenientJson.encodeToString(PackSource.serializer(), source ?: PackSource(info.format, info.name, info.version)))
+            if (manual.isNotEmpty()) File(gameDir, MANUAL).writeText(LenientJson.encodeToString(ListSerializer(ManualFile.serializer()), manual))
             // Fetch the game and loader now so the first Play starts at once; Play repairs it if this fails.
             onProgress("Installing Minecraft ${info.mcVersion}", null)
             runCatching { inst = games.ensureInstalled(inst, false) { p -> onProgress(p.stage, if (p.total > 0) p.fraction else null) } }
@@ -104,6 +109,22 @@ class ModpackInstaller(
             runCatching { instances.delete(inst.id) }
             throw e
         }
+    }
+
+    companion object {
+        private const val MANUAL = ".verdant/manual.json"
+
+        /** Files still to be downloaded by hand; ones now present in the instance are dropped. */
+        fun manualFiles(gameDir: File): List<ManualFile> {
+            val f = File(gameDir, MANUAL)
+            if (!f.isFile) return emptyList()
+            val all = runCatching { LenientJson.decodeFromString(ListSerializer(ManualFile.serializer()), f.readText()) }.getOrDefault(emptyList())
+            val left = all.filterNot { m -> File(gameDir, "${m.folder}/${m.fileName}").isFile || File(gameDir, "${m.folder}/${m.fileName}.disabled").isFile }
+            if (left.size != all.size) runCatching { if (left.isEmpty()) f.delete() else f.writeText(LenientJson.encodeToString(ListSerializer(ManualFile.serializer()), left)) }
+            return left
+        }
+
+        fun dismissManual(gameDir: File) = File(gameDir, MANUAL).delete()
     }
 
     private suspend fun resolveLoaderVersion(type: LoaderType, mc: String, v: String?): String? {
@@ -172,6 +193,27 @@ class ModpackInstaller(
         extract(zip, overrides.trimEnd('/') + "/", gameDir)
         return manual
     }
+
+    /** MCBBS packs carry their files in overrides/; the launch settings go to the instance (Zalith's MCBBSPack). */
+    private suspend fun installMcbbs(zip: ZipFile, inst: Instance, gameDir: File, onProgress: (String, Float?) -> Unit): Pair<Instance, List<ManualFile>> {
+        val meta = mcbbsMeta(zip)
+        val (info, launch) = Packs.mcbbsInfo(meta)
+        onProgress("Copying pack files", null)
+        extract(zip, "overrides/", gameDir)
+        val updated = instances.update(inst.id) {
+            it.copy(settings = it.settings.copy(
+                jvmArgs = launch.jvmArgs ?: it.settings.jvmArgs,
+                gameArgs = launch.gameArgs ?: it.settings.gameArgs,
+                ramMb = launch.minMemoryMb?.coerceAtLeast(1024) ?: it.settings.ramMb,
+            ))
+        } ?: inst
+        // OptiFine next to a mod loader runs as a mod; the instance page's "Add OptiFine" fetches it.
+        val optiFine = Packs.mcbbsOptiFine(meta)?.takeIf { info.loader != LoaderType.OPTIFINE }
+        val manual = listOfNotNull(optiFine?.let { ManualFile("OptiFine ${it.replace('_', ' ')}", "OptiFine_${info.mcVersion}_$it.jar", "mods", "https://optifine.net/downloads") })
+        return updated to manual
+    }
+
+    private fun mcbbsMeta(zip: ZipFile): String = if (zip.getEntry(Packs.MCBBS_META) != null) zip.text(Packs.MCBBS_META) else zip.text(Packs.CF_MANIFEST)
 
     private fun installMultiMc(zip: ZipFile, gameDir: File, onProgress: (String, Float?) -> Unit) {
         val root = Packs.multiMcRoot(zip.entries().asSequence().map { it.name }.toList()).orEmpty()

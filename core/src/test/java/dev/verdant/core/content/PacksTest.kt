@@ -1,5 +1,6 @@
 package dev.verdant.core.content
 
+import dev.verdant.core.content.modpack.PackFormat
 import dev.verdant.core.content.modpack.Packs
 import dev.verdant.core.model.LoaderType
 import org.junit.Assert.assertEquals
@@ -8,6 +9,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
 
 class PacksTest {
     @get:Rule val tmp = TemporaryFolder()
@@ -44,5 +49,35 @@ class PacksTest {
         assertNull(Packs.safeChild(root, "mods/../../evil.jar"))
         assertNull(Packs.safeChild(root, "C:/evil.jar"))
         assertTrue(Packs.safeChild(root, "/config/x.json")!!.path.endsWith("config/x.json"))
+    }
+
+    private val mcbbs = """{"manifestType":"minecraftModpack","manifestVersion":2,"name":"BBS","version":"1.2","author":"someone","description":"d",
+        "addons":[{"id":"game","version":"1.16.5"},{"id":"forge","version":"36.2.39"},{"id":"optifine","version":"HD_U_G8"}],
+        "files":[],"launchInfo":{"minMemory":3072,"javaArgument":["-XX:+UseG1GC","-Dfoo=bar"],"launchArgument":["--fullscreen"]}}"""
+
+    @Test fun mcbbs() {
+        val (info, launch) = Packs.mcbbsInfo(mcbbs)
+        assertEquals(PackFormat.MCBBS, info.format); assertEquals("BBS", info.name); assertEquals("1.16.5", info.mcVersion)
+        assertEquals(LoaderType.FORGE, info.loader); assertEquals("36.2.39", info.loaderVersion)
+        assertEquals("-XX:+UseG1GC -Dfoo=bar", launch.jvmArgs); assertEquals("--fullscreen", launch.gameArgs); assertEquals(3072, launch.minMemoryMb)
+        assertEquals("HD_U_G8", Packs.mcbbsOptiFine(mcbbs))
+        val of = Packs.mcbbsInfo("""{"name":"O","addons":[{"id":"game","version":"1.20.1"},{"id":"optifine","version":"1.20.1_HD_U_I6"}]}""").first
+        assertEquals(LoaderType.OPTIFINE, of.loader); assertEquals("HD_U_I6", of.loaderVersion)
+    }
+
+    private fun zip(vararg entries: Pair<String, String>): ZipFile {
+        val f = File(tmp.root, "p${System.nanoTime()}.zip")
+        ZipOutputStream(f.outputStream()).use { z -> entries.forEach { (n, t) -> z.putNextEntry(ZipEntry(n)); z.write(t.toByteArray()); z.closeEntry() } }
+        return ZipFile(f)
+    }
+
+    @Test fun detectsFormats() {
+        val cf = """{"manifestType":"minecraftModpack","minecraft":{"version":"1.20.1","modLoaders":[]},"files":[]}"""
+        zip("mcbbs.packmeta" to mcbbs, "manifest.json" to cf).use { assertEquals(PackFormat.MCBBS, Packs.detect(it)) }
+        zip("manifest.json" to cf).use { assertEquals(PackFormat.CURSEFORGE, Packs.detect(it)) }
+        zip("manifest.json" to mcbbs).use { assertEquals(PackFormat.MCBBS, Packs.detect(it)) }
+        zip("modrinth.index.json" to "{}").use { assertEquals(PackFormat.MRPACK, Packs.detect(it)) }
+        zip("P/mmc-pack.json" to "{}", "manifest.json" to "{}").use { assertEquals(PackFormat.MULTIMC, Packs.detect(it)) }
+        zip("readme.txt" to "hi").use { z -> assertTrue(runCatching { Packs.detect(z) }.exceptionOrNull() is ContentException) }
     }
 }

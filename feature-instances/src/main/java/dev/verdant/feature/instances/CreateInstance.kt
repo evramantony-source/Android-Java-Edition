@@ -1,5 +1,6 @@
 package dev.verdant.feature.instances
 
+import dev.verdant.core.content.contentLoaders
 import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -52,6 +53,7 @@ import dev.verdant.ui.components.ErrorCard
 import dev.verdant.ui.components.Icons
 import dev.verdant.ui.components.InstanceIcon
 import dev.verdant.ui.components.Pill
+import dev.verdant.ui.components.SwitchRow
 import dev.verdant.ui.components.VerdantCard
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -79,9 +81,15 @@ data class CreateUi(
     val icon: Uri? = null,
     val creating: Boolean = false,
     val created: String? = null,
+    /** Fabric/Quilt: also install Fabric API from Modrinth (Zalith offers the same). */
+    val fabricApi: Boolean = true,
 ) {
+    val offersFabricApi get() = loader == LoaderType.FABRIC || loader == LoaderType.QUILT
     val versions get() = catalog?.versions?.filter { it.kind in kinds }.orEmpty()
 }
+
+/** Fabric API's Modrinth project id. */
+private const val FABRIC_API_ID = "P7dR8mSH"
 
 @HiltViewModel
 class CreateInstanceViewModel @Inject constructor(
@@ -89,7 +97,26 @@ class CreateInstanceViewModel @Inject constructor(
     private val catalog: VersionCatalog,
     private val repo: InstanceRepository,
     private val installer: GameInstaller,
+    private val content: dev.verdant.core.content.ContentInstaller,
+    private val settings: dev.verdant.core.settings.SettingsRepository,
+    private val tasks: dev.verdant.core.tasks.TaskQueue,
 ) : ViewModel() {
+    fun setFabricApi(on: Boolean) = _ui.update { it.copy(fabricApi = on) }
+
+    /** Fabric API's Modrinth project; installed into new Fabric/Quilt instances when asked. */
+    private fun installFabricApi(inst: dev.verdant.core.model.Instance) = tasks.run("Installing Fabric API for ${inst.name}") { h ->
+        val dir = repo.gameDirFor(inst, settings.current().game)
+        val target = dev.verdant.core.content.InstallTarget(dir, inst.mcVersion, inst.loader.contentLoaders(inst.mcVersion), dev.verdant.core.content.ProjectType.MOD)
+        val project = dev.verdant.core.content.ProjectSummary(
+            dev.verdant.core.content.Platform.MODRINTH, FABRIC_API_ID, "fabric-api", dev.verdant.core.content.ProjectType.MOD,
+            "Fabric API", "", "", null, 0, 0, emptyList(), 0,
+        )
+        h.update("Finding a Fabric API build for ${inst.mcVersion}")
+        val plan = content.plan(target, project)
+        content.install(plan) { d, t, name -> h.update(name, if (t > 0) d.toFloat() / t else null) }
+        "Installed Fabric API"
+    }
+
     private val _ui = MutableStateFlow(CreateUi())
     private var loaderJob: kotlinx.coroutines.Job? = null
     val ui: StateFlow<CreateUi> = _ui.asStateFlow()
@@ -151,6 +178,7 @@ class CreateInstanceViewModel @Inject constructor(
                 }
                 if (target.isFile) repo.update(inst.id) { it.copy(iconPath = target.absolutePath) }
             }
+            if (u.offersFabricApi && u.fabricApi) installFabricApi(inst)
             _ui.update { it.copy(creating = false, created = inst.id) }
         } catch (e: CancellationException) { throw e } catch (e: Exception) {
             _ui.update { it.copy(creating = false, error = e.message ?: e.toString()) }
@@ -225,6 +253,9 @@ fun CreateInstanceSheet(onDismiss: () -> Unit, onCreated: (String) -> Unit, vm: 
                     }
                 }
             }
+            if (ui.offersFabricApi && ui.catalog != null) VerdantCard(Modifier.fillMaxWidth()) {
+                SwitchRow(stringResource(R.string.install_fabric_api), ui.fabricApi, vm::setFabricApi, summary = stringResource(R.string.install_fabric_api_summary))
+            }
             if (ui.catalog != null) ui.error?.let { ErrorCard(it, null) }
             val ready = ui.version.isNotBlank() && !ui.creating && (ui.loader == LoaderType.VANILLA || ui.loaderVersion != null)
             Button(onClick = vm::create, enabled = ready, modifier = Modifier.fillMaxWidth()) {
@@ -238,4 +269,4 @@ fun CreateInstanceSheet(onDismiss: () -> Unit, onCreated: (String) -> Unit, vm: 
 }
 
 /** Loaders offered when creating an instance. */
-val CREATE_LOADERS = listOf(LoaderType.VANILLA, LoaderType.FABRIC, LoaderType.QUILT, LoaderType.FORGE, LoaderType.NEOFORGE, LoaderType.LEGACY_FABRIC)
+val CREATE_LOADERS = listOf(LoaderType.VANILLA, LoaderType.FABRIC, LoaderType.QUILT, LoaderType.FORGE, LoaderType.NEOFORGE, LoaderType.OPTIFINE, LoaderType.LEGACY_FABRIC)

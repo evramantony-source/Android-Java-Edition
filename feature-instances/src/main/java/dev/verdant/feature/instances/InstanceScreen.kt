@@ -82,7 +82,7 @@ import dev.verdant.ui.components.relativeTime
 import dev.verdant.ui.util.Share
 
 @Composable
-fun InstanceScreen(onBack: () -> Unit, onOpen: (String) -> Unit, vm: InstanceViewModel = hiltViewModel()) {
+fun InstanceScreen(onBack: () -> Unit, onOpen: (String) -> Unit, onBrowse: (instanceId: String, type: String) -> Unit = { _, _ -> }, vm: InstanceViewModel = hiltViewModel()) {
     val inst by vm.instance.collectAsStateWithLifecycle()
     val ui by vm.ui.collectAsStateWithLifecycle()
     val launch by vm.launcher.state.collectAsStateWithLifecycle()
@@ -97,14 +97,15 @@ fun InstanceScreen(onBack: () -> Unit, onOpen: (String) -> Unit, vm: InstanceVie
         Header(i, play, onBack, vm)
         ui.message?.let { Box(Modifier.padding(horizontal = 16.dp)) { ErrorCard(it, null, onDismiss = vm::clearMessage) } }
         PrimaryScrollableTabRow(selectedTabIndex = tab, edgePadding = 16.dp) {
-            listOf(R.string.tab_content, R.string.tab_worlds, R.string.tab_logs, R.string.tab_settings).forEachIndexed { idx, r ->
-                Tab(selected = tab == idx, onClick = { tab = idx; if (idx == 2) vm.refreshLogs() }, text = { Text(stringResource(r)) })
+            listOf(R.string.tab_content, R.string.tab_worlds, R.string.tab_screenshots, R.string.tab_logs, R.string.tab_settings).forEachIndexed { idx, r ->
+                Tab(selected = tab == idx, onClick = { tab = idx; if (idx == 2) vm.refreshScreenshots(); if (idx == 3) vm.refreshLogs() }, text = { Text(stringResource(r)) })
             }
         }
         when (tab) {
-            0 -> ContentTab(i, ui, vm)
+            0 -> ContentTab(i, ui, vm, onBrowse)
             1 -> WorldsTab(ui, vm)
-            2 -> LogsTab(ui, vm, running == i.id)
+            2 -> ScreenshotsTab(ui, vm)
+            3 -> LogsTab(ui, vm, running == i.id)
             else -> InstanceSettingsTab(i, vm)
         }
     }
@@ -117,6 +118,7 @@ private fun Header(i: Instance, play: PlayState, onBack: () -> Unit, vm: Instanc
     var menu by remember { mutableStateOf(false) }
     var delete by remember { mutableStateOf(false) }
     var dup by remember { mutableStateOf(false) }
+    var export by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 12.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onBack) { Icon(Icons.Back, stringResource(R.string.back)) }
         InstanceIcon(i.name, i.iconPath, i.loader, 56.dp)
@@ -142,10 +144,12 @@ private fun Header(i: Instance, play: PlayState, onBack: () -> Unit, vm: Instanc
                 if (play.preparing) DropdownMenuItem({ Text(stringResource(R.string.cancel_launch)) }, { menu = false; vm.launcher.cancel() }, leadingIcon = { Icon(Icons.Close, null) })
                 DropdownMenuItem({ Text(stringResource(R.string.open_folder)) }, { menu = false; Folders.open(context, vm.gameFolder(), copied) }, leadingIcon = { Icon(Icons.Folder, null) })
                 DropdownMenuItem({ Text(stringResource(R.string.duplicate)) }, { menu = false; dup = true }, leadingIcon = { Icon(Icons.Copy, null) })
+                DropdownMenuItem({ Text(stringResource(R.string.export)) }, { menu = false; export = true }, leadingIcon = { Icon(Icons.Share, null) })
                 DropdownMenuItem({ Text(stringResource(R.string.delete)) }, { menu = false; delete = true }, leadingIcon = { Icon(Icons.Delete, null) })
             }
         }
     }
+    if (export) ExportDialog(i.name, vm) { export = false }
     if (delete) DeleteInstanceDialog(i.name, onConfirm = { delete = false; vm.delete() }, onDismiss = { delete = false })
     if (dup) {
         val copyName = stringResource(R.string.copy_of, i.name)
@@ -161,13 +165,13 @@ private fun Header(i: Instance, play: PlayState, onBack: () -> Unit, vm: Instanc
 }
 
 @Composable
-private fun ContentTab(i: Instance, ui: InstanceUi, vm: InstanceViewModel) {
+private fun ContentTab(i: Instance, ui: InstanceUi, vm: InstanceViewModel, onBrowse: (String, String) -> Unit) {
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { if (it.isNotEmpty()) vm.importContent(it) }
     var deleting by remember { mutableStateOf<ContentFile?>(null) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                ContentKind.entries.forEach { k -> Pill(stringResource(k.label()), ui.kind == k, onClick = { vm.setKind(k) }) }
+                ContentKind.gameFolder.forEach { k -> Pill(stringResource(k.label()), ui.kind == k, onClick = { vm.setKind(k) }) }
             }
         }
         item {
@@ -176,7 +180,15 @@ private fun ContentTab(i: Instance, ui: InstanceUi, vm: InstanceViewModel) {
                 OutlinedButton(onClick = { pick.launch(arrayOf("*/*")) }) {
                     Icon(Icons.Upload, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.add_from_file))
                 }
+                Spacer(Modifier.width(8.dp))
+                Button(onClick = { onBrowse(i.id, ui.kind.projectType) }) {
+                    Icon(Icons.Browse, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.browse_content))
+                }
             }
+        }
+        if (ui.manual.isNotEmpty()) item { ManualDownloadsCard(ui.manual, vm::dismissManual) }
+        if (ui.kind == ContentKind.MODS && i.loader == LoaderType.FORGE) item {
+            TextButton(onClick = vm::openOptiFine) { Icon(Icons.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.add_optifine)) }
         }
         if (ui.kind == ContentKind.MODS && i.loader == LoaderType.VANILLA) item {
             VerdantCard(Modifier.fillMaxWidth()) {
@@ -186,13 +198,17 @@ private fun ContentTab(i: Instance, ui: InstanceUi, vm: InstanceViewModel) {
         if (ui.content.isEmpty()) item { EmptyState(ui.kind.icon(), stringResource(R.string.no_content)) }
         items(ui.content, key = { it.file.path }) { c ->
             VerdantCard(Modifier.fillMaxWidth()) {
+                val meta = ui.meta[c.file.path]
                 Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(c.kind.icon(), null, tint = if (c.enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                    ContentIcon(meta, c.kind.icon(), c.enabled)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(c.displayName, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        Text(meta?.title ?: c.displayName, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             color = if (c.enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
-                        if (c.size > 0) Text(fileSize(c.size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            listOfNotNull(meta?.version, c.displayName.takeIf { meta != null && it != meta.title }, if (c.size > 0) fileSize(c.size) else null).joinToString(" · "),
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        )
                     }
                     Switch(c.enabled, { vm.toggle(c) })
                     IconButton(onClick = { deleting = c }) { Icon(Icons.Delete, stringResource(R.string.delete)) }
@@ -200,6 +216,7 @@ private fun ContentTab(i: Instance, ui: InstanceUi, vm: InstanceViewModel) {
             }
         }
     }
+    ui.optiFineBuilds?.let { builds -> OptiFinePicker(builds, ui.optiFineLoading, vm::addOptiFineMod, vm::closeOptiFine) }
     deleting?.let { c ->
         AlertDialog(
             onDismissRequest = { deleting = null },
@@ -210,23 +227,40 @@ private fun ContentTab(i: Instance, ui: InstanceUi, vm: InstanceViewModel) {
     }
 }
 
+/** Browse page type for each content folder (ProjectType names). */
+private val ContentKind.projectType get() = when (this) {
+    ContentKind.MODS -> "MOD"
+    ContentKind.RESOURCE_PACKS -> "RESOURCE_PACK"
+    ContentKind.SHADER_PACKS -> "SHADER"
+    ContentKind.DATAPACKS -> "DATAPACK"
+}
+
 private fun ContentKind.label() = when (this) {
     ContentKind.MODS -> R.string.kind_mods
     ContentKind.RESOURCE_PACKS -> R.string.kind_resource_packs
     ContentKind.SHADER_PACKS -> R.string.kind_shaders
+    ContentKind.DATAPACKS -> R.string.kind_datapacks
 }
 
 private fun ContentKind.icon() = when (this) {
     ContentKind.MODS -> Icons.Mods
     ContentKind.RESOURCE_PACKS -> Icons.ResourcePacks
     ContentKind.SHADER_PACKS -> Icons.Shaders
+    ContentKind.DATAPACKS -> Icons.DataPacks
 }
 
 @Composable
 private fun WorldsTab(ui: InstanceUi, vm: InstanceViewModel) {
     var deleting by remember { mutableStateOf<WorldInfo?>(null) }
+    val pickWorld = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(vm::importWorld) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        item { SectionTitle(stringResource(R.string.worlds_count, ui.worlds.size)) }
+        item {
+            SectionTitle(stringResource(R.string.worlds_count, ui.worlds.size)) {
+                TextButton(onClick = { pickWorld.launch(arrayOf("application/zip", "application/x-zip-compressed", "*/*")) }) {
+                    Icon(Icons.Upload, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.import_world))
+                }
+            }
+        }
         if (ui.worlds.isEmpty()) item { EmptyState(Icons.Worlds, stringResource(R.string.no_worlds), stringResource(R.string.no_worlds_body)) }
         items(ui.worlds, key = { it.folder.path }) { w ->
             VerdantCard(Modifier.fillMaxWidth()) {
@@ -242,6 +276,7 @@ private fun WorldsTab(ui: InstanceUi, vm: InstanceViewModel) {
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
+                    IconButton(onClick = { vm.openDatapacks(w) }) { Icon(Icons.DataPacks, stringResource(R.string.kind_datapacks)) }
                     IconButton(onClick = { deleting = w }) { Icon(Icons.Delete, stringResource(R.string.delete)) }
                 }
             }
@@ -263,6 +298,7 @@ private fun WorldsTab(ui: InstanceUi, vm: InstanceViewModel) {
             }
         }
     }
+    ui.datapackWorld?.let { w -> DatapacksSheet(w, ui.datapacks, vm) }
     deleting?.let { w ->
         AlertDialog(
             onDismissRequest = { deleting = null },

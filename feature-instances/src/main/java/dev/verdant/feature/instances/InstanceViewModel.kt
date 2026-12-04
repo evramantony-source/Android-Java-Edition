@@ -60,7 +60,24 @@ data class InstanceUi(
     val loaderVersions: List<dev.verdant.core.install.loader.LoaderVersion> = emptyList(),
     val message: String? = null,
     val deleted: Boolean = false,
+    /** Display names, versions and icons for content files, by path. */
+    val meta: Map<String, ItemMeta> = emptyMap(),
+    /** Modpack files the user still has to download by hand. */
+    val manual: List<dev.verdant.core.content.modpack.ManualFile> = emptyList(),
+    val screenshots: List<File> = emptyList(),
+    /** World whose data packs are open, and its packs. */
+    val datapackWorld: WorldInfo? = null,
+    val datapacks: List<ContentFile> = emptyList(),
+    /** OptiFine builds offered as a Forge mod; null while the picker is closed. */
+    val optiFineBuilds: List<dev.verdant.core.install.loader.OptiFineBuild>? = null,
+    val optiFineLoading: Boolean = false,
 )
+
+/** What the Content tab shows for a file: from the platform it came from, else from the jar. */
+data class ItemMeta(val title: String, val version: String?, val icon: ByteArray?, val iconUrl: String?, val description: String?) {
+    override fun equals(other: Any?) = other is ItemMeta && other.title == title && other.version == version && other.iconUrl == iconUrl && (other.icon?.size == icon?.size)
+    override fun hashCode() = title.hashCode() * 31 + (version?.hashCode() ?: 0)
+}
 
 @HiltViewModel
 class InstanceViewModel @Inject constructor(
@@ -75,6 +92,7 @@ class InstanceViewModel @Inject constructor(
     private val catalog: VersionCatalog,
     private val tasks: TaskQueue,
     private val gameInstaller: dev.verdant.core.install.GameInstaller,
+    private val optiFine: dev.verdant.core.install.loader.OptiFineProvider,
 ) : ViewModel() {
     val id: String = checkNotNull(savedState["id"])
     val instance: StateFlow<Instance?> = repo.instances.map { l -> l.firstOrNull { it.id == id } ?: repo.get(id) }
@@ -99,14 +117,124 @@ class InstanceViewModel @Inject constructor(
         return repo.gameDirFor(inst, settings.current().game)
     }
 
-    fun refreshAll() = viewModelScope.launch { refreshContentNow(); refreshWorldsNow(); refreshLogsNow() }
+    fun refreshAll() = viewModelScope.launch { refreshContentNow(); refreshWorldsNow(); refreshLogsNow(); refreshScreenshotsNow() }
 
     fun setKind(k: ContentKind) { _ui.update { it.copy(kind = k) }; viewModelScope.launch { refreshContentNow() } }
 
     private suspend fun refreshContentNow() {
         val dir = gameDir() ?: return
         val kind = _ui.value.kind
-        _ui.update { it.copy(content = withContext(Dispatchers.IO) { InstanceFiles.content(dir, kind) }) }
+        val (content, meta, manual) = withContext(Dispatchers.IO) {
+            val files = InstanceFiles.content(dir, kind)
+            val index = dev.verdant.core.content.ContentIndex.read(dir).filter { it.folder == kind.folder }.associateBy { it.fileName }
+            val meta = files.associate { f ->
+                val e = index[f.displayName]
+                val jar = if (kind == ContentKind.MODS && f.file.isFile) dev.verdant.core.repo.ModMetadata.read(f.file) else null
+                f.file.path to ItemMeta(
+                    title = e?.title?.takeIf { it.isNotBlank() } ?: jar?.name ?: f.displayName,
+                    version = e?.versionNumber?.takeIf { it.isNotBlank() } ?: jar?.version,
+                    icon = jar?.icon, iconUrl = e?.iconUrl, description = jar?.description,
+                )
+            }
+            Triple(files, meta, dev.verdant.core.content.modpack.ModpackInstaller.manualFiles(dir))
+        }
+        _ui.update { it.copy(content = content, meta = meta, manual = manual) }
+    }
+
+    /** Opens the "Add OptiFine" picker (Forge instances use OptiFine as a mod). */
+    fun openOptiFine() = io {
+        val mc = instance.value?.mcVersion ?: return@io
+        _ui.update { it.copy(optiFineBuilds = emptyList(), optiFineLoading = true) }
+        try {
+            val list = optiFine.buildsFor(mc)
+            _ui.update { it.copy(optiFineBuilds = list, optiFineLoading = false) }
+        } catch (e: Exception) {
+            _ui.update { it.copy(optiFineBuilds = null, optiFineLoading = false) }
+            throw e
+        }
+    }
+
+    fun closeOptiFine() = _ui.update { it.copy(optiFineBuilds = null) }
+
+    fun addOptiFineMod(build: dev.verdant.core.install.loader.OptiFineBuild) {
+        val inst = instance.value ?: return
+        closeOptiFine()
+        tasks.run("Adding OptiFine ${build.display} to ${inst.name}") { h ->
+            val dir = repo.gameDirFor(inst, settings.current().game)
+            val cached = File(context.cacheDir, "optifine/${build.fileName}")
+            optiFine.download(build, cached) { p -> h.update(p.stage) }
+            withContext(Dispatchers.IO) {
+                File(dir, "mods").mkdirs()
+                cached.copyTo(File(dir, "mods/OptiFine_${build.mc}_${build.edition}.jar"), overwrite = true)
+            }
+            refreshContentNow()
+            "Added to mods"
+        }
+    }
+
+    fun dismissManual() = io { gameDir()?.let { withContext(Dispatchers.IO) { dev.verdant.core.content.modpack.ModpackInstaller.dismissManual(it) } }; refreshContentNow() }
+
+    private suspend fun refreshScreenshotsNow() {
+        val dir = gameDir() ?: return
+        _ui.update { it.copy(screenshots = withContext(Dispatchers.IO) { InstanceFiles.screenshots(dir) }) }
+    }
+
+    fun refreshScreenshots() = io { refreshScreenshotsNow() }
+
+    fun deleteScreenshot(f: File) = io { withContext(Dispatchers.IO) { f.delete() }; refreshScreenshotsNow() }
+
+    /** Copies a picked document into the launcher's cache so zip code can read it. */
+    private suspend fun copyToTemp(uri: Uri, fallback: String): File = withContext(Dispatchers.IO) {
+        val name = InstanceFiles.safeName(displayName(uri) ?: fallback)
+        val f = File(context.cacheDir, "import/$name").apply { parentFile?.mkdirs() }
+        (context.contentResolver.openInputStream(uri) ?: error("Couldn't open the file.")).use { i -> f.outputStream().use { i.copyTo(it) } }
+        f
+    }
+
+    fun importWorld(uri: Uri) = io {
+        val dir = gameDir() ?: return@io
+        val tmp = copyToTemp(uri, "world.zip")
+        try { withContext(Dispatchers.IO) { InstanceFiles.importWorld(dir, tmp, tmp.name) } } finally { tmp.delete() }
+        refreshWorldsNow()
+    }
+
+    fun openDatapacks(w: WorldInfo?) = io {
+        _ui.update { it.copy(datapackWorld = w, datapacks = emptyList()) }
+        if (w != null) refreshDatapacksNow()
+    }
+
+    private suspend fun refreshDatapacksNow() {
+        val w = _ui.value.datapackWorld ?: return
+        _ui.update { it.copy(datapacks = withContext(Dispatchers.IO) { InstanceFiles.content(w.folder, ContentKind.DATAPACKS) }) }
+    }
+
+    fun addDatapacks(uris: List<Uri>) = io {
+        val w = _ui.value.datapackWorld ?: return@io
+        withContext(Dispatchers.IO) {
+            uris.forEach { uri -> context.contentResolver.openInputStream(uri)?.let { InstanceFiles.import(w.folder, ContentKind.DATAPACKS, displayName(uri) ?: "datapack.zip", it) } }
+        }
+        refreshDatapacksNow()
+    }
+
+    fun toggleDatapack(item: ContentFile) = io { withContext(Dispatchers.IO) { InstanceFiles.setEnabled(item, !item.enabled) }; refreshDatapacksNow() }
+
+    fun deleteDatapack(item: ContentFile) = io { withContext(Dispatchers.IO) { InstanceFiles.delete(item) }; refreshDatapacksNow() }
+
+    /** Writes the instance to [uri] as a Modrinth pack ([mrpack]) or a launcher zip. Runs as a task. */
+    fun export(uri: Uri, mrpack: Boolean, version: String, includeWorlds: Boolean) {
+        val inst = instance.value ?: return
+        tasks.run("Exporting ${inst.name}") { h ->
+            val dir = repo.gameDirFor(inst, settings.current().game)
+            h.update("Packing files")
+            val opt = dev.verdant.core.content.modpack.ModpackExporter.Options(includeWorlds = includeWorlds)
+            withContext(Dispatchers.IO) {
+                (context.contentResolver.openOutputStream(uri) ?: error("Couldn't write the file.")).use { out ->
+                    if (mrpack) dev.verdant.core.content.modpack.ModpackExporter.exportMrpack(inst, dir, out, version.ifBlank { "1.0.0" }, null, opt)
+                    else dev.verdant.core.content.modpack.ModpackExporter.exportZip(inst, dir, out, opt)
+                }
+            }
+            "Exported"
+        }
     }
 
     private suspend fun refreshWorldsNow() {
@@ -126,7 +254,14 @@ class InstanceViewModel @Inject constructor(
 
     fun toggle(item: ContentFile) = io { withContext(Dispatchers.IO) { InstanceFiles.setEnabled(item, !item.enabled) }; refreshContentNow() }
 
-    fun deleteContent(item: ContentFile) = io { withContext(Dispatchers.IO) { InstanceFiles.delete(item) }; refreshContentNow() }
+    fun deleteContent(item: ContentFile) = io {
+        val dir = gameDir()
+        withContext(Dispatchers.IO) {
+            InstanceFiles.delete(item)
+            dir?.let { dev.verdant.core.content.ContentIndex.remove(it, item.kind.folder, item.file.name) }
+        }
+        refreshContentNow()
+    }
 
     fun importContent(uris: List<Uri>) = io {
         val dir = gameDir() ?: return@io

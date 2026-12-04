@@ -40,7 +40,7 @@ internal suspend fun apiCall(
         }
         when {
             r.ok -> return r.body
-            r.code == 404 -> throw ContentException("$service doesn't have that project or file any more.")
+            r.code == 404 -> throw NotFoundException("$service doesn't have that project or file any more.")
             r.code == 401 || r.code == 403 -> throw ContentException("$service refused the request (HTTP ${r.code}).", "If this keeps happening, the launcher's $service access may have been revoked; update the launcher.")
             r.code == 429 -> last = ContentException("$service is rate-limiting requests.", "Wait a minute and try again.")
             else -> last = ContentException("$service answered with HTTP ${r.code}.", "Try again later.")

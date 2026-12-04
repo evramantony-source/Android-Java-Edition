@@ -102,6 +102,13 @@ class CurseForgeSource(private val apiKey: String, private val base: String = AP
         }
     }
 
+    /** Finds a project by its page slug, the last part of its curseforge.com link. */
+    suspend fun bySlug(slug: String, type: ProjectType?): ProjectSummary? = withContext(Dispatchers.IO) {
+        val q = "gameId=$GAME&slug=${enc(slug)}" + (type?.let { "&classId=${it.classId}" } ?: "")
+        val hits = data("/mods/search?$q").arr("data").mapNotNull { it.o?.let(::parseMod) }.filter { it.slug.equals(slug, ignoreCase = true) }
+        hits.firstOrNull { it.type == (type ?: ProjectType.MOD) } ?: hits.firstOrNull()
+    }
+
     companion object {
         const val API = "https://api.curseforge.com/v1"
         const val GAME = 432

@@ -92,7 +92,10 @@ data class Dependency(val projectId: String?, val versionId: String?, val type: 
 data class Category(val id: String, val name: String, val header: String?)
 
 /** A content error the UI shows as is, with an optional fix. */
-class ContentException(message: String, val fix: String? = null, cause: Throwable? = null) : Exception(message, cause)
+open class ContentException(message: String, val fix: String? = null, cause: Throwable? = null) : Exception(message, cause)
+
+/** The platform answered 404: the project, version or file doesn't exist (any more). */
+class NotFoundException(message: String) : ContentException(message)
 
 interface ContentSource {
     val platform: Platform

@@ -11,6 +11,13 @@ enum class ContentKind(val folder: String, val extensions: Set<String>, val fold
     MODS("mods", setOf("jar", "zip", "litemod"), false),
     RESOURCE_PACKS("resourcepacks", setOf("zip"), true),
     SHADER_PACKS("shaderpacks", setOf("zip"), true),
+    /** Inside a world folder: `saves/<world>/datapacks`. */
+    DATAPACKS("datapacks", setOf("zip"), true);
+
+    companion object {
+        /** Kinds kept directly in the game folder (data packs belong to a world). */
+        val gameFolder = listOf(MODS, RESOURCE_PACKS, SHADER_PACKS)
+    }
 }
 
 /** A mod, resource pack or shader pack file. Disabled files end in ".disabled" (Zalith/Prism convention). */
@@ -122,6 +129,36 @@ object InstanceFiles {
             return String(buf)
         }
     }
+
+    /**
+     * Unpacks a world zip into `saves/`. The world is the folder holding level.dat (zip root or
+     * one folder down); returns the new world folder. Paths leaving `saves/` are refused.
+     */
+    fun importWorld(gameDir: File, zip: File, suggestedName: String): File = java.util.zip.ZipFile(zip).use { z ->
+        val names = z.entries().asSequence().map { it.name }.toList()
+        val levelDat = names.filter { it == "level.dat" || it.endsWith("/level.dat") }.minByOrNull { it.count { c -> c == '/' } }
+            ?: throw IllegalArgumentException("That zip doesn't contain a world (no level.dat).")
+        val prefix = levelDat.removeSuffix("level.dat")
+        require(prefix.count { it == '/' } <= 1) { "The world is nested too deeply in the zip." }
+        val saves = File(gameDir, "saves").apply { mkdirs() }
+        val base = safeName(prefix.trimEnd('/').ifEmpty { suggestedName.removeSuffix(".zip") })
+        var target = File(saves, base); var n = 2
+        while (target.exists()) target = File(saves, "$base ($n)").also { n++ }
+        val root = target.canonicalPath + File.separator
+        z.entries().asSequence().filter { it.name.startsWith(prefix) && it.name.length > prefix.length }.forEach { e ->
+            val out = File(target, e.name.removePrefix(prefix))
+            require(out.canonicalPath.startsWith(root)) { "The zip tries to write outside the world folder." }
+            if (e.isDirectory) out.mkdirs() else {
+                out.parentFile?.mkdirs()
+                z.getInputStream(e).use { input -> out.outputStream().use { input.copyTo(it) } }
+            }
+        }
+        target
+    }
+
+    /** Screenshots, newest first. */
+    fun screenshots(gameDir: File): List<File> =
+        File(gameDir, "screenshots").listFiles().orEmpty().filter { it.isFile && it.extension.lowercase() in setOf("png", "jpg", "jpeg") }.sortedByDescending { it.lastModified() }
 
     fun folderSize(dir: File): Long = dir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
 }
