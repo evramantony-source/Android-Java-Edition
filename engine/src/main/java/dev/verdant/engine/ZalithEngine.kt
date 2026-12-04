@@ -1,0 +1,174 @@
+package dev.verdant.engine
+
+import android.content.Context
+import android.view.Surface
+import com.movtery.zalithlauncher.BuildKeys
+import com.movtery.zalithlauncher.bridge.LoggerBridge
+import com.movtery.zalithlauncher.bridge.ZLBridge
+import com.movtery.zalithlauncher.bridge.ZLBridgeStates
+import com.movtery.zalithlauncher.bridge.ZLNativeInvoker
+import com.movtery.zalithlauncher.bridge.CURSOR_DISABLED
+import com.movtery.zalithlauncher.context.GlobalContext
+import com.movtery.zalithlauncher.utils.logging.Logger
+import dev.verdant.engine.api.GameCallbacks
+import dev.verdant.engine.api.InputEvent
+import dev.verdant.engine.api.LaunchEngine
+import dev.verdant.engine.api.LaunchRequest
+import dev.verdant.engine.api.PrepareResult
+import dev.verdant.engine.api.RendererInfo
+import dev.verdant.engine.internal.EnginePaths
+import dev.verdant.engine.launch.GameLauncher
+import dev.verdant.engine.renderer.Renderers
+import dev.verdant.engine.runtime.BundledRuntimes
+import dev.verdant.engine.runtime.ComponentInstaller
+import dev.verdant.engine.runtime.RuntimesManager
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonPrimitive
+import org.lwjgl.glfw.CallbackBridge
+import java.io.File
+
+/**
+ * [LaunchEngine] backed by the Zalith Launcher 2 engine (see docs/ENGINE_DECISION.md).
+ */
+class ZalithEngine(
+    private val context: Context,
+    private val launcherName: String,
+    private val launcherVersion: String,
+) : LaunchEngine {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    init {
+        EnginePaths.init(context)
+        GlobalContext = context
+        BuildKeys.LAUNCHER_NAME = launcherName
+    }
+
+    fun renderers(): List<RendererInfo> = Renderers.available().map { it.info() }
+    fun recommendedRenderers(mcVersion: String): List<RendererInfo> = Renderers.recommend(mcVersion).map { it.info() }
+    fun installedRuntimes() = RuntimesManager.getRuntimes()
+
+    /** Java major version the game JSON asks for (walks inheritsFrom), default 8. */
+    private fun requiredJava(gameHome: File, versionId: String): Int {
+        var id: String? = versionId
+        while (id != null) {
+            val f = File(gameHome, "versions/$id/$id.json")
+            if (!f.isFile) return 8
+            val obj = Json.parseToJsonElement(f.readText()).jsonObject
+            obj["javaVersion"]?.jsonObject?.get("majorVersion")?.jsonPrimitive?.int?.let { return it }
+            id = obj["inheritsFrom"]?.jsonPrimitive?.content
+        }
+        return 8
+    }
+
+    override suspend fun prepare(request: LaunchRequest, onStatus: (String) -> Unit): PrepareResult = withContext(Dispatchers.IO) {
+        try {
+            val gameHome = File(request.gameHome)
+            val inst = request.instance
+            if (!File(gameHome, "versions/${inst.versionId}/${inst.versionId}.json").isFile) {
+                return@withContext PrepareResult.Failed("Version ${inst.versionId} is not installed.", "Open the instance and tap Repair / Install.")
+            }
+
+            ComponentInstaller.ensureAll(context, onStatus)
+
+            // Java
+            val need = requiredJava(gameHome, inst.versionId)
+            val explicit = inst.settings.javaRuntime ?: request.global.javaRuntime.takeIf { it.isNotBlank() && !request.global.autoPickJava }
+            val runtime = if (explicit != null && RuntimesManager.isRuntimeExists(explicit)) {
+                val rt = RuntimesManager.forceReload(explicit)
+                if (rt.javaVersion in 1 until need) return@withContext PrepareResult.Failed(
+                    "Minecraft ${inst.mcVersion} needs Java $need but the selected runtime is Java ${rt.javaVersion}.",
+                    "Set Java to Automatic in the instance settings."
+                )
+                explicit
+            } else {
+                BundledRuntimes.ensureFor(context, need, onStatus)
+                    ?: RuntimesManager.getNearestJreName(need)
+                    ?: return@withContext PrepareResult.Failed("No Java $need runtime is available on this device.", "Import a Java $need runtime in Settings → Java.")
+            }
+
+            // Renderer (explicit choice if compatible, else recommended chain head)
+            val wanted = Renderers.byId(inst.settings.renderer ?: request.global.renderer.takeIf { it.isNotBlank() })
+            val notes = mutableListOf<String>()
+            val renderer = when {
+                wanted != null && Renderers.isInstalled(wanted) && Renderers.supports(wanted, inst.mcVersion) -> wanted
+                else -> Renderers.recommend(inst.mcVersion).firstOrNull()?.also {
+                    if (wanted != null) notes += "${wanted.name} does not support ${inst.mcVersion}; using ${it.name}."
+                } ?: return@withContext PrepareResult.Failed("No renderer is available.", null)
+            }
+            PrepareResult.Ready(request.copy(resolvedRuntime = runtime, resolvedRenderer = renderer.uniqueId), notes)
+        } catch (e: Exception) {
+            Logger.error("ZalithEngine", "prepare failed", e)
+            PrepareResult.Failed(e.message ?: e.toString(), null)
+        }
+    }
+
+    override fun launch(request: LaunchRequest, surface: Surface, width: Int, height: Int, callbacks: GameCallbacks) {
+        val logFile = File(request.gameDir, "logs/launcher_latest.log").apply { parentFile?.mkdirs() }
+        LoggerBridge.start(logFile.absolutePath)
+        LoggerBridge.setListener { callbacks.onLog(it) }
+        CallbackBridge.setGraphicOutputListener { callbacks.onGraphicOutput() }
+        ZLNativeInvoker.onExitCallback = { code, sig -> callbacks.onExit(code, sig) }
+        scope.launch {
+            ZLBridgeStates.cursorMode.map { it == CURSOR_DISABLED }.distinctUntilChanged().collect { callbacks.onGrabChanged(it) }
+        }
+        ZLBridge.setupBridgeWindow(surface)
+        CallbackBridge.sendUpdateWindowSize(width, height)
+        Thread({
+            val code = try {
+                GameLauncher(context, request, width, height, launcherName, launcherVersion).launch()
+            } catch (t: Throwable) {
+                Logger.error("ZalithEngine", "Launch failed", t)
+                LoggerBridge.append("Launch failed: ${t.stackTraceToString()}")
+                -1
+            }
+            callbacks.onExit(code, false)
+        }, "Minecraft-JVM").apply { isDaemon = false }.start()
+    }
+
+    /** Mirrors upstream VMActivity: register the surface with the SDL bridge before launching. */
+    fun attachSurface(activity: android.app.Activity, surface: Surface, parent: android.view.ViewGroup?, source: Any?) {
+        GlobalContext = activity
+        com.movtery.zalithlauncher.game.sdl.SdlBridge.prepareSurface(activity, surface, parent, source)
+    }
+
+    fun onSurfaceRecreated(surface: Surface) = ZLBridge.setupBridgeWindow(surface)
+
+    fun onSurfaceDestroyed(source: Any?) {
+        val sdl = com.movtery.zalithlauncher.game.sdl.SdlBridge
+        val native = org.libsdl.app.SDLSurface.getNativeSurface()
+        if (sdl.beginSurfaceDestroy(source, native)) {
+            if (sdl.sdlEnabled) org.libsdl.app.SDLActivity.getSDLSurface()?.surfaceDestroyed()
+            sdl.unregisterSurface(native)
+        }
+    }
+
+    override fun resize(width: Int, height: Int) = CallbackBridge.sendUpdateWindowSize(width, height)
+
+    override fun sendInput(event: InputEvent) {
+        when (event) {
+            is InputEvent.Key -> CallbackBridge.sendKeycode(event.glfwKey, event.char, 0, event.mods, event.pressed)
+            is InputEvent.Text -> CallbackBridge.sendChar(event.codepoint, 0)
+            is InputEvent.CursorPos -> CallbackBridge.sendCursorPos(event.x, event.y)
+            is InputEvent.CursorDelta -> CallbackBridge.sendCursorDelta(event.dx, event.dy)
+            is InputEvent.MouseButton -> CallbackBridge.sendMouseButton(event.button, event.pressed)
+            is InputEvent.Scroll -> CallbackBridge.sendScroll(event.dx, event.dy)
+        }
+    }
+
+    fun isGrabbing() = CallbackBridge.isGrabbing()
+    fun fps(): Int = runCatching { CallbackBridge.getCurrentFps() }.getOrDefault(0)
+
+    override fun stop() {
+        // The JVM cannot be unloaded; ending the game process is the only clean stop (upstream does the same).
+        android.os.Process.killProcess(android.os.Process.myPid())
+    }
+}

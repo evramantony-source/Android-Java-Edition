@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Vendored SDL Java glue is kept byte-identical to upstream (see docs/ENGINE_DECISION.md); don't lint it. -->
+<lint>
+    <issue id="all">
+        <ignore path="src/main/java/org/libsdl/**" />
+    </issue>
+</lint>

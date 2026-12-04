@@ -1,0 +1,50 @@
+/*
+ * Port of Zalith Launcher 2 game/launch/MCOptions.kt + handler/GameHandler.kt option tweaks
+ * (GPL-3.0). Modified for Verdant Launcher.
+ *
+ * Original code Copyright (C) 2025-2026 MovTery <movtery228@qq.com> and contributors.
+ * This file is part of Verdant Launcher and is licensed under GPL-3.0-or-later.
+ */
+package dev.verdant.engine.launch
+
+import android.content.Context
+import dev.verdant.engine.renderer.McVersions
+import java.io.File
+
+object Options {
+    fun apply(context: Context, gameDir: File, width: Int, height: Int, mcVersion: String) {
+        val file = File(gameDir, "options.txt")
+        if (!file.exists()) runCatching {
+            context.assets.open("game/options.txt").use { i -> file.outputStream().use { i.copyTo(it) } }
+        }
+        val map = LinkedHashMap<String, String>()
+        if (file.exists()) file.readLines().forEach { line ->
+            val i = line.indexOf(':'); if (i > 0) map[line.take(i)] = line.substring(i + 1)
+        }
+        map["fullscreen"] = "false"
+        map["touchscreen"] = "false"
+        if (McVersions.compare(mcVersion, "1.13") < 0) {
+            // Old versions map Shift+W and '@' to F11/F6 through LWJGL2 keycodes.
+            map["key_key.fullscreen"] = "0"
+            map["key_key.streamStartStop"] = "0"
+            map["key_key.streamPauseUnpause"] = "0"
+        }
+        map["overrideWidth"] = width.toString()
+        map["overrideHeight"] = height.toString()
+        // Upstream default (GraphicsApi.DEFAULT_OPENGL): versions with a Vulkan backend start on OpenGL,
+        // which every bundled renderer provides, unless the player already chose a backend in game.
+        if (!map.containsKey("preferredGraphicsBackend")) map["preferredGraphicsBackend"] = "\"opengl\""
+        if (!map.containsKey("lang")) map["lang"] = localeLang(mcVersion)
+        val tmp = File(file.parentFile, "options.txt.tmp")
+        tmp.writeText(map.entries.joinToString("\n") { "${it.key}:${it.value}" })
+        if (!tmp.renameTo(file)) { file.writeText(tmp.readText()); tmp.delete() }
+    }
+
+    /** 1.11+ uses lowercase language codes. */
+    private fun localeLang(mcVersion: String): String {
+        val l = java.util.Locale.getDefault()
+        val country = l.country.ifEmpty { if (l.language == "en") "us" else l.language }
+        val code = "${l.language}_$country"
+        return if (McVersions.compare(mcVersion, "1.11") >= 0) code.lowercase() else "${l.language}_${country.uppercase()}"
+    }
+}

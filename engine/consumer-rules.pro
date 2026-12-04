@@ -1,0 +1,13 @@
+# JNI-bound classes (names are hard-coded in native code)
+-keep class org.libsdl.app.** { *; }
+-keep class org.lwjgl.glfw.** { *; }
+-keep class com.oracle.dalvik.VMLauncher { *; }
+-keep class com.movtery.zalithlauncher.bridge.** { *; }
+-keep class com.movtery.zalithlauncher.game.sdl.** { *; }
+-keep class com.movtery.zalithlauncher.game.input.** { *; }
+-keep class com.movtery.zalithlauncher.utils.device.** { *; }
+-keep class com.movtery.zalithlauncher.game.versioninfo.models.** { *; }
+-keep class dev.verdant.engine.api.** { *; }
+-dontwarn org.slf4j.**
+-dontwarn com.github.luben.zstd.**
+-dontwarn org.brotli.dec.**
