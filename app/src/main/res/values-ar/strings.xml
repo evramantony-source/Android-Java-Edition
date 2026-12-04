@@ -12,4 +12,19 @@
     <string name="keyboard">لوحة المفاتيح</string>
     <string name="log">السجل</string>
     <string name="share_log">مشاركة السجل</string>
+    <string name="accounts">الحسابات</string>
+    <string name="add">إضافة</string>
+    <string name="remove">إزالة</string>
+    <string name="cancel">إلغاء</string>
+    <string name="skin">المظهر</string>
+    <string name="slim_skin">المظهر التالي يستخدم النموذج النحيف (Alex)</string>
+    <string name="ms_sign_in">تسجيل الدخول عبر Microsoft</string>
+    <string name="ms_not_configured">تسجيل الدخول عبر Microsoft غير مُعدّ في هذا الإصدار</string>
+    <string name="ms_enter_code">افتح صفحة Microsoft وأدخل هذا الرمز:</string>
+    <string name="ms_copy_open">نسخ الرمز وفتح الصفحة</string>
+    <string name="show_all_versions">إظهار اللقطات والإصدارات القديمة والخاصة</string>
+    <string name="close">إغلاق</string>
+    <string name="game_crashed_title">توقفت اللعبة بشكل غير متوقع</string>
+    <string name="game_crashed_code">خرجت ماينكرافت بالرمز %1$d. يوضح السجل سبب المشكلة.</string>
+    <string name="game_crashed_signal">أُوقفت ماينكرافت بالإشارة %1$d (انهيار أصلي). يوضح السجل سبب المشكلة.</string>
 </resources>

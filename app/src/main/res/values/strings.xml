@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="debug_title">Engine test</string>
-    <string name="username">Offline username</string>
+    <string name="username">New offline account name</string>
     <string name="username_invalid">3–16 characters: letters, numbers and _</string>
     <string name="version">Minecraft version</string>
     <string name="renderer">Renderer</string>
@@ -12,4 +12,19 @@
     <string name="keyboard">Keyboard</string>
     <string name="log">Log</string>
     <string name="share_log">Share log</string>
+    <string name="accounts">Accounts</string>
+    <string name="add">Add</string>
+    <string name="remove">Remove</string>
+    <string name="cancel">Cancel</string>
+    <string name="skin">Skin</string>
+    <string name="slim_skin">Next skin uses the slim (Alex) model</string>
+    <string name="ms_sign_in">Sign in with Microsoft</string>
+    <string name="ms_not_configured">Microsoft sign-in isn\'t set up in this build</string>
+    <string name="ms_enter_code">Open the Microsoft page and enter this code:</string>
+    <string name="ms_copy_open">Copy code &amp; open page</string>
+    <string name="show_all_versions">Show snapshots, old and special versions</string>
+    <string name="close">Close</string>
+    <string name="game_crashed_title">The game stopped unexpectedly</string>
+    <string name="game_crashed_code">Minecraft exited with code %1$d. The log shows what went wrong.</string>
+    <string name="game_crashed_signal">Minecraft was stopped by signal %1$d (a native crash). The log shows what went wrong.</string>
 </resources>

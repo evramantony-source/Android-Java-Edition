@@ -83,7 +83,7 @@ abstract class CopyEngineAssets : DefaultTask() {
     fun run() {
         fs.sync {
             from(source) {
-                include("runtimes/**", "app_runtime/**", "components/**", "game/options.txt", "game/version-alias.csv")
+                include("runtimes/**", "app_runtime/**", "components/**", "game/options.txt", "game/version-alias.csv", "game/unlist_versions.json")
                 exclude("**/manifest.json")
             }
             into(outputDir)

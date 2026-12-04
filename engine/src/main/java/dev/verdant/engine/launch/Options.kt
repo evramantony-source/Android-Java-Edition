@@ -12,7 +12,11 @@ import dev.verdant.engine.renderer.McVersions
 import java.io.File
 
 object Options {
-    fun apply(context: Context, gameDir: File, width: Int, height: Int, mcVersion: String) {
+    /**
+     * [graphicsApi] (upstream GraphicsApi): "default_opengl" = OpenGL unless the player chose,
+     * "default" = the game decides unless the player chose, "opengl" / "vulkan" = forced.
+     */
+    fun apply(context: Context, gameDir: File, width: Int, height: Int, mcVersion: String, graphicsApi: String = "default_opengl") {
         val file = File(gameDir, "options.txt")
         if (!file.exists()) runCatching {
             context.assets.open("game/options.txt").use { i -> file.outputStream().use { i.copyTo(it) } }
@@ -31,9 +35,15 @@ object Options {
         }
         map["overrideWidth"] = width.toString()
         map["overrideHeight"] = height.toString()
-        // Upstream default (GraphicsApi.DEFAULT_OPENGL): versions with a Vulkan backend start on OpenGL,
-        // which every bundled renderer provides, unless the player already chose a backend in game.
-        if (!map.containsKey("preferredGraphicsBackend")) map["preferredGraphicsBackend"] = "\"opengl\""
+        // Versions with a Vulkan backend start on OpenGL (every bundled renderer provides it)
+        // unless the player already chose a backend in game. Same rules as upstream.
+        val backend = "preferredGraphicsBackend"
+        when (graphicsApi) {
+            "opengl" -> map[backend] = "\"opengl\""
+            "vulkan" -> map[backend] = "\"vulkan\""
+            "default" -> map.putIfAbsent(backend, "\"default\"")
+            else -> map.putIfAbsent(backend, "\"opengl\"")
+        }
         if (!map.containsKey("lang")) map["lang"] = localeLang(mcVersion)
         val tmp = File(file.parentFile, "options.txt.tmp")
         tmp.writeText(map.entries.joinToString("\n") { "${it.key}:${it.value}" })

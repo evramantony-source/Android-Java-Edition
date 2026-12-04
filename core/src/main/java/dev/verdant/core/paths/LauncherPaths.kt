@@ -26,9 +26,25 @@ class LauncherPaths(val root: File) {
         .forEach { it.mkdirs() }
 
     companion object {
-        fun default(context: Context): LauncherPaths {
-            val base = context.getExternalFilesDir(null) ?: File(context.filesDir, "data_files")
+        fun default(context: Context): LauncherPaths = forRoot(context, null)
+
+        /** [root] must be one of [storageOptions]; anything unusable falls back to the default. */
+        fun forRoot(context: Context, root: String?): LauncherPaths {
+            val chosen = root?.let(::File)?.takeIf { f -> f.mkdirs() || f.isDirectory }?.takeIf { it.canWrite() }
+            val base = chosen ?: context.getExternalFilesDir(null) ?: File(context.filesDir, "data_files")
             return LauncherPaths(base).also { it.ensure() }
         }
+
+        /**
+         * Places the launcher can keep game data without storage permissions: app storage on
+         * the internal volume and on each removable card (Zalith's multiple game directories,
+         * limited to app-specific folders so no all-files permission is needed).
+         */
+        fun storageOptions(context: Context): List<StorageOption> =
+            context.getExternalFilesDirs(null).filterNotNull().mapIndexed { i, dir ->
+                StorageOption(dir.absolutePath, removable = i > 0, freeBytes = dir.usableSpace)
+            } + StorageOption(File(context.filesDir, "data_files").absolutePath, removable = false, freeBytes = context.filesDir.usableSpace, internalOnly = true)
     }
+
+    data class StorageOption(val path: String, val removable: Boolean, val freeBytes: Long, val internalOnly: Boolean = false)
 }

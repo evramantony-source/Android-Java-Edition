@@ -25,6 +25,12 @@ data class InstanceSettings(
     val serverIp: String? = null,
     val controlLayout: String? = null,
     val skipIntegrityCheck: Boolean? = null,
+    /** null = global; true = this instance's own folder; false = shared .minecraft. */
+    val versionIsolation: Boolean? = null,
+    /** Text shown as the version type on the title screen (Zalith "custom info"); null = global. */
+    val customInfo: String? = null,
+    /** "default_opengl", "default", "opengl" or "vulkan" (see engine Options.apply); null = global. */
+    val graphicsApi: String? = null,
 )
 
 @Serializable
@@ -56,4 +62,9 @@ data class GlobalGameSettings(
     val renderer: String = "",
     val resolutionScale: Int = 100,
     val versionIsolation: Boolean = true,
+    /** Trust files that already exist instead of hashing them before every launch (faster, less safe). */
+    val skipIntegrityCheck: Boolean = false,
+    /** Title-screen version suffix; see GameLauncher.versionType for placeholders. */
+    val customInfo: String = "[launcher] [launcher_version]",
+    val graphicsApi: String = "default_opengl",
 )

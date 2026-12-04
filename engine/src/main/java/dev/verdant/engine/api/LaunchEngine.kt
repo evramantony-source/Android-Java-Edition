@@ -33,6 +33,8 @@ data class LaunchRequest(
     val gameHome: String,
     /** Instance game directory (saves, mods, options.txt). */
     val gameDir: String,
+    /** The instance's own folder (holds instance.json), for play-time bookkeeping. */
+    val instanceDir: String? = null,
     /** Filled by prepare(). */
     val resolvedRuntime: String? = null,
     val resolvedRenderer: String? = null,

@@ -94,8 +94,32 @@ class GameActivity : ComponentActivity(), TextureView.SurfaceTextureListener {
             override fun onLog(line: String) { runOnUiThread { logLines += line; if (logLines.size > 400) logLines.removeRange(0, 100) } }
             override fun onGraphicOutput() { runOnUiThread { showLog.value = false } }
             override fun onGrabChanged(grabbing: Boolean) { runOnUiThread { this@GameActivity.grabbing.value = grabbing } }
-            override fun onExit(code: Int, isSignal: Boolean) { runOnUiThread { exited.value = code; showLog.value = true } }
+            override fun onExit(code: Int, isSignal: Boolean) = onGameExit(code, isSignal)
         })
+    }
+
+    private val startedAt = android.os.SystemClock.elapsedRealtime()
+    @Volatile private var exitHandled = false
+
+    /**
+     * Runs on the JVM's exit path, just before the game process ends (as upstream does), so it must
+     * be synchronous: save play time, then hand the result to the launcher process.
+     */
+    private fun onGameExit(code: Int, isSignal: Boolean) {
+        if (exitHandled) return
+        exitHandled = true
+        request.instanceDir?.let { dir ->
+            runCatching { dev.verdant.core.repo.InstanceRepository.addPlayTime(java.io.File(dir), android.os.SystemClock.elapsedRealtime() - startedAt) }
+        }
+        runCatching {
+            startActivity(
+                Intent(this, dev.verdant.launcher.MainActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                    .putExtra(EXTRA_EXIT_CODE, code)
+                    .putExtra(EXTRA_EXIT_SIGNAL, isSignal)
+                    .putExtra(EXTRA_GAME_DIR, request.gameDir)
+            )
+        }
     }
 
     override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, width: Int, height: Int) {
@@ -111,7 +135,8 @@ class GameActivity : ComponentActivity(), TextureView.SurfaceTextureListener {
 
     fun send(e: InputEvent) = engine.sendInput(e)
     fun tapKey(key: Int) { send(InputEvent.Key(key, true)); send(InputEvent.Key(key, false)) }
-    fun quit() = engine.stop()
+    /** Force-quit from the overlay: same bookkeeping as a normal exit, then end the game process. */
+    fun quit() { onGameExit(0, false); engine.stop() }
 
     // Overriding Activity.dispatchKeyEvent is public API; lint flags androidx's restricted override.
     @SuppressLint("RestrictedApi")
@@ -162,5 +187,10 @@ class GameActivity : ComponentActivity(), TextureView.SurfaceTextureListener {
         }
     }
 
-    companion object { const val EXTRA_REQUEST = "request" }
+    companion object {
+        const val EXTRA_REQUEST = "request"
+        const val EXTRA_EXIT_CODE = "exit_code"
+        const val EXTRA_EXIT_SIGNAL = "exit_signal"
+        const val EXTRA_GAME_DIR = "game_dir"
+    }
 }

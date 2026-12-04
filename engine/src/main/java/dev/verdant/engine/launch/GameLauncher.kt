@@ -47,6 +47,19 @@ class GameLauncher(
     private val launcherName: String,
     private val launcherVersion: String,
 ) {
+    /**
+     * Shown after the version on the title screen (upstream "custom info"). Placeholders:
+     * [launcher] = launcher name, [launcher_version] = launcher version. Blank = the version's own type.
+     */
+    private val versionType: String by lazy {
+        (request.instance.settings.customInfo ?: request.global.customInfo)
+            .replace("[launcher]", launcherName).replace("[launcher_version]", launcherVersion).trim()
+            .ifBlank { manifest.type ?: "release" }
+    }
+
+    /** Keeps the offline skin server reachable for the game's lifetime. */
+    private var skinServer: OfflineSkinServer? = null
+
     private val gson = Gson()
     private lateinit var runtime: Runtime
     private lateinit var manifest: GameManifest
@@ -81,7 +94,7 @@ class GameLauncher(
         printLauncherInfo()
         gameDir.mkdirs()
         disableSplash(gameDir)
-        Options.apply(context, gameDir, width, height, request.instance.mcVersion)
+        Options.apply(context, gameDir, width, height, request.instance.mcVersion, request.instance.settings.graphicsApi ?: request.global.graphicsApi)
 
         val launchArgs = buildGameArgs(clientJar)
         val customArgs = request.instance.settings.jvmArgs?.takeIf { it.isNotBlank() } ?: request.global.jvmArgs
@@ -432,7 +445,7 @@ class GameLauncher(
         val acc = request.account
         if (acc.type.name == "AUTHLIB_INJECTOR" && acc.authServerUrl != null) {
             val base = acc.authServerUrl!!
-            if (base.contains("auth.mc-user.com")) {
+            if (dev.verdant.core.auth.YggdrasilAuth.isNide8(base)) {
                 args += "-javaagent:${EnginePaths.nide8Auth.absolutePath}=${base.trimEnd('/').substringAfterLast('/')}"
                 args += "-Dnide8auth.client=true"
             } else {
@@ -440,7 +453,11 @@ class GameLauncher(
                 args += "-Dauthlibinjector.side=client"
             }
         }
-        OfflineSkinServer.agentArgs(acc)?.let { args += it }
+        OfflineSkinServer.forAccount(acc)?.let { (server, agentArgs) ->
+            skinServer = server
+            LoggerBridge.append("Using offline skin server on port ${server.port}")
+            args += agentArgs
+        }
         args += cacioArgs(runtime.javaVersion == 8)
         args += "-javaagent:${EnginePaths.mioLibPatcher.absolutePath}"
 
@@ -522,7 +539,7 @@ class GameLauncher(
             "natives_directory" to runtimeLibraryPath(),
             "launcher_name" to launcherName,
             "launcher_version" to launcherVersion,
-            "version_type" to (manifest.type ?: "release"),
+            "version_type" to versionType,
         )
         var hasClasspath = false
         val jvm = manifest.arguments?.jvm.orEmpty().mapNotNull { (it as? String) }.map { arg ->
@@ -559,7 +576,7 @@ class GameLauncher(
             "version_name" to manifest.id,
             "launcher_name" to launcherName,
             "launcher_version" to launcherVersion,
-            "version_type" to (manifest.type ?: "release"),
+            "version_type" to versionType,
             "clientid" to "",
             "resolution_width" to width.toString(),
             "resolution_height" to height.toString(),

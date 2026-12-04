@@ -43,7 +43,7 @@ class ZalithEngine(
     private val context: Context,
     private val launcherName: String,
     private val launcherVersion: String,
-) : LaunchEngine {
+) : LaunchEngine, dev.verdant.engine.api.RuntimeManager {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     init {
@@ -55,6 +55,32 @@ class ZalithEngine(
     fun renderers(): List<RendererInfo> = Renderers.available().map { it.info() }
     fun recommendedRenderers(mcVersion: String): List<RendererInfo> = Renderers.recommend(mcVersion).map { it.info() }
     fun installedRuntimes() = RuntimesManager.getRuntimes()
+
+    override fun runtimes(): List<dev.verdant.engine.api.RuntimeInfo> = RuntimesManager.getRuntimes(forceLoad = true).map { r ->
+        dev.verdant.engine.api.RuntimeInfo(
+            name = r.name, javaVersion = r.javaVersion, versionString = r.versionString, arch = r.arch,
+            bundled = dev.verdant.engine.runtime.Jre.entries.any { it.jreName == r.name }, compatible = r.isCompatible(),
+        )
+    }
+
+    override suspend fun importRuntime(name: String, input: java.io.InputStream) {
+        val clean = name.trim().replace(Regex("[^A-Za-z0-9._-]+"), "-").trim('-').ifEmpty { "Custom" }
+        require(dev.verdant.engine.runtime.Jre.entries.none { it.jreName == clean }) { "\"$clean\" is reserved for a bundled runtime; choose another name." }
+        RuntimesManager.installRuntime(input, clean)
+        val r = RuntimesManager.forceReload(clean)
+        if (!r.isCompatible()) {
+            RuntimesManager.removeRuntime(clean)
+            throw IllegalArgumentException(
+                if (r.versionString == null) "That archive isn't a Java runtime (no release file found)."
+                else "That runtime is built for ${r.arch ?: "another CPU"}; this device needs ${com.movtery.zalithlauncher.utils.device.Architecture.archAsString(com.movtery.zalithlauncher.utils.device.Architecture.getDeviceArchitecture())}."
+            )
+        }
+    }
+
+    override fun deleteRuntime(name: String) = RuntimesManager.removeRuntime(name)
+
+    override suspend fun installBundled(javaMajor: Int, onStatus: (String) -> Unit): String? =
+        dev.verdant.engine.runtime.BundledRuntimes.ensureFor(context, javaMajor, onStatus)
 
     /** Java major version the game JSON asks for (walks inheritsFrom), default 8. */
     private fun requiredJava(gameHome: File, versionId: String): Int {

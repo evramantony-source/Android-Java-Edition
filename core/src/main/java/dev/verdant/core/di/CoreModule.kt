@@ -1,0 +1,70 @@
+package dev.verdant.core.di
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.preferencesDataStoreFile
+import androidx.room.Room
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
+import dev.verdant.core.auth.MicrosoftAuth
+import dev.verdant.core.auth.YggdrasilAuth
+import dev.verdant.core.data.AccountDao
+import dev.verdant.core.data.AuthServerDao
+import dev.verdant.core.data.VerdantDatabase
+import dev.verdant.core.install.VanillaInstaller
+import dev.verdant.core.install.VersionCatalog
+import dev.verdant.core.paths.LauncherPaths
+import dev.verdant.core.security.KeystoreCipher
+import dev.verdant.core.security.SecretCipher
+import dev.verdant.core.settings.LauncherSettings
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import javax.inject.Named
+import javax.inject.Singleton
+
+/** Core singletons. The app module supplies `@Named("msClientId")`. */
+@Module
+@InstallIn(SingletonComponent::class)
+object CoreModule {
+    @Provides @Singleton
+    fun dataStore(@ApplicationContext ctx: Context): DataStore<Preferences> =
+        PreferenceDataStoreFactory.create(produceFile = { ctx.preferencesDataStoreFile("launcher") })
+
+    @Provides @Singleton
+    fun paths(@ApplicationContext ctx: Context, settings: dev.verdant.core.settings.SettingsRepository): LauncherPaths {
+        // Read once at start-up; changing the storage location takes effect after a restart.
+        val root = runBlocking { runCatching { settings.settings.first().storageRoot }.getOrNull() }
+        return LauncherPaths.forRoot(ctx, root)
+    }
+
+    @Provides @Singleton
+    fun database(@ApplicationContext ctx: Context): VerdantDatabase =
+        Room.databaseBuilder(ctx, VerdantDatabase::class.java, "verdant.db").build()
+
+    @Provides fun accountDao(db: VerdantDatabase): AccountDao = db.accounts()
+    @Provides fun authServerDao(db: VerdantDatabase): AuthServerDao = db.authServers()
+
+    @Provides @Singleton fun cipher(): SecretCipher = KeystoreCipher()
+
+    @Provides @Singleton
+    fun microsoftAuth(@Named("msClientId") clientId: String): MicrosoftAuth = MicrosoftAuth(clientId)
+
+    @Provides @Singleton fun yggdrasil(): YggdrasilAuth = YggdrasilAuth()
+
+    @Provides @Singleton
+    fun installer(paths: LauncherPaths, @ApplicationContext ctx: Context): VanillaInstaller {
+        val unlisted by lazy { VersionCatalog.parseUnlisted(assetOrNull(ctx, "game/unlist_versions.json")) }
+        return VanillaInstaller(paths, LauncherSettings().concurrentDownloads) { unlisted }
+    }
+
+    @Provides @Singleton
+    fun catalog(installer: VanillaInstaller, @ApplicationContext ctx: Context): VersionCatalog =
+        VersionCatalog(installer, { assetOrNull(ctx, "game/unlist_versions.json") }, { assetOrNull(ctx, "game/version-alias.csv") })
+
+    private fun assetOrNull(ctx: Context, path: String) = runCatching { ctx.assets.open(path) }.getOrNull()
+}

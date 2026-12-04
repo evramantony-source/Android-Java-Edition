@@ -5,6 +5,7 @@ package dev.verdant.core.net
  * used as fallback). BMCLAPI is an opt-in mirror (Zalith parity); every file is still
  * verified against the SHA-1 published in Mojang's own manifests.
  */
+@kotlinx.serialization.Serializable
 enum class DownloadSource { OFFICIAL, OFFICIAL_THEN_BMCLAPI, BMCLAPI_THEN_OFFICIAL }
 
 object Mirrors {

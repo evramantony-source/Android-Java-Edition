@@ -22,7 +22,10 @@ import java.util.concurrent.atomic.AtomicLong
  */
 class VanillaInstaller(
     private val paths: LauncherPaths,
-    private val concurrency: Int = 16,
+    /** Parallel downloads (settings: 1–64). */
+    var concurrency: Int = 16,
+    /** Versions Mojang serves but doesn't list (see [VersionCatalog]). */
+    private val extraEntries: () -> List<VersionManifest.Entry> = { emptyList() },
 ) {
     data class FileTask(val urls: List<String>, val target: File, val sha1: String?, val size: Long)
 
@@ -38,12 +41,17 @@ class VanillaInstaller(
         }
     }
 
-    suspend fun install(versionId: String, listener: ProgressListener = ProgressListener { }): VersionJson {
+    /**
+     * Installs or repairs [versionId]. With [skipIntegrity], files that already exist are trusted
+     * without hashing (Zalith "skip game integrity check"); missing files are still downloaded and verified.
+     */
+    suspend fun install(versionId: String, skipIntegrity: Boolean = false, listener: ProgressListener = ProgressListener { }): VersionJson {
         listener.onProgress(InstallProgress("Reading version list"))
         val jsonFile = paths.versionJson(versionId)
         val version: VersionJson = run {
             val entry = runCatching { fetchManifest().versions.firstOrNull { it.id == versionId } }.getOrNull()
-            if (entry != null && !(jsonFile.isValid(entry.sha1))) {
+                ?: extraEntries().firstOrNull { it.id == versionId }
+            if (entry != null && !(jsonFile.isValid(entry.sha1)) && !(skipIntegrity && jsonFile.isFile)) {
                 listener.onProgress(InstallProgress("Downloading $versionId.json"))
                 Http.download(Mirrors.urlsFor(entry.url), jsonFile, entry.sha1)
             }
@@ -74,7 +82,7 @@ class VanillaInstaller(
             }
         }
 
-        runTasks(tasks, listener)
+        runTasks(tasks, listener, skipIntegrity)
 
         if (assetIndex != null) materializeLegacyAssets(assetIndex.id)
         listener.onProgress(InstallProgress("Done", tasks.size, tasks.size))
@@ -99,17 +107,18 @@ class VanillaInstaller(
         }
     }.distinctBy { it.target.path }
 
-    suspend fun runTasks(tasks: List<FileTask>, listener: ProgressListener) = withContext(Dispatchers.IO) {
+    suspend fun runTasks(tasks: List<FileTask>, listener: ProgressListener, skipIntegrity: Boolean = false) = withContext(Dispatchers.IO) {
         val done = AtomicInteger(0)
         val bytes = AtomicLong(0)
         val total = tasks.size
-        val gate = Semaphore(concurrency)
+        val gate = Semaphore(concurrency.coerceIn(1, 64))
         listener.onProgress(InstallProgress("Checking files", 0, total))
         coroutineScope {
             tasks.map { t ->
                 async {
                     gate.withPermit {
-                        if (!t.target.isValid(t.sha1, t.size)) {
+                        val present = if (skipIntegrity) t.target.isFile && (t.size <= 0 || t.target.length() == t.size) else t.target.isValid(t.sha1, t.size)
+                        if (!present) {
                             Http.download(t.urls, t.target, t.sha1, t.size) { bytes.addAndGet(it) }
                         }
                         val d = done.incrementAndGet()
