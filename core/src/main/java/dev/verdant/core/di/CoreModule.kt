@@ -43,6 +43,9 @@ object CoreModule {
     }
 
     @Provides @Singleton
+    fun launcherLog(paths: LauncherPaths): dev.verdant.core.log.LauncherLog = dev.verdant.core.log.LauncherLog(paths.launcherLogs)
+
+    @Provides @Singleton
     fun database(@ApplicationContext ctx: Context): VerdantDatabase =
         Room.databaseBuilder(ctx, VerdantDatabase::class.java, "verdant.db").build()
 

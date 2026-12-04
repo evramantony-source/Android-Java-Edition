@@ -21,6 +21,9 @@ object AppModule {
 
     @Provides fun launchEngine(e: ZalithEngine): LaunchEngine = e
     @Provides fun runtimeManager(e: ZalithEngine): RuntimeManager = e
+    @Provides fun rendererCatalog(e: ZalithEngine): dev.verdant.engine.api.RendererCatalog = e
+
+    @Provides fun launchController(c: dev.verdant.launcher.launch.LaunchCoordinator): dev.verdant.core.launch.LaunchController = c
 
     /** Azure application (client) ID from the MS_CLIENT_ID CI secret; empty disables Microsoft sign-in. */
     @Provides @Named("msClientId") fun msClientId(): String = BuildConfig.MS_CLIENT_ID

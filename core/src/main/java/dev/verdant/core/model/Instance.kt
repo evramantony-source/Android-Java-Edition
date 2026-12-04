@@ -67,4 +67,12 @@ data class GlobalGameSettings(
     /** Title-screen version suffix; see GameLauncher.versionType for placeholders. */
     val customInfo: String = "[launcher] [launcher_version]",
     val graphicsApi: String = "default_opengl",
+    /** Zink on Adreno: use the phone's own Vulkan driver instead of the bundled Turnip. */
+    val zinkPreferSystemDriver: Boolean = false,
+    /** SimpleFPEWrapper fixed-function layer: null = the renderer's default. */
+    val sfpewLayer: Boolean? = null,
+    /** Writes the shaders GL4ES-family renderers translate, for renderer bug reports. */
+    val dumpShaders: Boolean = false,
+    /** Asks Android for steady clocks while playing (less throttling, more heat). */
+    val sustainedPerformance: Boolean = false,
 )

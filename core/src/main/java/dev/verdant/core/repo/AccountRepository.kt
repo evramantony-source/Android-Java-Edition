@@ -125,6 +125,27 @@ class AccountRepository @Inject constructor(
         save(acc.copy(skinPath = file.absolutePath, slimModel = slim))
     }
 
+    /**
+     * Sets an offline account's local cape: a 64×32 PNG (or an HD multiple such as 128×64), or
+     * the old 22×17 layout. Served to the game like the skin.
+     */
+    suspend fun setCape(id: String, png: InputStream) = withContext(Dispatchers.IO) {
+        val acc = get(id) ?: return@withContext
+        val bytes = png.use { it.readBytes() }
+        val (w, h) = Skins.pngSize(bytes) ?: throw LoginException("That file isn't a PNG image.", "Pick a Minecraft cape PNG.")
+        if (!Skins.isCapeSize(w, h)) throw LoginException("Capes must be 64×32 pixels, an HD multiple of that, or 22×17 (this one is ${w}×$h).", "Pick a Minecraft cape PNG.")
+        paths.skins.mkdirs()
+        val file = File(paths.skins, "${acc.id}-cape.png")
+        file.writeBytes(bytes)
+        save(acc.copy(capePath = file.absolutePath))
+    }
+
+    suspend fun clearCape(id: String) {
+        val acc = get(id) ?: return
+        acc.capePath?.let { File(it).delete() }
+        save(acc.copy(capePath = null))
+    }
+
     suspend fun clearSkin(id: String) {
         val acc = get(id) ?: return
         acc.skinPath?.let { File(it).delete() }
@@ -199,4 +220,6 @@ object Skins {
             ((bytes[at + 2].toInt() and 0xff) shl 8) or (bytes[at + 3].toInt() and 0xff)
         return int(16) to int(20)
     }
+
+    fun isCapeSize(w: Int, h: Int) = (w == 22 && h == 17) || (w >= 64 && w % 64 == 0 && h * 2 == w)
 }

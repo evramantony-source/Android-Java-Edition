@@ -1,0 +1,101 @@
+package dev.verdant.launcher.shell
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.verdant.feature.accounts.AccountsScreen
+import dev.verdant.feature.browse.BrowseScreen
+import dev.verdant.feature.diagnostics.CrashScreen
+import dev.verdant.feature.instances.CreateInstanceSheet
+import dev.verdant.feature.instances.HomeScreen
+import dev.verdant.feature.instances.InstanceScreen
+import dev.verdant.feature.instances.LibraryScreen
+import dev.verdant.feature.settings.AboutScreen
+import dev.verdant.feature.settings.SettingsScreen
+import dev.verdant.launcher.BuildConfig
+import dev.verdant.launcher.R
+import dev.verdant.launcher.debug.DebugLaunchScreen
+import dev.verdant.ui.components.Icons
+import kotlinx.serialization.Serializable
+
+@Serializable object HomeRoute
+@Serializable object LibraryRoute
+@Serializable object BrowseRoute
+@Serializable object AccountsRoute
+@Serializable object SettingsRoute
+@Serializable object EngineTestRoute
+@Serializable data class InstanceRoute(val id: String)
+@Serializable data class CrashRoute(val code: Int, val signal: Boolean, val gameDir: String? = null, val instanceId: String? = null)
+
+private val TOP = listOf(
+    TopDestination(HomeRoute, R.string.nav_home, Icons.Home),
+    TopDestination(LibraryRoute, R.string.nav_library, Icons.Library),
+    TopDestination(BrowseRoute, R.string.nav_browse, Icons.Browse),
+    TopDestination(AccountsRoute, R.string.nav_accounts, Icons.Person),
+    TopDestination(SettingsRoute, R.string.nav_settings, Icons.Settings),
+)
+
+@Composable
+fun VerdantNavHost(vm: MainViewModel, crash: CrashRoute?, onCrashShown: () -> Unit) {
+    val nav = rememberNavController()
+    val entry by nav.currentBackStackEntryAsState()
+    val dest = entry?.destination
+    val selected = TOP.firstOrNull { t -> dest?.hasRoute(t.route::class) == true }?.route
+    val chrome = dest?.let { !it.hasRoute(CrashRoute::class) && !it.hasRoute(EngineTestRoute::class) } ?: true
+    var creating by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(crash) { if (crash != null) { nav.navigate(crash); onCrashShown() } }
+
+    fun top(route: Any) = nav.navigate(route) {
+        popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
+    fun open(id: String) = nav.navigate(InstanceRoute(id)) { launchSingleTop = true }
+
+    AppShell(vm, TOP, selected, ::top, ::open, onManageAccounts = { top(AccountsRoute) }, showChrome = chrome) { modifier ->
+        NavHost(nav, startDestination = HomeRoute, modifier = modifier) {
+            composable<HomeRoute> { HomeScreen(onOpen = ::open, onCreate = { creating = true }, onLibrary = { top(LibraryRoute) }) }
+            composable<LibraryRoute> { LibraryScreen(onOpen = ::open, onCreate = { creating = true }) }
+            composable<BrowseRoute> { BrowseScreen() }
+            composable<AccountsRoute> { AccountsScreen() }
+            composable<SettingsRoute> {
+                SettingsScreen(
+                    about = { back -> AboutScreen(BuildConfig.APP_NAME, BuildConfig.VERSION_NAME, BuildConfig.GIT_SHA, back) },
+                    onEngineTest = { nav.navigate(EngineTestRoute) },
+                )
+            }
+            composable<EngineTestRoute> { DebugLaunchScreen() }
+            composable<InstanceRoute> { InstanceScreen(onBack = { nav.popBackStack() }, onOpen = ::open) }
+            composable<CrashRoute> { e ->
+                val r = e.toRoute<CrashRoute>()
+                CrashScreen(
+                    r.code, r.signal, r.gameDir,
+                    onRestart = r.instanceId?.let { id -> { nav.popBackStack(); vm.launcher.launch(id); open(id) } },
+                    onClose = { if (!nav.popBackStack()) top(HomeRoute) },
+                )
+            }
+        }
+    }
+    if (creating) CreateInstanceSheet(onDismiss = { creating = false }, onCreated = { id -> creating = false; open(id) })
+    val settings by vm.settings.collectAsStateWithLifecycle()
+    if (settings?.firstRunDone == false) WelcomeScreen(
+        onAddAccount = { vm.finishWelcome(); top(AccountsRoute) },
+        onSkip = { vm.finishWelcome() },
+    )
+}
+
+@Suppress("unused")
+private fun NavHostController.isTop() = currentDestination?.let { d -> TOP.any { d.hasRoute(it.route::class) } } == true

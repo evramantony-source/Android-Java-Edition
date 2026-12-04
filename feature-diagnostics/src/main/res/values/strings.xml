@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="crash_title">Minecraft stopped unexpectedly</string>
+    <string name="crash_code">Exit code %1$d</string>
+    <string name="crash_signal">Stopped by signal %1$d (native crash)</string>
+    <string name="crash_hint">The end of the log usually names the cause. Common fixes: give the game more memory, switch the renderer in the instance settings, or remove the mod named in the error.</string>
+    <string name="crash_hint_signal">A native crash usually comes from the renderer or the graphics driver. Try another renderer in the instance settings, or lower the resolution.</string>
+    <string name="share_log">Share log</string>
+    <string name="restart">Play again</string>
+    <string name="close">Close</string>
+    <string name="log_tail">End of the log</string>
+    <string name="no_logs">No log was written.</string>
+</resources>

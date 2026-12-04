@@ -15,20 +15,20 @@ Status: `Planned (Pn)` → `Implemented` (code in the build; launch-related item
 | Renderer: Kopper Zink (Vulkan) | `KopperZinkRenderer.kt` | engine | Implemented (P1) | M |
 | Renderer: VirGL | `VirGLRenderer.kt` | engine | Implemented (P1) | M |
 | Renderer: Freedreno (Adreno) / Panfrost (Mali) | `FreedrenoRenderer.kt`, `PanfrostRenderer.kt` | engine | Implemented (P1) | M |
-| Renderer config (per-renderer options DSL) | `game/renderer/config/*` | engine/settings | Planned (P3) | U+M |
-| SimpleFPEWrapper layer, relaxed context | `RendererSettings.sfpew*` | engine | Planned (P3) | M |
+| Renderer config (per-renderer options DSL) | `game/renderer/config/*` | engine/settings | Partly (P3): global renderer options, D-030. Per-renderer option pages come with plugins in P5 | U+M |
+| SimpleFPEWrapper layer, relaxed context | `RendererSettings.sfpew*` | engine | Implemented (P3): automatic, on or off | M |
 | Renderer / driver / native-lib / FFmpeg APK plugins | `game/plugin/**` | engine | Planned (P5) | M |
-| Vulkan driver selection (Turnip etc.), prefer system driver for Zink | `RendererSettings.vulkanDriver`, `zinkPreferSystemDriver` | engine | Planned (P3) | M |
-| Graphics API choice (OpenGL / Vulkan for Vulkan-capable MC) | `RendererSettings.graphicsApi` | engine | Planned (P3) | M |
+| Vulkan driver selection (Turnip etc.), prefer system driver for Zink | `RendererSettings.vulkanDriver`, `zinkPreferSystemDriver` | engine | Zink system driver implemented (P3). Driver selection comes with driver plugins (P5) | M |
+| Graphics API choice (OpenGL / Vulkan for Vulkan-capable MC) | `RendererSettings.graphicsApi` | engine | Implemented (P2 engine, P3 global and per-instance setting) | M |
 | Vulkan capability checker | `utils/device/VulkanCapabilities.kt`, `jni/vulkan_checker.c` | engine | Implemented (P1) | M |
 | Caciocavallo AWT (Forge/OptiFine installer GUIs, mod AWT windows) | `jni/awt_bridge.c`, `components/caciocavallo*` | engine | Planned (P4) | M |
 | javax.sound via OpenAL | `jni/jsound` | engine | Implemented (P1) | M |
 | Narrator (flite TTS) | `bridge/FliteTts.kt` | engine | Planned (P5) | M |
 | Run arbitrary JAR (installers) | `ui/activities/runJar`, `JvmLauncher.kt` | engine | Planned (P4) | M |
-| DNS config for JVM, big-core affinity, sustained performance mode | `Launcher.kt#ensureDNSConfig`, `jni/bigcoreaffinity.c`, `sustainedPerformance` | engine | Implemented (P1: DNS, affinity); sustained mode P3 | M |
+| DNS config for JVM, big-core affinity, sustained performance mode | `Launcher.kt#ensureDNSConfig`, `jni/bigcoreaffinity.c`, `sustainedPerformance` | engine | Implemented (P1: DNS, affinity; P3: sustained mode) | M |
 | Max refresh-rate request | `requestMaxRefreshRate` | app | Planned (P5) | M |
 | lwjgl3ify support (Java 21 for 1.7.10 GTNH) | `game/support/lwjgl3ify` | engine | Planned (P4) | M |
-| Arch mismatch screen | `ArchMismatchScreen.kt` | app | Planned (P3) | M |
+| Arch mismatch screen | `ArchMismatchScreen.kt` | app | Implemented (P3) as a banner, D-027 | M |
 
 ## B. Versions & instances
 | Feature | Zalith reference | Module | Status | Test method |
@@ -38,9 +38,9 @@ Status: `Planned (Pn)` → `Implemented` (code in the build; launch-related item
 | Install version (client jar, libraries, natives, assets) with SHA-1 | `game/download/game/*` | core | Implemented (P1) | U+M |
 | Version isolation (per-instance game dir) global + per instance | `GameSettings.versionIsolation`, `VersionConfig.isolationType` | core | Implemented (P2) | U |
 | Skip game integrity check | `skipGameIntegrityCheck` | core | Implemented (P2) | U |
-| Multiple game directories (paths) | `game/path/GamePathManager.kt` | core | Implemented (P2 core); picker P3 | M |
-| Per-instance: Java runtime, JVM args, game args, renderer, driver, graphics API, control layout, custom path, custom info, summary, auto-join server IP, RAM, touch vibration | `VersionConfig.kt` | core/instances | Implemented (P2 model + engine); editor P3 | U |
-| Pin instance, rename, copy, delete, open folder | `VersionsManageScreen.kt` | instances | Planned (P3) | M |
+| Multiple game directories (paths) | `game/path/GamePathManager.kt` | core | Implemented (P2 core, P3 picker; app folders only, D-015) | M |
+| Per-instance: Java runtime, JVM args, game args, renderer, driver, graphics API, control layout, custom path, custom info, summary, auto-join server IP, RAM, touch vibration | `VersionConfig.kt` | core/instances | Implemented (P3 editor: Java, RAM, JVM and game args, renderer, graphics API, resolution, auto-join server, custom info, isolation, integrity check, Minecraft version). Control layout and touch vibration come in P5, the driver with plugins in P5 | U |
+| Pin instance, rename, copy, delete, open folder | `VersionsManageScreen.kt` | instances | Implemented (P3), plus icon, group and repair | M |
 | Version custom info string (`[zl_version]`-style placeholder) | `versionCustomInfo` | core | Implemented (P2) | U |
 | Game asset cleaner (unused assets/libraries) | `game/version/installed/cleanup` | core | Planned (P6) | U |
 | Export instance (zip / mrpack / CurseForge / MultiMC) | `ui/screens/content/versions/export` | instances | Planned (P4) | U+M |
@@ -67,16 +67,16 @@ Status: `Planned (Pn)` → `Implemented` (code in the build; launch-related item
 | Favourites | `addon/favorites` | feature-browse | Planned (P4) | M |
 | Search by project ID | `SearchIdScreen.kt` | feature-browse | Planned (P4) | M |
 | Modpack import: Modrinth `.mrpack`, CurseForge zip, MultiMC, MCBBS | `game/download/modpack/platform/*` | core | Planned (P4) | U+M |
-| Local file import (mods/RP/shaders), saves import with auto-extract | `filemanager`, `SavesManagerScreen.kt` | instances | Planned (P4) | M |
-| Mod manager: enable/disable/delete, sort, metadata (fabric.mod.json, mods.toml) | `ModsManagerScreen.kt` | feature-instances | Planned (P4) | U+M |
-| Resource pack / shader pack / datapack / world / screenshot managers | `*ManagerScreen.kt` | feature-instances | Planned (P4) | M |
-| Server list (servers.dat via NBT) | `ServerListScreen.kt`, OpenNBT | feature-instances | Planned (P4) | U |
+| Local file import (mods/RP/shaders), saves import with auto-extract | `filemanager`, `SavesManagerScreen.kt` | instances | Mods, resource and shader packs implemented (P3). Saves import in P4 | M |
+| Mod manager: enable/disable/delete, sort, metadata (fabric.mod.json, mods.toml) | `ModsManagerScreen.kt` | feature-instances | Enable, disable, delete and search implemented (P3). Metadata in P4 | U+M |
+| Resource pack / shader pack / datapack / world / screenshot managers | `*ManagerScreen.kt` | feature-instances | Resource packs, shader packs and worlds implemented (P3). Datapacks and screenshots in P4 | M |
+| Server list (servers.dat via NBT) | `ServerListScreen.kt`, OpenNBT | feature-instances | Implemented (P3, read-only, own NBT reader) | U |
 | File manager with text editor and trash | `FileManagerRootScreen.kt`, `FmEditorScreen.kt`, `FmTrashScreen.kt` | feature-instances | Planned (P5) | M |
 
 ## E. Java
 | Feature | Zalith reference | Module | Status | Test method |
 |---|---|---|---|---|
-| Runtime manager (list, delete, import custom `.tar.xz`) | `game/multirt/RuntimesManager.kt`, `JavaManageScreen.kt` | engine/settings | Implemented (P2 engine API); screen P3 | M |
+| Runtime manager (list, delete, import custom `.tar.xz`) | `game/multirt/RuntimesManager.kt`, `JavaManageScreen.kt` | engine/settings | Implemented (P2 engine API, P3 screen) | M |
 | Auto-pick runtime by `javaVersion.majorVersion` | `autoPickJavaRuntime` | core | Implemented (P1) | U |
 | Global + per-instance override | `GameSettings.javaRuntime`, `VersionConfig.javaRuntime` | core | Implemented (P2) | U |
 
@@ -84,10 +84,10 @@ Status: `Planned (Pn)` → `Implemented` (code in the build; launch-related item
 | Feature | Zalith reference | Module | Status | Test method |
 |---|---|---|---|---|
 | Offline account, `OfflinePlayer:<name>` UUID v3 | `game/account/AccountsManager.kt` | feature-accounts | Implemented (P2) | U |
-| Offline local skin/cape via local Yggdrasil server | `account/offline/OfflineYggdrasilServer.kt` | feature-accounts | Implemented (P2 skin; cape picker P3) | M |
+| Offline local skin/cape via local Yggdrasil server | `account/offline/OfflineYggdrasilServer.kt` | feature-accounts | Implemented (P2 skin, P3 cape) | M |
 | Microsoft device-code login, XBL/XSTS/Minecraft token, refresh | `account/microsoft/*` | feature-accounts | Implemented (P2) | M |
-| authlib-injector / Yggdrasil third-party servers (add/remove servers) | `account/auth_server/*`, `auth_libs/authlib-injector.jar` | feature-accounts | Implemented (P2 core); add-server UI P3 | M |
-| nide8auth | `auth_libs/nide8auth.jar` | feature-accounts | Implemented (P2 core); UI P3 | M |
+| authlib-injector / Yggdrasil third-party servers (add/remove servers) | `account/auth_server/*`, `auth_libs/authlib-injector.jar` | feature-accounts | Implemented (P2 core, P3 screens) | M |
+| nide8auth | `auth_libs/nide8auth.jar` | feature-accounts | Implemented (P2 core, P3 screens) | M |
 | Skin/cape download & wardrobe | `account/wardrobe/*` | feature-accounts | Planned (P5) | M |
 | Encrypted account storage (SQLCipher) | Room + sqlcipher | core | Implemented (P2) as Keystore AES-GCM, see D-014 | U |
 
@@ -115,17 +115,17 @@ Status: `Planned (Pn)` → `Implemented` (code in the build; launch-related item
 | Game menu ball overlay (position, opacity) | `GameBall.kt`, `showMenuBall` | app | Planned (P5) | M |
 | Send keycode dialog, replace controls in game, force close | `SendKeycodeDialog.kt`, `ReplacementControlDialog.kt`, `ForceCloseDialog.kt` | app | Planned (P5) | M |
 | FPS (number / chart), memory display | `showFPS`, `fpsDisplayMode`, `FpsChart.kt`, `showMemory` | app | Planned (P5) | M |
-| Fullscreen game, resolution % or custom width/height | `gameFullScreen`, `resolution*` | engine/app | Implemented (P1 basic); full P3 | M |
+| Fullscreen game, resolution % or custom width/height | `gameFullScreen`, `resolution*` | engine/app | Fullscreen game and resolution % implemented (P1, P3 global and per instance). Custom width and height in P5 | M |
 
 ## I. Diagnostics
 | Feature | Zalith reference | Module | Status | Test method |
 |---|---|---|---|---|
-| Live log box, text size, flush interval, auto-show | `LogBox.kt`, `showLogAutomatic`, `logTextSize`, `logBufferFlushInterval` | feature-diagnostics | Implemented (P1 basic); full P3 | M |
-| Log parser (colour levels) | `ui/screens/game/elements/log_parser` | feature-diagnostics | Planned (P3) | U |
-| Crash screen with cause analysis | `ErrorScreen.kt`, `crashlogs/*` | feature-diagnostics | Planned (P3) | U+M |
-| Share logs | `utils/file/shareFile` | feature-diagnostics | Planned (P3) | M |
-| Launcher log retention days | `launcherLogRetentionDays` | core | Planned (P3) | U |
-| Shader dump option | `dumpShaders` | engine | Planned (P3) | M |
+| Live log box, text size, flush interval, auto-show | `LogBox.kt`, `showLogAutomatic`, `logTextSize`, `logBufferFlushInterval` | feature-diagnostics | Implemented: in-game log box (P1), live Logs tab on the instance page (P3). In-game log options in P5 | M |
+| Log parser (colour levels) | `ui/screens/game/elements/log_parser` | feature-diagnostics | Implemented (P3): errors, stack traces and warnings are coloured | U |
+| Crash screen with cause analysis | `ErrorScreen.kt`, `crashlogs/*` | feature-diagnostics | Crash screen implemented (P3): exit code, hint, log tail, Share and Play again. Cause analysis is the P6 crash-signature mapper | U+M |
+| Share logs | `utils/file/shareFile` | feature-diagnostics | Implemented (P3) | M |
+| Launcher log retention days | `launcherLogRetentionDays` | core | Implemented (P3), D-026 | U |
+| Shader dump option | `dumpShaders` | engine | Implemented (P3) | M |
 
 ## J. Multiplayer
 | Feature | Zalith reference | Module | Status | Test method |
@@ -135,16 +135,16 @@ Status: `Planned (Pn)` → `Implemented` (code in the build; launch-related item
 ## K. Launcher settings
 | Feature | Zalith reference | Module | Status | Test method |
 |---|---|---|---|---|
-| Theme: dark / light / follow system; colour themes + custom colour + palette style | `launcherColorTheme`, `launcherDarkMode`, `PaletteStyle` | feature-settings | Planned (P3) | M |
-| Background image / video, opacity, blur, video volume | `launcherBackground*`, `backgroundBlur*`, `videoBackgroundVolume` | feature-settings | Planned (P3) | M |
-| Language (follow system + list) | `launcherLanguage` | feature-settings | Planned (P3) | M |
-| Launcher fullscreen, animation speed, swap animation | `launcherFullScreen`, `launcherAnimateSpeedLevel` | feature-settings | Planned (P3) | M |
+| Theme: dark / light / follow system; colour themes + custom colour + palette style | `launcherColorTheme`, `launcherDarkMode`, `PaletteStyle` | feature-settings | Implemented (P3): dark, light or system theme, dynamic colour and six accents. No custom colour or palette style, D-028 | M |
+| Background image / video, opacity, blur, video volume | `launcherBackground*`, `backgroundBlur*`, `videoBackgroundVolume` | feature-settings | Image, visibility and blur implemented (P3). No video, D-028 | M |
+| Language (follow system + list) | `launcherLanguage` | feature-settings | Implemented (P3): follow system, English, Arabic (RTL) | M |
+| Launcher fullscreen, animation speed, swap animation | `launcherFullScreen`, `launcherAnimateSpeedLevel` | feature-settings | Fullscreen implemented (P3). Animation speed follows Android's setting, D-028 | M |
 | Festival effects | `launcherFestivalEffects` | — | Won't do (decorative, D-006) | — |
-| Download source (official / BMCLAPI / auto) and addon platform source | `gameDownloadSource`, `addonPlatformSource` | core | Implemented (P2 setting); screen P3 | U |
-| Concurrent download count | `game/download/engine` | core | Implemented (P2 setting); screen P3 | U |
-| Storage location (game directories) | `GamePathManager` | core | Implemented (P2 core); screen P3 | M |
+| Download source (official / BMCLAPI / auto) and addon platform source | `gameDownloadSource`, `addonPlatformSource` | core | Game download source implemented (P2, P3 screen). Addon platform source in P4 | U |
+| Concurrent download count | `game/download/engine` | core | Implemented (P2, P3 screen) | U |
+| Storage location (game directories) | `GamePathManager` | core | Implemented (P2, P3 screen and Open folder) | M |
 | Sort preferences per manager | `*SortBy`, `*SortAscending` | feature-instances | Planned (P4) | M |
-| Welcome / guide flow | `WelcomeScreen.kt`, `:Guide` | app | Planned (P3, simplified) | M |
+| Welcome / guide flow | `WelcomeScreen.kt`, `:Guide` | app | Implemented (P3, one screen), D-031 | M |
 | Launcher self-update | `upgrade/*` | — | Replaced by GitHub Releases (D-007) | — |
 
 ## L. Enhancements (beyond Zalith)

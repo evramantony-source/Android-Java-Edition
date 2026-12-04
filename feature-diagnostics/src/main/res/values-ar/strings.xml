@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="crash_title">توقفت ماينكرافت بشكل غير متوقع</string>
+    <string name="crash_code">رمز الخروج %1$d</string>
+    <string name="crash_signal">أُوقفت بالإشارة %1$d (انهيار أصلي)</string>
+    <string name="crash_hint">عادةً تذكر نهاية السجل السبب. حلول شائعة: امنح اللعبة ذاكرة أكبر، أو غيّر المُصيِّر من إعدادات النسخة، أو أزل الإضافة المذكورة في الخطأ.</string>
+    <string name="crash_hint_signal">الانهيار الأصلي يأتي غالبًا من المُصيِّر أو من برنامج تشغيل الرسوميات. جرّب مُصيِّرًا آخر من إعدادات النسخة، أو خفّض الدقة.</string>
+    <string name="share_log">مشاركة السجل</string>
+    <string name="restart">العب مجددًا</string>
+    <string name="close">إغلاق</string>
+    <string name="log_tail">نهاية السجل</string>
+    <string name="no_logs">لم يُكتب أي سجل.</string>
+</resources>

@@ -35,7 +35,7 @@ import kotlin.concurrent.thread
 
 /**
  * Local Yggdrasil server that serves an offline account's own skin (and cape) to the game
- * through authlib-injector. Runs only when the offline account has a skin file.
+ * through authlib-injector. Runs only when the offline account has a skin or cape file.
  */
 class OfflineSkinServer private constructor(private val socket: ServerSocket) {
     private data class Character(val uuid: String, val name: String, val skin: ByteArray?, val skinHash: String?, val cape: ByteArray?, val capeHash: String?, val slim: Boolean)
@@ -186,11 +186,12 @@ class OfflineSkinServer private constructor(private val socket: ServerSocket) {
         fun start(): OfflineSkinServer = OfflineSkinServer(ServerSocket(0, 16, InetAddress.getByName("127.0.0.1"))).also { it.serve() }
 
         /**
-         * JVM arguments for [account]: starts the server when an offline account has a skin.
+         * JVM arguments for [account]: starts the server when an offline account has a skin or cape.
          * Returns the running server (keep it alive for the game's lifetime) and its args.
          */
         fun forAccount(account: Account): Pair<OfflineSkinServer, List<String>>? {
-            if (!account.isOffline || account.skinPath?.let { File(it).isFile } != true) return null
+            val hasTexture = listOfNotNull(account.skinPath, account.capePath).any { File(it).isFile }
+        if (!account.isOffline || !hasTexture) return null
             return runCatching {
                 val server = start().also { it.add(account) }
                 server to listOf(

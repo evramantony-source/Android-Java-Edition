@@ -43,7 +43,7 @@ class ZalithEngine(
     private val context: Context,
     private val launcherName: String,
     private val launcherVersion: String,
-) : LaunchEngine, dev.verdant.engine.api.RuntimeManager {
+) : LaunchEngine, dev.verdant.engine.api.RuntimeManager, dev.verdant.engine.api.RendererCatalog {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     init {
@@ -52,8 +52,8 @@ class ZalithEngine(
         BuildKeys.LAUNCHER_NAME = launcherName
     }
 
-    fun renderers(): List<RendererInfo> = Renderers.available().map { it.info() }
-    fun recommendedRenderers(mcVersion: String): List<RendererInfo> = Renderers.recommend(mcVersion).map { it.info() }
+    override fun renderers(): List<RendererInfo> = Renderers.available().map { it.info() }
+    override fun recommendedRenderers(mcVersion: String): List<RendererInfo> = Renderers.recommend(mcVersion).map { it.info() }
     fun installedRuntimes() = RuntimesManager.getRuntimes()
 
     override fun runtimes(): List<dev.verdant.engine.api.RuntimeInfo> = RuntimesManager.getRuntimes(forceLoad = true).map { r ->

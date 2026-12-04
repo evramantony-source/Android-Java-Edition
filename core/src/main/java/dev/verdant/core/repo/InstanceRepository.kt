@@ -90,6 +90,9 @@ class InstanceRepository @Inject constructor(private val paths: LauncherPaths) {
         }
     }
 
+    /** The instance's own folder (instance.json, icon, and the game files when isolated). */
+    fun folder(id: String): File = paths.instanceDir(id)
+
     /** Where the game runs: the instance folder when isolated, else the shared .minecraft. */
     fun gameDirFor(instance: Instance, global: GlobalGameSettings): File =
         if (instance.settings.versionIsolation ?: global.versionIsolation) paths.instanceDir(instance.id).also { it.mkdirs() } else paths.gameHome

@@ -8,6 +8,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.dp
 
 /** Original palette: dark greys with a green accent (see docs/UI_SPEC.md). */
@@ -56,8 +57,38 @@ val VerdantShapes = Shapes(
 
 enum class ThemeMode { SYSTEM, DARK, LIGHT }
 
+/** Accent colours (Zalith's theme colour setting). [key] is what the settings store. */
+enum class Accent(val key: String, val dark: Color, val light: Color) {
+    GREEN("green", VerdantColors.Green, VerdantColors.GreenDark),
+    TEAL("teal", VerdantColors.Teal, Color(0xFF117F73)),
+    BLUE("blue", Color(0xFF5AA2FF), Color(0xFF1F63C6)),
+    PURPLE("purple", Color(0xFFB08CFF), Color(0xFF6E45C9)),
+    ORANGE("orange", Color(0xFFFFA24C), Color(0xFFB65A00)),
+    PINK("pink", Color(0xFFFF7AB8), Color(0xFFB8336F)),
+    ;
+    companion object { fun of(key: String?) = entries.firstOrNull { it.key == key } ?: GREEN }
+}
+
+private fun accented(base: androidx.compose.material3.ColorScheme, accent: Accent, dark: Boolean) =
+    if (accent == Accent.GREEN) base else {
+        val c = if (dark) accent.dark else accent.light
+        base.copy(
+            primary = c,
+            onPrimary = if (dark) lerp(c, Color.Black, 0.85f) else Color.White,
+            primaryContainer = if (dark) lerp(c, VerdantColors.Bg, 0.72f) else lerp(c, Color.White, 0.78f),
+            onPrimaryContainer = if (dark) lerp(c, Color.White, 0.7f) else lerp(c, Color.Black, 0.75f),
+        )
+    }
+
 @Composable
-fun VerdantTheme(mode: ThemeMode = ThemeMode.DARK, content: @Composable () -> Unit) {
+fun VerdantTheme(mode: ThemeMode = ThemeMode.DARK, dynamicColor: Boolean = false, accent: Accent = Accent.GREEN, content: @Composable () -> Unit) {
     val dark = when (mode) { ThemeMode.SYSTEM -> isSystemInDarkTheme(); ThemeMode.DARK -> true; ThemeMode.LIGHT -> false }
-    MaterialTheme(colorScheme = if (dark) Dark else Light, shapes = VerdantShapes, content = content)
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scheme = when {
+        dynamicColor && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S ->
+            if (dark) androidx.compose.material3.dynamicDarkColorScheme(context) else androidx.compose.material3.dynamicLightColorScheme(context)
+        dark -> accented(Dark, accent, true)
+        else -> accented(Light, accent, false)
+    }
+    MaterialTheme(colorScheme = scheme, shapes = VerdantShapes, content = content)
 }

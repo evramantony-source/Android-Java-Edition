@@ -16,7 +16,7 @@ import dev.verdant.core.repo.InstanceRepository
 import dev.verdant.engine.ZalithEngine
 import dev.verdant.engine.api.RendererInfo
 import dev.verdant.launcher.launch.LaunchCoordinator
-import dev.verdant.launcher.launch.LaunchState
+import dev.verdant.core.launch.LaunchState
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -137,7 +137,7 @@ class DebugLaunchViewModel @Inject constructor(
             _state.update { it.copy(busy = true, error = null, status = "Preparing ${s.version}…") }
             val inst = instances.create(name = "Debug ${s.version}", mcVersion = s.version, id = debugId(s.version))
             instances.update(inst.id) { it.copy(settings = it.settings.copy(ramMb = s.ramMb, renderer = s.renderer)) }
-            launcher.launch(inst.id, s.accountId)
+            launcher.launchAndWait(inst.id, s.accountId)
         }
     }
 

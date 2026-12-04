@@ -52,6 +52,7 @@ class GameActivity : ComponentActivity(), TextureView.SurfaceTextureListener {
         request = Json.decodeFromString(LaunchRequest.serializer(), intent.getStringExtra(EXTRA_REQUEST) ?: run { finish(); return })
         engine = ZalithEngine(applicationContext, BuildConfig.APP_NAME, BuildConfig.VERSION_NAME)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        if (request.global.sustainedPerformance) runCatching { window.setSustainedPerformanceMode(true) }
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowInsetsControllerCompat(window, window.decorView).apply {
             hide(WindowInsetsCompat.Type.systemBars())
@@ -118,6 +119,7 @@ class GameActivity : ComponentActivity(), TextureView.SurfaceTextureListener {
                     .putExtra(EXTRA_EXIT_CODE, code)
                     .putExtra(EXTRA_EXIT_SIGNAL, isSignal)
                     .putExtra(EXTRA_GAME_DIR, request.gameDir)
+                    .putExtra(EXTRA_INSTANCE_ID, request.instance.id)
             )
         }
     }
@@ -192,5 +194,6 @@ class GameActivity : ComponentActivity(), TextureView.SurfaceTextureListener {
         const val EXTRA_EXIT_CODE = "exit_code"
         const val EXTRA_EXIT_SIGNAL = "exit_signal"
         const val EXTRA_GAME_DIR = "game_dir"
+        const val EXTRA_INSTANCE_ID = "instance_id"
     }
 }

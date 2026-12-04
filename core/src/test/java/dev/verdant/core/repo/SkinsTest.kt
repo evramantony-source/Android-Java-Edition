@@ -1,6 +1,8 @@
 package dev.verdant.core.repo
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Test
 import java.awt.image.BufferedImage
@@ -18,5 +20,13 @@ class SkinsTest {
     @Test fun rejectsNonPng() {
         assertNull(Skins.pngSize("GIF89a not a png at all...".toByteArray()))
         assertNull(Skins.pngSize(ByteArray(4)))
+    }
+
+    @Test fun capeSizes() {
+        assertTrue(Skins.isCapeSize(64, 32))
+        assertTrue(Skins.isCapeSize(128, 64))
+        assertTrue(Skins.isCapeSize(22, 17))
+        assertFalse(Skins.isCapeSize(64, 64))
+        assertFalse(Skins.isCapeSize(100, 50))
     }
 }

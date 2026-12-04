@@ -1,0 +1,86 @@
+package dev.verdant.feature.instances
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.verdant.core.launch.LaunchController
+import dev.verdant.core.model.Instance
+import dev.verdant.core.repo.InstanceFiles
+import dev.verdant.core.repo.InstanceRepository
+import dev.verdant.core.repo.WorldInfo
+import dev.verdant.core.settings.SettingsRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import javax.inject.Inject
+
+enum class SortBy { LAST_PLAYED, NAME, CREATED, PLAY_TIME, GAME_VERSION }
+enum class GroupBy { NONE, LOADER, GAME_VERSION, GROUP }
+
+data class LibraryUi(val query: String = "", val sort: SortBy = SortBy.LAST_PLAYED, val group: GroupBy = GroupBy.NONE, val grid: Boolean = true)
+
+data class RecentWorld(val instance: Instance, val world: WorldInfo)
+
+/** Home and Library: the instance list, play/stop and quick actions. */
+@HiltViewModel
+class InstancesViewModel @Inject constructor(
+    private val repo: InstanceRepository,
+    private val settings: SettingsRepository,
+    val launcher: LaunchController,
+) : ViewModel() {
+    val instances: StateFlow<List<Instance>> = repo.instances
+    private val _library = MutableStateFlow(LibraryUi())
+    val library: StateFlow<LibraryUi> = _library.asStateFlow()
+    private val _recentWorlds = MutableStateFlow<List<RecentWorld>>(emptyList())
+    val recentWorlds: StateFlow<List<RecentWorld>> = _recentWorlds.asStateFlow()
+
+    init { refresh() }
+
+    /** Re-reads instance folders (play time written by the game process) and recent worlds. */
+    fun refresh() = viewModelScope.launch {
+        val list = repo.reload()
+        launcher.refreshRunning()
+        val global = settings.current().game
+        _recentWorlds.value = withContext(Dispatchers.IO) {
+            list.filter { it.lastPlayed > 0 }.sortedByDescending { it.lastPlayed }.take(6).flatMap { inst ->
+                runCatching { InstanceFiles.worlds(repo.gameDirFor(inst, global)).take(3).map { RecentWorld(inst, it) } }.getOrDefault(emptyList())
+            }.sortedByDescending { it.world.lastPlayed }.take(8)
+        }
+    }
+
+    fun setQuery(q: String) = _library.update { it.copy(query = q) }
+    fun setSort(s: SortBy) = _library.update { it.copy(sort = s) }
+    fun setGroup(g: GroupBy) = _library.update { it.copy(group = g) }
+    fun setGrid(g: Boolean) = _library.update { it.copy(grid = g) }
+
+    fun play(id: String) = launcher.launch(id)
+    fun stop() = launcher.stopGame()
+    fun cancel() = launcher.cancel()
+    fun pin(i: Instance) = viewModelScope.launch { repo.setPinned(i.id, !i.pinned) }
+    fun duplicate(i: Instance, name: String) = viewModelScope.launch { repo.duplicate(i.id, name) }
+    fun delete(i: Instance) = viewModelScope.launch { repo.delete(i.id) }
+
+    companion object {
+        fun filterSortGroup(list: List<Instance>, ui: LibraryUi, other: String): List<Pair<String?, List<Instance>>> {
+            val q = ui.query.trim().lowercase()
+            val filtered = list.filter { q.isEmpty() || it.name.lowercase().contains(q) || it.mcVersion.contains(q) || it.loader.display.lowercase().contains(q) }
+            val sorted = when (ui.sort) {
+                SortBy.LAST_PLAYED -> filtered.sortedWith(compareByDescending<Instance> { it.pinned }.thenByDescending { it.lastPlayed }.thenBy { it.name.lowercase() })
+                SortBy.NAME -> filtered.sortedBy { it.name.lowercase() }
+                SortBy.CREATED -> filtered.sortedByDescending { it.createdAt }
+                SortBy.PLAY_TIME -> filtered.sortedByDescending { it.playTimeMs }
+                SortBy.GAME_VERSION -> filtered.sortedWith { a, b -> dev.verdant.engine.renderer.McVersions.compare(b.mcVersion, a.mcVersion) }
+            }
+            return when (ui.group) {
+                GroupBy.NONE -> listOf(null to sorted)
+                GroupBy.LOADER -> sorted.groupBy { it.loader.display }.toList()
+                GroupBy.GAME_VERSION -> sorted.groupBy { it.mcVersion }.toList().sortedWith { a, b -> dev.verdant.engine.renderer.McVersions.compare(b.first, a.first) }
+                GroupBy.GROUP -> sorted.groupBy { it.group?.takeIf { g -> g.isNotBlank() } ?: other }.toList()
+            }
+        }
+    }
+}

@@ -1,52 +1,66 @@
 package dev.verdant.launcher
 
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.activity.viewModels
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
-import dev.verdant.launcher.debug.DebugLaunchScreen
+import dev.verdant.core.settings.ThemeSetting
 import dev.verdant.launcher.game.GameActivity
-import dev.verdant.launcher.util.LogShare
+import dev.verdant.launcher.shell.CrashRoute
+import dev.verdant.launcher.shell.MainViewModel
+import dev.verdant.launcher.shell.VerdantNavHost
+import dev.verdant.ui.components.BackgroundImage
+import dev.verdant.ui.theme.Accent
+import dev.verdant.ui.theme.ThemeMode
 import dev.verdant.ui.theme.VerdantTheme
+import dev.verdant.ui.util.AppLocale
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
-    /** Set when the game process ended with an error and handed us its exit code. */
-    private val gameExit = mutableStateOf<GameExit?>(null)
+    private val vm: MainViewModel by viewModels()
 
-    data class GameExit(val code: Int, val signal: Boolean, val gameDir: String?)
+    /** Set when the game process ended with an error and handed us its exit code. */
+    private val crash = mutableStateOf<CrashRoute?>(null)
+
+    override fun attachBaseContext(newBase: Context) = super.attachBaseContext(AppLocale.wrap(newBase))
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         if (savedInstanceState == null) readExit(intent)
         setContent {
-            VerdantTheme {
-                DebugLaunchScreen()
-                gameExit.value?.let { exit ->
-                    AlertDialog(
-                        onDismissRequest = { gameExit.value = null },
-                        title = { Text(stringResource(R.string.game_crashed_title)) },
-                        text = {
-                            Text(
-                                if (exit.signal) stringResource(R.string.game_crashed_signal, exit.code)
-                                else stringResource(R.string.game_crashed_code, exit.code)
-                            )
-                        },
-                        confirmButton = {
-                            TextButton(onClick = { exit.gameDir?.let { LogShare.share(this, java.io.File(it)) }; gameExit.value = null }) {
-                                Text(stringResource(R.string.share_log))
-                            }
-                        },
-                        dismissButton = { TextButton(onClick = { gameExit.value = null }) { Text(stringResource(R.string.close)) } },
-                    )
+            val settings by vm.settings.collectAsStateWithLifecycle()
+            val mode = when (settings?.theme ?: ThemeSetting.DARK) {
+                ThemeSetting.SYSTEM -> ThemeMode.SYSTEM
+                ThemeSetting.DARK -> ThemeMode.DARK
+                ThemeSetting.LIGHT -> ThemeMode.LIGHT
+            }
+            val fullscreen = settings?.launcherFullscreen == true
+            LaunchedEffect(fullscreen) {
+                WindowCompat.getInsetsController(window, window.decorView).run {
+                    systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                    if (fullscreen) hide(WindowInsetsCompat.Type.systemBars()) else show(WindowInsetsCompat.Type.systemBars())
+                }
+            }
+            VerdantTheme(mode, dynamicColor = settings?.dynamicColor == true, accent = Accent.of(settings?.accent)) {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    settings?.backgroundImage?.let { BackgroundImage(it, settings?.backgroundOpacity ?: 35, settings?.backgroundBlur ?: 0) }
+                    VerdantNavHost(vm, crash.value, onCrashShown = { crash.value = null })
                 }
             }
         }
@@ -57,11 +71,17 @@ class MainActivity : ComponentActivity() {
         readExit(intent)
     }
 
+    override fun onResume() {
+        super.onResume()
+        vm.launcher.refreshRunning()
+    }
+
     private fun readExit(intent: Intent) {
         if (!intent.hasExtra(GameActivity.EXTRA_EXIT_CODE)) return
         val code = intent.getIntExtra(GameActivity.EXTRA_EXIT_CODE, 0)
         val signal = intent.getBooleanExtra(GameActivity.EXTRA_EXIT_SIGNAL, false)
         intent.removeExtra(GameActivity.EXTRA_EXIT_CODE)
-        if (code != 0 || signal) gameExit.value = GameExit(code, signal, intent.getStringExtra(GameActivity.EXTRA_GAME_DIR))
+        vm.launcher.refreshRunning()
+        if (code != 0 || signal) crash.value = CrashRoute(code, signal, intent.getStringExtra(GameActivity.EXTRA_GAME_DIR), intent.getStringExtra(GameActivity.EXTRA_INSTANCE_ID))
     }
 }

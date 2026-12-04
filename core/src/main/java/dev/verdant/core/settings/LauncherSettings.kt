@@ -22,5 +22,16 @@ data class LauncherSettings(
     /** Absolute path of the data root; null = app storage on the internal volume. */
     val storageRoot: String? = null,
     val firstRunDone: Boolean = false,
+    /** Days to keep the launcher's own log files (`logs/launcher-*.log`). */
     val launcherLogRetentionDays: Int = 7,
+    /** Accent colour key (see ui Accent): green, teal, blue, purple, orange, pink. */
+    val accent: String = "green",
+    /** Launcher background image, copied into app storage; null = plain background. */
+    val backgroundImage: String? = null,
+    /** How visible the background image is, 5–100 %. */
+    val backgroundOpacity: Int = 35,
+    /** Background blur radius in dp, 0–25 (Android 12+). */
+    val backgroundBlur: Int = 0,
+    /** Hide the status and navigation bars in the launcher (the game is always fullscreen). */
+    val launcherFullscreen: Boolean = false,
 )

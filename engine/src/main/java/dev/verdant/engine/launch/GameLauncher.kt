@@ -349,7 +349,8 @@ class GameLauncher(
         env["DALVIK_APPLICATION"] = ZLBridge.jObjectToString(context.applicationContext)
         env["ALSOFT_DRIVERS"] = "opensl"
         env["DRIVER_PATH"] = EnginePaths.nativeLib // default system/turnip resolution like upstream's default driver
-        env["POJAV_ZINK_PREFER_SYSTEM_DRIVER"] = "0"
+        env["POJAV_ZINK_PREFER_SYSTEM_DRIVER"] = if (request.global.zinkPreferSystemDriver) "1" else "0"
+        if (request.global.dumpShaders) env["LIBGL_VGPU_DUMP"] = "1"
 
         if (runtime.javaVersion >= 11) {
             val jsph = if (runtime.javaVersion == 17) "libjsph17" else "libjsph21"
@@ -373,7 +374,7 @@ class GameLauncher(
     }
 
     private fun sfpewLibrary() = "${EnginePaths.nativeLib}/libSimpleFPEWrapper.so"
-    private fun sfpewEnabled() = renderer.supportsSfpewByDefault && File(sfpewLibrary()).exists() && !fpeEmulatorModPresent()
+    private fun sfpewEnabled() = (request.global.sfpewLayer ?: renderer.supportsSfpewByDefault) && File(sfpewLibrary()).exists() && !fpeEmulatorModPresent()
 
     private fun fpeEmulatorModPresent(): Boolean =
         File(gameDir, "mods").listFiles()?.any { f -> f.name.endsWith(".jar") && listOf("angelica", "actinium").any { f.name.lowercase().contains(it) } } == true

@@ -26,3 +26,11 @@ interface RuntimeManager {
     /** Unpacks the bundled runtime for [javaMajor] (8, 17, 21, 25) if the APK has it; returns its name. */
     suspend fun installBundled(javaMajor: Int, onStatus: (String) -> Unit = {}): String?
 }
+
+/** The renderers this device can use, for settings screens. */
+interface RendererCatalog {
+    fun renderers(): List<RendererInfo>
+
+    /** Renderers that support [mcVersion], best first for this GPU. */
+    fun recommendedRenderers(mcVersion: String): List<RendererInfo>
+}

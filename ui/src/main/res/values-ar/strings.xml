@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="never_played">لم تُلعب بعد</string>
+    <string name="under_a_minute">أقل من دقيقة</string>
+    <string name="minutes">%1$d د</string>
+    <string name="hours_minutes">%1$d س %2$d د</string>
+    <string name="play">العب</string>
+    <string name="stop">إيقاف</string>
+    <string name="arch_title">معالج غير مدعوم</string>
+    <string name="arch_body">يبلغ هذا الجهاز عن %1$s. هذا الإصدار مصمم ومختبر لهواتف وأجهزة ARM بمعمارية 64 بت (arm64-v8a)، لذا قد لا تعمل Minecraft هنا.</string>
+</resources>

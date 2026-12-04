@@ -64,6 +64,18 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_TYPE"
                 android:value="Keeps the Minecraft game process alive while it is running" />
         </service>
+        <!-- Shows the launcher's files (Android/data/<package>) in the system Files app and
+             lets "Open folder" jump straight to an instance. Vendored from Zalith Launcher 2. -->
+        <provider
+            android:name="com.movtery.zalithlauncher.provider.FolderProvider"
+            android:authorities="${applicationId}.document.provider"
+            android:exported="true"
+            android:grantUriPermissions="true"
+            android:permission="android.permission.MANAGE_DOCUMENTS">
+            <intent-filter>
+                <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
+            </intent-filter>
+        </provider>
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.files"

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="never_played">Never played</string>
+    <string name="under_a_minute">Under a minute</string>
+    <string name="minutes">%1$d min</string>
+    <string name="hours_minutes">%1$d h %2$d min</string>
+    <string name="play">Play</string>
+    <string name="stop">Stop</string>
+    <string name="arch_title">Unsupported processor</string>
+    <string name="arch_body">This device reports %1$s. This build is made and tested for 64-bit ARM (arm64-v8a) phones and tablets, so Minecraft may not start here.</string>
+</resources>

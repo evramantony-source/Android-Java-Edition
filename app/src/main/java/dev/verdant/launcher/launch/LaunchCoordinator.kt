@@ -1,10 +1,14 @@
 package dev.verdant.launcher.launch
 
+import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
+import android.os.Process
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.verdant.core.auth.LoginException
 import dev.verdant.core.install.VanillaInstaller
+import dev.verdant.core.launch.LaunchController
+import dev.verdant.core.launch.LaunchState
 import dev.verdant.core.model.Account
 import dev.verdant.core.net.Mirrors
 import dev.verdant.core.net.NetworkException
@@ -12,29 +16,31 @@ import dev.verdant.core.paths.LauncherPaths
 import dev.verdant.core.repo.AccountRepository
 import dev.verdant.core.repo.InstanceRepository
 import dev.verdant.core.settings.SettingsRepository
+import dev.verdant.core.tasks.TaskQueue
 import dev.verdant.engine.api.LaunchEngine
 import dev.verdant.engine.api.LaunchRequest
 import dev.verdant.engine.api.PrepareResult
 import dev.verdant.launcher.game.GameActivity
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
+import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
 
-sealed interface LaunchState {
-    data object Idle : LaunchState
-    data class Working(val instanceId: String, val step: String, val progress: Float?) : LaunchState
-    data class Failed(val instanceId: String, val reason: String, val fix: String?) : LaunchState
-    data class Started(val instanceId: String, val notes: List<String>) : LaunchState
-}
-
 /**
  * The one path from "Play" to a running game: account check, install/verify, engine prepare,
- * then the game process. UI only observes [state].
+ * then the game process. Screens observe [state] and [running].
  */
 @Singleton
 class LaunchCoordinator @Inject constructor(
@@ -45,22 +51,77 @@ class LaunchCoordinator @Inject constructor(
     private val installer: VanillaInstaller,
     private val engine: LaunchEngine,
     private val paths: LauncherPaths,
-) {
+    private val tasks: TaskQueue,
+) : LaunchController {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val _state = MutableStateFlow<LaunchState>(LaunchState.Idle)
-    val state: StateFlow<LaunchState> = _state.asStateFlow()
+    override val state: StateFlow<LaunchState> = _state.asStateFlow()
+    private val _running = MutableStateFlow<String?>(null)
+    override val running: StateFlow<String?> = _running.asStateFlow()
+    private var job: Job? = null
+    private var watcher: Job? = null
 
-    suspend fun launch(instanceId: String, accountId: String? = null) {
-        val id = instanceId
-        fun step(text: String, p: Float? = null) { _state.value = LaunchState.Working(id, text, p) }
+    override fun launch(instanceId: String, accountId: String?) {
+        if (_state.value is LaunchState.Working) return
+        refreshRunning()
+        if (_running.value != null) {
+            _state.value = LaunchState.Failed(instanceId, "A game is already running.", "Stop it from the top bar first; only one game can run at a time.")
+            return
+        }
+        val name = instances.get(instanceId)?.name ?: instanceId
+        val task = tasks.start("Launching $name") { cancel() }
+        job = scope.launch {
+            runLaunch(instanceId, accountId, task)
+            when (val s = _state.value) {
+                is LaunchState.Started -> task.done("Game started")
+                is LaunchState.Failed -> task.fail(s.reason)
+                else -> task.cancelled()
+            }
+        }
+    }
+
+    /** Same as [launch] but waits for the result (debug screen). */
+    suspend fun launchAndWait(instanceId: String, accountId: String?) {
+        launch(instanceId, accountId)
+        job?.join()
+    }
+
+    override fun cancel() {
+        job?.cancel()
+        _state.value = LaunchState.Idle
+    }
+
+    override fun dismiss() {
+        if (_state.value !is LaunchState.Working) _state.value = LaunchState.Idle
+    }
+
+    override fun stopGame() {
+        gamePid()?.let { Process.killProcess(it) }
+        _running.value = null
+    }
+
+    override fun refreshRunning() {
+        if (gamePid() == null) _running.value = null
+        else if (_running.value == null) _running.value = RunningGame.read(paths) // game started before this process (e.g. after a launcher restart)
+    }
+
+    private fun gamePid(): Int? {
+        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        val name = context.packageName + ":game"
+        return am.runningAppProcesses?.firstOrNull { it.processName == name }?.pid
+    }
+
+    private suspend fun runLaunch(id: String, accountId: String?, task: TaskQueue.Handle) {
+        fun step(text: String, p: Float? = null) { _state.value = LaunchState.Working(id, text, p); task.update(text, p) }
         try {
+            step("Checking account")
             val s = settings.current()
             Mirrors.source = s.downloadSource
             installer.concurrency = s.concurrentDownloads
 
             val instance = instances.get(id) ?: return fail(id, "This instance no longer exists.", "Refresh the list.")
-            step("Checking account")
             val chosen: Account = (accountId?.let { accounts.get(it) } ?: accounts.defaultAccount.first())
-                ?: return fail(id, "No account selected.", "Add an offline or Microsoft account first.")
+                ?: return fail(id, "No account selected.", "Add an offline or Microsoft account on the Accounts page first.")
             val account = accounts.ensureFresh(chosen)
 
             step("Checking game files", 0f)
@@ -80,12 +141,15 @@ class LaunchCoordinator @Inject constructor(
                 is PrepareResult.Failed -> return fail(id, r.reason, r.fix)
                 is PrepareResult.Ready -> {
                     instances.markLaunched(id)
+                    RunningGame.write(paths, id)
                     context.startActivity(
                         Intent(context, GameActivity::class.java)
                             .putExtra(GameActivity.EXTRA_REQUEST, Json.encodeToString(LaunchRequest.serializer(), r.request))
                             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     )
+                    _running.value = id
                     _state.value = LaunchState.Started(id, r.notes)
+                    watchGame()
                 }
             }
         } catch (e: CancellationException) {
@@ -100,7 +164,22 @@ class LaunchCoordinator @Inject constructor(
         }
     }
 
-    fun reset() { _state.value = LaunchState.Idle }
+    /** Clears [running] once the game process is gone. */
+    private fun watchGame() {
+        watcher?.cancel()
+        watcher = scope.launch {
+            delay(5000) // the game process takes a moment to appear
+            while (isActive && gamePid() != null) delay(2000)
+            _running.value = null
+        }
+    }
 
     private fun fail(id: String, reason: String, fix: String?) { _state.value = LaunchState.Failed(id, reason, fix) }
+}
+
+/** Remembers which instance the game process runs, so a restarted launcher can show it. */
+internal object RunningGame {
+    private fun file(paths: LauncherPaths) = File(paths.root, ".running")
+    fun write(paths: LauncherPaths, id: String) = runCatching { file(paths).writeText(id) }
+    fun read(paths: LauncherPaths): String? = runCatching { file(paths).readText().trim().ifEmpty { null } }.getOrNull()
 }
