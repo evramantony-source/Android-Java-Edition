@@ -57,6 +57,7 @@ data class InstanceUi(
     val renderers: List<RendererInfo> = emptyList(),
     val recommended: Set<String> = emptySet(),
     val releases: List<String> = emptyList(),
+    val loaderVersions: List<dev.verdant.core.install.loader.LoaderVersion> = emptyList(),
     val message: String? = null,
     val deleted: Boolean = false,
 )
@@ -73,6 +74,7 @@ class InstanceViewModel @Inject constructor(
     private val installer: VanillaInstaller,
     private val catalog: VersionCatalog,
     private val tasks: TaskQueue,
+    private val gameInstaller: dev.verdant.core.install.GameInstaller,
 ) : ViewModel() {
     val id: String = checkNotNull(savedState["id"])
     val instance: StateFlow<Instance?> = repo.instances.map { l -> l.firstOrNull { it.id == id } ?: repo.get(id) }
@@ -187,16 +189,37 @@ class InstanceViewModel @Inject constructor(
     }
 
     /** Vanilla only: points the instance at another Minecraft version (files download on next Play). */
+    /**
+     * Changes the game version. A modded instance also needs a loader build for the new version:
+     * the current one is kept when it supports it (Fabric-like loaders), else the recommended one.
+     * The loader is installed again on the next Play.
+     */
     fun changeVersion(mc: String) = io {
-        if (instance.value?.loader != LoaderType.VANILLA) return@io
-        repo.update(id) { it.copy(mcVersion = mc, versionId = mc) }
+        val inst = instance.value ?: return@io
+        if (inst.loader == LoaderType.VANILLA) { repo.update(id) { it.copy(mcVersion = mc, versionId = mc) }; return@io }
+        val list = gameInstaller.loaderVersions(inst.loader, mc)
+        val keep = list.firstOrNull { it.version == inst.loaderVersion } ?: list.firstOrNull { it.recommended } ?: list.firstOrNull()
+            ?: error("${inst.loader.display} isn't available for Minecraft $mc.")
+        repo.update(id) { it.copy(mcVersion = mc, versionId = mc, loaderVersion = keep.version) }
+        _ui.update { it.copy(loaderVersions = list) }
+    }
+
+    fun loadLoaderVersions() = io {
+        val inst = instance.value ?: return@io
+        if (inst.loader == LoaderType.VANILLA || _ui.value.loaderVersions.isNotEmpty()) return@io
+        _ui.update { it.copy(loaderVersions = gameInstaller.loaderVersions(inst.loader, inst.mcVersion)) }
+    }
+
+    fun changeLoaderVersion(v: String) = io {
+        if (instance.value?.loaderVersion == v) return@io
+        repo.update(id) { it.copy(loaderVersion = v, versionId = it.mcVersion) }
     }
 
     /** Re-checks every game file against Mojang's SHA-1 and downloads what's missing or damaged. */
     fun repair(title: String, doneText: String) {
         val inst = instance.value ?: return
         tasks.run(title) { task ->
-            installer.install(inst.versionId, skipIntegrity = false) { p -> task.update(p.stage + if (p.total > 0) " ${p.done}/${p.total}" else "", p.fraction) }
+            gameInstaller.ensureInstalled(inst, skipIntegrity = false) { p -> task.update(p.stage + if (p.total > 0) " ${p.done}/${p.total}" else "", if (p.total > 0) p.fraction else null) }
             doneText
         }
     }

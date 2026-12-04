@@ -50,7 +50,6 @@
     <string name="kind_special">خاصة</string>
     <string name="live">مباشر</string>
     <string name="loader">مُحمِّل الإضافات</string>
-    <string name="loaders_later">تأتي نسخ Fabric وQuilt وForge وNeoForge وOptiFine مع التحديث القادم (المرحلة 4).</string>
     <string name="loading_versions">جارٍ تحميل الإصدارات…</string>
     <string name="memory">الذاكرة</string>
     <string name="minecraft_version">إصدار ماينكرافت</string>
@@ -121,4 +120,8 @@
     <string name="worlds_count">العوالم (%1$d)</string>
     <string name="open_folder">فتح المجلد</string>
     <string name="path_copied">لا يمكن فتح هذا المجلد في تطبيق الملفات، لذا نُسخ مساره.</string>
+    <string name="loader_version">إصدار %1$s</string>
+    <string name="loader_unsupported">%1$s غير متاح لـ Minecraft %2$s. اختر إصدارًا آخر.</string>
+    <string name="beta">تجريبي</string>
+    <string name="loader_reinstall_note">تغييره يثبّت الإصدار الجديد عند التشغيل التالي. تبقى التعديلات في مكانها.</string>
 </resources>

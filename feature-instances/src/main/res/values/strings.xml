@@ -50,7 +50,6 @@
     <string name="kind_special">Special</string>
     <string name="live">Live</string>
     <string name="loader">Mod loader</string>
-    <string name="loaders_later">Fabric, Quilt, Forge, NeoForge and OptiFine instances arrive with the next update (Phase 4).</string>
     <string name="loading_versions">Loading versions…</string>
     <string name="memory">Memory</string>
     <string name="minecraft_version">Minecraft version</string>
@@ -121,4 +120,8 @@
     <string name="worlds_count">Worlds (%1$d)</string>
     <string name="open_folder">Open folder</string>
     <string name="path_copied">This folder can\'t be opened in the Files app, so its path was copied.</string>
+    <string name="loader_version">%1$s version</string>
+    <string name="loader_unsupported">%1$s isn\'t available for Minecraft %2$s. Pick another version.</string>
+    <string name="beta">beta</string>
+    <string name="loader_reinstall_note">Changing it installs the new build on the next Play. Mods stay in place.</string>
 </resources>

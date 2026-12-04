@@ -274,34 +274,10 @@ class GameLauncher(
         args.add("-XX:ActiveProcessorCount=${java.lang.Runtime.getRuntime().availableProcessors()}")
     }
 
-    private fun javaLibDir(): String {
-        val arch = runtime.arch?.let { if (Architecture.archAsInt(it) == Architecture.ARCH_X86) "i386/i486/i586" else it }
-            ?: throw IOException("Unsupported runtime ${runtime.name}: arch is null")
-        var libDir = "/lib"
-        arch.split("/").forEach { a -> if (File(runtimeHome, "lib/$a").isDirectory) libDir = "/lib/$a" }
-        return libDir
-    }
+    private val env by lazy { RuntimeEnv(runtime) }
 
-    private fun jvmLibDir(): String {
-        val path = (if (RuntimesManager.isJDK8(runtimeHome)) "/jre" else "") + javaLibDir()
-        return if (File("$runtimeHome$path/server/libjvm.so").exists()) "/server" else "/client"
-    }
-
-    private fun runtimeLibraryPath(): String {
-        val javaLib = javaLibDir(); val jvmLib = jvmLibDir()
-        val libName = if (is64) "lib64" else "lib"
-        return buildList {
-            add("$runtimeHome$javaLib/jli")
-            if (runtime.isJDK8) add("$runtimeHome/jre$javaLib$jvmLib:$runtimeHome/jre$javaLib")
-            else add("$runtimeHome$javaLib$jvmLib")
-            add("/system/$libName"); add("/vendor/$libName"); add("/vendor/$libName/hw"); add("/system_ext/$libName")
-            add(EnginePaths.jna.absolutePath)
-            EnginePaths.runtimeMod?.absolutePath?.let { add(it) }
-            add(lwjglNativesDir)
-            add(EnginePaths.nativeLib)
-            jnaDir?.absolutePath?.let { add(it) }
-        }.joinToString(":")
-    }
+    private fun runtimeLibraryPath(): String =
+        env.runtimeLibraryPath(beforeNative = listOf(lwjglNativesDir), afterNative = listOfNotNull(jnaDir?.absolutePath))
 
     private fun libraryPath(): String {
         val libName = if (is64) "lib64" else "lib"
@@ -314,25 +290,7 @@ class GameLauncher(
     private fun findInLdLibPath(lib: String): String =
         libraryPath().split(":").map { File(it, lib) }.firstOrNull { it.isFile }?.absolutePath ?: lib
 
-    private fun locateLibs(dir: File): List<File> = dir.listFiles()?.flatMap {
-        when {
-            it.isFile && it.name.endsWith(".so") -> listOf(it)
-            it.isDirectory -> locateLibs(it)
-            else -> emptyList()
-        }
-    } ?: emptyList()
-
-    private fun dlopenJavaRuntime() {
-        var javaLib = "$runtimeHome${javaLibDir()}"
-        val jli = if (File("$javaLib/jli/libjli.so").exists()) "$javaLib/jli" else javaLib
-        if (runtime.isJDK8) javaLib = "$runtimeHome/jre${javaLibDir()}"
-        val jvm = "$javaLib${jvmLibDir()}"
-        ZLBridge.dlopen("$jli/libjli.so")
-        ZLBridge.dlopen("$jvm/libjvm.so")
-        listOf("libfreetype.so", "libverify.so", "libjava.so", "libnet.so", "libnio.so", "libawt.so", "libawt_headless.so", "libfontmanager.so")
-            .forEach { ZLBridge.dlopen("$javaLib/$it") }
-        locateLibs(File(runtimeHome)).forEach { ZLBridge.dlopen(it.absolutePath) }
-    }
+    private fun dlopenJavaRuntime() = env.dlopenJavaRuntime()
 
     private fun initEnv(): Map<String, String> {
         val env = ArrayMap<String, String>()

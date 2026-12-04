@@ -64,6 +64,16 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_TYPE"
                 android:value="Keeps the Minecraft game process alive while it is running" />
         </service>
+        <!-- Installer programs (Forge/NeoForge processors) run in their own JVM process. -->
+        <service
+            android:name="dev.verdant.engine.jvm.JvmService"
+            android:process=":jvm"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_TYPE"
+                android:value="Runs mod loader installer programs in a separate Java process" />
+        </service>
         <!-- Shows the launcher's files (Android/data/<package>) in the system Files app and
              lets "Open folder" jump straight to an instance. Vendored from Zalith Launcher 2. -->
         <provider

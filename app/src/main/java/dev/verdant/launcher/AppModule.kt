@@ -23,6 +23,9 @@ object AppModule {
     @Provides fun runtimeManager(e: ZalithEngine): RuntimeManager = e
     @Provides fun rendererCatalog(e: ZalithEngine): dev.verdant.engine.api.RendererCatalog = e
 
+    @Provides @Singleton
+    fun javaRunner(@ApplicationContext ctx: Context): dev.verdant.core.install.loader.JavaRunner = dev.verdant.engine.jvm.ZalithJavaRunner(ctx)
+
     @Provides fun launchController(c: dev.verdant.launcher.launch.LaunchCoordinator): dev.verdant.core.launch.LaunchController = c
 
     /** Azure application (client) ID from the MS_CLIENT_ID CI secret; empty disables Microsoft sign-in. */

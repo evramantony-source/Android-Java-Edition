@@ -49,6 +49,7 @@ class LaunchCoordinator @Inject constructor(
     private val accounts: AccountRepository,
     private val instances: InstanceRepository,
     private val installer: VanillaInstaller,
+    private val gameInstaller: dev.verdant.core.install.GameInstaller,
     private val engine: LaunchEngine,
     private val paths: LauncherPaths,
     private val tasks: TaskQueue,
@@ -119,14 +120,14 @@ class LaunchCoordinator @Inject constructor(
             Mirrors.source = s.downloadSource
             installer.concurrency = s.concurrentDownloads
 
-            val instance = instances.get(id) ?: return fail(id, "This instance no longer exists.", "Refresh the list.")
+            var instance = instances.get(id) ?: return fail(id, "This instance no longer exists.", "Refresh the list.")
             val chosen: Account = (accountId?.let { accounts.get(it) } ?: accounts.defaultAccount.first())
                 ?: return fail(id, "No account selected.", "Add an offline or Microsoft account on the Accounts page first.")
             val account = accounts.ensureFresh(chosen)
 
             step("Checking game files", 0f)
             val skip = instance.settings.skipIntegrityCheck ?: s.game.skipIntegrityCheck
-            installer.install(instance.versionId, skipIntegrity = skip) { p -> step(p.stage + if (p.total > 0) " ${p.done}/${p.total}" else "", p.fraction) }
+            instance = gameInstaller.ensureInstalled(instance, skip) { p -> step(p.stage + if (p.total > 0) " ${p.done}/${p.total}" else "", if (p.total > 0) p.fraction else null) }
 
             step("Preparing Java and renderer")
             val request = LaunchRequest(
@@ -155,6 +156,8 @@ class LaunchCoordinator @Inject constructor(
         } catch (e: CancellationException) {
             _state.value = LaunchState.Idle
             throw e
+        } catch (e: dev.verdant.core.install.loader.LoaderException) {
+            fail(id, e.message ?: "The mod loader couldn't be installed.", e.fix)
         } catch (e: LoginException) {
             fail(id, e.message ?: "Sign-in failed.", e.fix)
         } catch (e: NetworkException) {

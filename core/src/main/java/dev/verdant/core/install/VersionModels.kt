@@ -55,6 +55,8 @@ data class VersionJson(
         val natives: Map<String, String>? = null,
         val sha1: String? = null,
         val size: Long = -1,
+        /** Old Forge JSONs list accepted SHA-1s here instead of [sha1]. */
+        val checksums: List<String>? = null,
     )
     @Serializable data class LibraryDownloads(val artifact: DownloadInfo? = null, val classifiers: Map<String, DownloadInfo>? = null)
     @Serializable data class Rule(val action: String, val os: OsRule? = null, val features: Map<String, Boolean>? = null)

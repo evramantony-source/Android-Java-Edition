@@ -42,7 +42,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.verdant.core.install.GameInstaller
 import dev.verdant.core.install.VersionCatalog
+import dev.verdant.core.install.loader.LoaderVersion
 import dev.verdant.core.model.LoaderType
 import dev.verdant.core.repo.InstanceRepository
 import dev.verdant.ui.components.ChoiceRow
@@ -70,6 +72,10 @@ data class CreateUi(
     val name: String = "",
     val version: String = "",
     val loader: LoaderType = LoaderType.VANILLA,
+    val loaderVersions: List<LoaderVersion> = emptyList(),
+    val loaderVersion: String? = null,
+    val loadingLoaders: Boolean = false,
+    val loaderError: String? = null,
     val icon: Uri? = null,
     val creating: Boolean = false,
     val created: String? = null,
@@ -82,8 +88,10 @@ class CreateInstanceViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val catalog: VersionCatalog,
     private val repo: InstanceRepository,
+    private val installer: GameInstaller,
 ) : ViewModel() {
     private val _ui = MutableStateFlow(CreateUi())
+    private var loaderJob: kotlinx.coroutines.Job? = null
     val ui: StateFlow<CreateUi> = _ui.asStateFlow()
 
     init { load() }
@@ -99,20 +107,39 @@ class CreateInstanceViewModel @Inject constructor(
     }
 
     fun setName(n: String) = _ui.update { it.copy(name = n.take(64)) }
-    fun setVersion(v: String) = _ui.update { it.copy(version = v) }
+    fun setVersion(v: String) { _ui.update { it.copy(version = v) }; loadLoaders() }
     fun toggleKind(k: VersionCatalog.Kind) = _ui.update { u ->
         val next = if (k in u.kinds) u.kinds - k else u.kinds + k
         u.copy(kinds = next.ifEmpty { setOf(VersionCatalog.Kind.RELEASE) })
     }
-    fun setLoader(l: LoaderType) = _ui.update { it.copy(loader = l) }
+    fun setLoader(l: LoaderType) { _ui.update { it.copy(loader = l) }; loadLoaders() }
+    fun setLoaderVersion(v: String) = _ui.update { it.copy(loaderVersion = v) }
+
+    /** Loader builds for the chosen game version; the recommended one is preselected. */
+    private fun loadLoaders() {
+        loaderJob?.cancel()
+        val u = _ui.value
+        if (u.loader == LoaderType.VANILLA || u.version.isBlank()) { _ui.update { it.copy(loaderVersions = emptyList(), loaderVersion = null, loaderError = null, loadingLoaders = false) }; return }
+        _ui.update { it.copy(loadingLoaders = true, loaderError = null, loaderVersions = emptyList(), loaderVersion = null) }
+        loaderJob = viewModelScope.launch {
+            try {
+                val list = installer.loaderVersions(u.loader, u.version)
+                _ui.update { it.copy(loadingLoaders = false, loaderVersions = list, loaderVersion = (list.firstOrNull { v -> v.recommended } ?: list.firstOrNull())?.version) }
+            } catch (e: CancellationException) { throw e } catch (e: Exception) {
+                _ui.update { it.copy(loadingLoaders = false, loaderError = e.message ?: e.toString()) }
+            }
+        }
+    }
     fun setIcon(uri: Uri?) = _ui.update { it.copy(icon = uri) }
 
     fun create() = viewModelScope.launch {
         val u = _ui.value
         if (u.version.isBlank() || u.creating) return@launch
+        if (u.loader != LoaderType.VANILLA && u.loaderVersion == null) return@launch
         _ui.update { it.copy(creating = true, error = null) }
         try {
-            val inst = repo.create(u.name.ifBlank { u.version }, u.version)
+            val defaultName = if (u.loader == LoaderType.VANILLA) u.version else "${u.version} ${u.loader.display}"
+            val inst = repo.create(u.name.ifBlank { defaultName }, u.version, loader = u.loader, loaderVersion = u.loaderVersion.takeIf { u.loader != LoaderType.VANILLA })
             u.icon?.let { uri ->
                 val target = File(repo.folder(inst.id), "icon.png")
                 withContext(Dispatchers.IO) {
@@ -132,8 +159,8 @@ class CreateInstanceViewModel @Inject constructor(
 }
 
 /**
- * "Create instance" sheet (Modrinth's create modal, Custom tab). Mod loaders install with
- * Phase 4; until then only Vanilla can be picked.
+ * "Create instance" sheet (Modrinth's create modal, Custom tab). The loader itself is
+ * installed on the first Play, together with the game files.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -162,11 +189,8 @@ fun CreateInstanceSheet(onDismiss: () -> Unit, onCreated: (String) -> Unit, vm: 
 
             Text(stringResource(R.string.loader), style = MaterialTheme.typography.labelLarge)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(LoaderType.VANILLA, LoaderType.FABRIC, LoaderType.QUILT, LoaderType.FORGE, LoaderType.NEOFORGE, LoaderType.OPTIFINE).forEach { l ->
-                    Pill(l.display, ui.loader == l, onClick = { vm.setLoader(l) }, enabled = l == LoaderType.VANILLA)
-                }
+                CREATE_LOADERS.forEach { l -> Pill(l.display, ui.loader == l, onClick = { vm.setLoader(l) }) }
             }
-            if (ui.loader == LoaderType.VANILLA) Text(stringResource(R.string.loaders_later), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
             Text(stringResource(R.string.minecraft_version), style = MaterialTheme.typography.labelLarge)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -184,8 +208,26 @@ fun CreateInstanceSheet(onDismiss: () -> Unit, onCreated: (String) -> Unit, vm: 
                     ChoiceRow(stringResource(R.string.minecraft_version), ui.version, ui.versions.take(400).map { it.id to it.label }, vm::setVersion)
                 }
             }
+            if (ui.loader != LoaderType.VANILLA && ui.catalog != null) {
+                Text(stringResource(R.string.loader_version, ui.loader.display), style = MaterialTheme.typography.labelLarge)
+                when {
+                    ui.loadingLoaders -> Row(verticalAlignment = Alignment.CenterVertically) {
+                        CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.loading_versions))
+                    }
+                    ui.loaderError != null -> ErrorCard(ui.loaderError!!, stringResource(R.string.versions_offline_fix)) { TextButton(onClick = { vm.setLoader(ui.loader) }) { Text(stringResource(R.string.retry)) } }
+                    ui.loaderVersions.isEmpty() -> Text(stringResource(R.string.loader_unsupported, ui.loader.display, ui.version), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                    else -> VerdantCard(Modifier.fillMaxWidth()) {
+                        val rec = stringResource(R.string.recommended)
+                        val beta = stringResource(R.string.beta)
+                        ChoiceRow(stringResource(R.string.loader_version, ui.loader.display), ui.loaderVersion ?: "", ui.loaderVersions.take(300).map { v ->
+                            v.version to listOfNotNull(v.display, rec.takeIf { v.recommended }, beta.takeIf { !v.stable }).joinToString(" · ")
+                        }, vm::setLoaderVersion)
+                    }
+                }
+            }
             if (ui.catalog != null) ui.error?.let { ErrorCard(it, null) }
-            Button(onClick = vm::create, enabled = ui.version.isNotBlank() && !ui.creating, modifier = Modifier.fillMaxWidth()) {
+            val ready = ui.version.isNotBlank() && !ui.creating && (ui.loader == LoaderType.VANILLA || ui.loaderVersion != null)
+            Button(onClick = vm::create, enabled = ready, modifier = Modifier.fillMaxWidth()) {
                 if (ui.creating) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                 else { Icon(Icons.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.create)) }
             }
@@ -194,3 +236,6 @@ fun CreateInstanceSheet(onDismiss: () -> Unit, onCreated: (String) -> Unit, vm: 
         }
     }
 }
+
+/** Loaders offered when creating an instance. */
+val CREATE_LOADERS = listOf(LoaderType.VANILLA, LoaderType.FABRIC, LoaderType.QUILT, LoaderType.FORGE, LoaderType.NEOFORGE, LoaderType.LEGACY_FABRIC)

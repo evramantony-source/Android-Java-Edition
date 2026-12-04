@@ -66,10 +66,16 @@ fun InstanceSettingsTab(i: Instance, vm: InstanceViewModel) {
 
         SectionTitle(stringResource(R.string.section_installation))
         Card {
-            if (i.loader == LoaderType.VANILLA) {
-                LaunchedEffect(Unit) { vm.loadReleases() }
-                ChoiceRow(stringResource(R.string.minecraft_version), i.mcVersion, (ui.releases.ifEmpty { listOf(i.mcVersion) }).take(80).map { it to it }, vm::changeVersion)
-            } else SettingRow(stringResource(R.string.minecraft_version), "${i.mcVersion} · ${i.loader.display} ${i.loaderVersion ?: ""}")
+            LaunchedEffect(Unit) { vm.loadReleases(); vm.loadLoaderVersions() }
+            ChoiceRow(stringResource(R.string.minecraft_version), i.mcVersion, (ui.releases.ifEmpty { listOf(i.mcVersion) }).take(80).map { it to it }, vm::changeVersion)
+            if (i.loader != LoaderType.VANILLA) {
+                val rec = stringResource(R.string.recommended)
+                val current = i.loaderVersion ?: ""
+                val options = ui.loaderVersions.ifEmpty { listOf(dev.verdant.core.install.loader.LoaderVersion(current)) }.take(300)
+                    .map { v -> v.version to listOfNotNull(v.display, rec.takeIf { v.recommended }).joinToString(" · ") }
+                ChoiceRow(stringResource(R.string.loader_version, i.loader.display), current, options, vm::changeLoaderVersion,
+                    summary = stringResource(R.string.loader_reinstall_note))
+            }
             val repairTitle = stringResource(R.string.repairing, i.name)
             val repairDone = stringResource(R.string.repair_done)
             SettingRow(stringResource(R.string.repair), stringResource(R.string.repair_summary), onClick = { vm.repair(repairTitle, repairDone) }, leading = Icons.Refresh)

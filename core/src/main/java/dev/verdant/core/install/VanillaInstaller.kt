@@ -27,6 +27,11 @@ class VanillaInstaller(
     /** Versions Mojang serves but doesn't list (see [VersionCatalog]). */
     private val extraEntries: () -> List<VersionManifest.Entry> = { emptyList() },
 ) {
+    /**
+     * One file to fetch. [sha1] null means the version JSON gave no hash: it is then read from
+     * the repository's `.sha1` file next to the artifact before downloading (Maven publishes one
+     * for every artifact), so every library is still verified.
+     */
     data class FileTask(val urls: List<String>, val target: File, val sha1: String?, val size: Long)
 
     suspend fun fetchManifest(): VersionManifest {
@@ -46,8 +51,22 @@ class VanillaInstaller(
      * without hashing (Zalith "skip game integrity check"); missing files are still downloaded and verified.
      */
     suspend fun install(versionId: String, skipIntegrity: Boolean = false, listener: ProgressListener = ProgressListener { }): VersionJson {
-        listener.onProgress(InstallProgress("Reading version list"))
         val jsonFile = paths.versionJson(versionId)
+        // A mod-loader version (written by a loader installer) inherits a vanilla one: install
+        // the parent first, then the loader's own libraries.
+        if (jsonFile.isFile) {
+            val local = runCatching { LenientJson.decodeFromString(VersionJson.serializer(), jsonFile.readText()) }.getOrNull()
+            if (local?.inheritsFrom != null && local.inheritsFrom != versionId) {
+                install(local.inheritsFrom, skipIntegrity, listener)
+                listener.onProgress(InstallProgress("Checking loader libraries"))
+                val tasks = libraryTasks(local) + listOfNotNull(local.downloads?.get("client")?.let { c ->
+                    FileTask(Mirrors.urlsFor(c.url), paths.clientJar(versionId), c.sha1, c.size)
+                })
+                runTasks(tasks, listener, skipIntegrity)
+                return local
+            }
+        }
+        listener.onProgress(InstallProgress("Reading version list"))
         val version: VersionJson = run {
             val entry = runCatching { fetchManifest().versions.firstOrNull { it.id == versionId } }.getOrNull()
                 ?: extraEntries().firstOrNull { it.id == versionId }
@@ -102,8 +121,8 @@ class VanillaInstaller(
             FileTask(Mirrors.urlsFor(art.url), File(paths.libraries, path), art.sha1, art.size)
         } else {
             val path = Libraries.pathOf(lib.name)
-            val base = (lib.url ?: "https://libraries.minecraft.net/").let { if (it.endsWith("/")) it else "$it/" }
-            FileTask(Mirrors.urlsFor(base + path), File(paths.libraries, path), lib.sha1, lib.size)
+            val base = (lib.url?.takeIf { it.isNotBlank() } ?: "https://libraries.minecraft.net/").let { if (it.endsWith("/")) it else "$it/" }
+            FileTask(Mirrors.urlsFor(base + path), File(paths.libraries, path), lib.sha1 ?: lib.checksums?.firstOrNull(), lib.size)
         }
     }.distinctBy { it.target.path }
 
@@ -117,9 +136,12 @@ class VanillaInstaller(
             tasks.map { t ->
                 async {
                     gate.withPermit {
-                        val present = if (skipIntegrity) t.target.isFile && (t.size <= 0 || t.target.length() == t.size) else t.target.isValid(t.sha1, t.size)
+                        val present = if (skipIntegrity) t.target.isFile && (t.size <= 0 || t.target.length() == t.size)
+                            else t.target.isFile && t.target.isValid(t.sha1 ?: localSha1(t) ?: sidecarSha1(t), t.size)
                         if (!present) {
-                            Http.download(t.urls, t.target, t.sha1, t.size) { bytes.addAndGet(it) }
+                            val hash = t.sha1 ?: sidecarSha1(t)
+                            Http.download(t.urls, t.target, hash, t.size) { bytes.addAndGet(it) }
+                            if (t.sha1 == null) runCatching { File(t.target.path + ".sha1").writeText(hash) }
                         }
                         val d = done.incrementAndGet()
                         if (d % 25 == 0 || d == total) listener.onProgress(InstallProgress("Downloading game files", d, total, bytes.get()))
@@ -127,6 +149,25 @@ class VanillaInstaller(
                 }
             }.awaitAll()
         }
+    }
+
+    private val sidecars = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    /** A hash fetched earlier and kept next to the file, so offline launches need no network. */
+    private fun localSha1(t: FileTask): String? =
+        runCatching { File(t.target.path + ".sha1").readText().trim().takeIf { it.length == 40 } }.getOrNull()
+
+    /** The SHA-1 a Maven repository publishes next to an artifact (`<file>.sha1`). */
+    private suspend fun sidecarSha1(t: FileTask): String = sidecars[t.target.path] ?: run {
+        val text = try {
+            Http.getString(t.urls.map { "$it.sha1" })
+        } catch (e: Exception) {
+            throw java.io.IOException("Couldn't verify ${t.target.name}: its repository publishes no SHA-1 for it (${e.message}).", e)
+        }
+        val hash = Regex("[0-9a-fA-F]{40}").find(text)?.value?.lowercase()
+            ?: throw java.io.IOException("Couldn't verify ${t.target.name}: the published SHA-1 file is not valid.")
+        sidecars[t.target.path] = hash
+        hash
     }
 
     /** Pre-1.7 versions read assets from a virtual tree or from resources/. */
