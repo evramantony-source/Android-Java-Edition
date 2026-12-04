@@ -1,0 +1,147 @@
+package dev.verdant.core.net
+
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.io.File
+import java.io.IOException
+import java.security.MessageDigest
+import java.util.concurrent.TimeUnit
+import kotlin.coroutines.coroutineContext
+
+class HttpException(val code: Int, url: String) : IOException("HTTP $code for $url")
+
+/** Thrown after every URL and retry failed; [message] is user-presentable. */
+class DownloadFailedException(message: String, cause: Throwable?) : IOException(message, cause)
+
+object Http {
+    var userAgent = "VerdantLauncher/1.0"
+
+    val client: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .writeTimeout(30, TimeUnit.SECONDS)
+            .callTimeout(10, TimeUnit.MINUTES)
+            .retryOnConnectionFailure(true)
+            .followRedirects(true)
+            .build()
+    }
+
+    /**
+     * Runs [block] for each URL in order, retrying each up to [retries] times with
+     * exponential backoff (500 ms, 1 s, 2 s …). HTTP 404 skips straight to the next URL.
+     */
+    suspend fun <T> withFallback(
+        urls: List<String>,
+        retries: Int = 3,
+        block: suspend (url: String) -> T,
+    ): T {
+        require(urls.isNotEmpty())
+        var last: Throwable? = null
+        for (url in urls) {
+            var backoff = 500L
+            for (attempt in 1..retries) {
+                coroutineContext.ensureActive()
+                try {
+                    return block(url)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: HttpException) {
+                    last = e
+                    if (e.code == 404 || e.code == 403) break
+                } catch (e: Exception) {
+                    last = e
+                }
+                if (attempt < retries) {
+                    delay(backoff); backoff *= 2
+                }
+            }
+        }
+        throw DownloadFailedException(
+            "Could not download ${urls.first().substringAfterLast('/')}: ${last?.message ?: "unknown error"}", last
+        )
+    }
+
+    suspend fun getString(urls: List<String>): String = withFallback(urls) { url ->
+        withContext(Dispatchers.IO) {
+            client.newCall(Request.Builder().url(url).header("User-Agent", userAgent).build()).execute().use { r ->
+                if (!r.isSuccessful) throw HttpException(r.code, url)
+                r.body.string()
+            }
+        }
+    }
+
+    suspend fun getString(url: String) = getString(listOf(url))
+
+    /**
+     * Downloads to [target] atomically through a ".part" file. If [sha1] is given the result
+     * must match, otherwise the attempt fails and is retried.
+     */
+    suspend fun download(
+        urls: List<String>,
+        target: File,
+        sha1: String? = null,
+        size: Long = -1,
+        onBytes: (Long) -> Unit = {},
+    ) = withFallback(urls) { url ->
+        withContext(Dispatchers.IO) {
+            target.parentFile?.mkdirs()
+            val part = File(target.path + ".part")
+            val md = MessageDigest.getInstance("SHA-1")
+            client.newCall(Request.Builder().url(url).header("User-Agent", userAgent).build()).execute().use { r ->
+                if (!r.isSuccessful) throw HttpException(r.code, url)
+                r.body.byteStream().use { input ->
+                    part.outputStream().use { out ->
+                        val buf = ByteArray(64 * 1024)
+                        while (true) {
+                            coroutineContext.ensureActive()
+                            val n = input.read(buf)
+                            if (n < 0) break
+                            out.write(buf, 0, n)
+                            md.update(buf, 0, n)
+                            onBytes(n.toLong())
+                        }
+                    }
+                }
+            }
+            if (size > 0 && part.length() != size) {
+                part.delete(); throw IOException("Size mismatch for ${target.name}: ${part.length()} != $size")
+            }
+            if (sha1 != null) {
+                val actual = md.digest().toHex()
+                if (!actual.equals(sha1, ignoreCase = true)) {
+                    part.delete(); throw IOException("SHA-1 mismatch for ${target.name}")
+                }
+            }
+            if (target.exists()) target.delete()
+            if (!part.renameTo(target)) throw IOException("Cannot move ${part.name} into place")
+        }
+    }
+}
+
+fun ByteArray.toHex(): String = joinToString("") { "%02x".format(it) }
+
+fun File.sha1(): String {
+    val md = MessageDigest.getInstance("SHA-1")
+    inputStream().use { input ->
+        val buf = ByteArray(64 * 1024)
+        while (true) {
+            val n = input.read(buf)
+            if (n < 0) break
+            md.update(buf, 0, n)
+        }
+    }
+    return md.digest().toHex()
+}
+
+/** True when the file exists and matches the expected SHA-1 (or size, when no hash is known). */
+fun File.isValid(sha1: String?, size: Long = -1): Boolean {
+    if (!isFile) return false
+    if (size > 0 && length() != size) return false
+    return sha1 == null || sha1().equals(sha1, ignoreCase = true)
+}

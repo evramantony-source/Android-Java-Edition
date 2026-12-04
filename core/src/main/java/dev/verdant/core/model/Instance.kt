@@ -1,0 +1,59 @@
+package dev.verdant.core.model
+
+import kotlinx.serialization.Serializable
+
+@Serializable
+enum class LoaderType(val display: String) {
+    VANILLA("Vanilla"), FABRIC("Fabric"), QUILT("Quilt"), FORGE("Forge"),
+    NEOFORGE("NeoForge"), OPTIFINE("OptiFine"), CLEANROOM("Cleanroom"), LEGACY_FABRIC("Legacy Fabric")
+}
+
+/**
+ * Per-instance overrides. `null` means "use the global setting" (Zalith's FOLLOW_GLOBAL).
+ */
+@Serializable
+data class InstanceSettings(
+    val ramMb: Int? = null,
+    val jvmArgs: String? = null,
+    val gameArgs: String? = null,
+    /** Runtime folder name, e.g. "Internal-21"; null = auto by MC version. */
+    val javaRuntime: String? = null,
+    /** Renderer unique id; null = global/recommended. */
+    val renderer: String? = null,
+    /** 25..300 percent. */
+    val resolutionScale: Int? = null,
+    val serverIp: String? = null,
+    val controlLayout: String? = null,
+    val skipIntegrityCheck: Boolean? = null,
+)
+
+@Serializable
+data class Instance(
+    val id: String,
+    val name: String,
+    /** Vanilla Minecraft version, e.g. "1.21.4". */
+    val mcVersion: String,
+    /** Folder/json id under versions/ that is launched (vanilla id or loader profile id). */
+    val versionId: String,
+    val loader: LoaderType = LoaderType.VANILLA,
+    val loaderVersion: String? = null,
+    val iconPath: String? = null,
+    val group: String? = null,
+    val pinned: Boolean = false,
+    val createdAt: Long = System.currentTimeMillis(),
+    val lastPlayed: Long = 0,
+    val playTimeMs: Long = 0,
+    val settings: InstanceSettings = InstanceSettings(),
+)
+
+/** Global defaults; per-instance [InstanceSettings] override these. */
+@Serializable
+data class GlobalGameSettings(
+    val ramMb: Int = 2048,
+    val jvmArgs: String = "",
+    val autoPickJava: Boolean = true,
+    val javaRuntime: String = "",
+    val renderer: String = "",
+    val resolutionScale: Int = 100,
+    val versionIsolation: Boolean = true,
+)

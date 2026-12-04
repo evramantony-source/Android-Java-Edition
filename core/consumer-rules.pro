@@ -1,0 +1,2 @@
+-keep class dev.verdant.core.model.** { *; }
+-keepclassmembers class dev.verdant.core.** { *** Companion; }
