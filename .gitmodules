@@ -1,0 +1,3 @@
+[submodule "third_party/zalith"]
+	path = third_party/zalith
+	url = https://github.com/ZalithLauncher/ZalithLauncher2

@@ -1,0 +1,25 @@
+# Build output
+build/
+.gradle/
+.kotlin/
+.cxx/
+.externalNativeBuild/
+captures/
+*.apk
+*.aab
+*.ap_
+
+# IDE
+.idea/
+*.iml
+.DS_Store
+
+# Local machine config — never commit
+local.properties
+
+# Signing material — never commit (see docs/BUILD.md)
+*.jks
+*.keystore
+*.p12
+keystore.properties
+release-keystore*
