@@ -29,35 +29,38 @@ Why Zalith over PojavLauncher / Fold Craft Launcher:
 **Pin:** git submodule `third_party/zalith` → `https://github.com/ZalithLauncher/ZalithLauncher2` at commit
 `8a199613428f31df36acbe15b9b0474a46f38c55`.
 
-The `:engine` Gradle module is the only place that references the submodule:
+Only the `:engine` module and one dependency line in `:app` reference the submodule:
 
-| Taken | Used from | Modified? |
+| Taken | How it is used | Modified? |
 |---|---|---|
-| `ZalithLauncher/src/main/jni/**` (pojavexec, exithook, driver_helper, linkerhook, awt, jsound, vulkan_check…) | built by `ndkBuild` straight from the submodule path | No |
-| `ZalithLauncher/src/main/jniLibs/arm64-v8a/*.so` (and other ABIs for the universal APK) | `jniLibs.srcDirs` | No |
-| `ZalithLauncher/libs/*.aar` (NG-GL4ES, MobileGlues, kopper-zink, SimpleFPEWrapper, openal-soft, SDL, spirv-cross, lwjgl natives) | `fileTree` dependency | No |
-| `assets/runtimes/**`, `assets/app_runtime/lwjgl/**`, `assets/components/**` | `assets.srcDirs` | No (manifest.json generated at build like upstream) |
-| JNI-bound Java/Kotlin classes (`com.movtery.zalithlauncher.bridge.*`, `game.input.*`, `utils.device.VulkanChecker`, `game.sdl.SdlBridge`, renderer classes, runtime manager, launch pipeline) | copied into `engine/src/main/java/` keeping the **original package names** (JNI symbols depend on them) and the original GPL headers | Yes — minimal: Zalith singletons (`GameSettings`, `PathManager`, `GlobalContext`, version/account models, dialogs) are replaced by a `EngineConfig` passed from our app. Every modified file carries a `Modified by [APP]` line. |
+| `ZalithLauncher/src/main/jni/**` (pojavexec, exithook, driver_helper, linkerhook, awt, jsound, vulkan_check…) | `:engine` builds it with `ndkBuild` straight from the submodule path (NDK 25.2.9519653, same as upstream) | No |
+| `ZalithLauncher/src/main/jniLibs/<abi>/*.so` | `:engine` `jniLibs.srcDir` | No |
+| `ZalithLauncher/libs/*.aar` (NG-GL4ES, MobileGlues, kopper-zink, SimpleFPEWrapper, openal-soft, SDL, spirv-cross, LWJGL natives) | `:app` `fileTree` dependency. These AARs hold only `.so` files and assets, and an Android library module can't re-bundle local AARs | No |
+| `assets/runtimes/**`, `assets/app_runtime/lwjgl/**`, `assets/components/**`, `assets/game/options.txt` | `:engine` copies them into a generated assets directory with the AGP variant API | No. As upstream does, `:app` writes `manifest.json` (SHA-1) and prunes other ABIs in the arm64 APK at build time |
+| 36 JNI-bound or bridge classes (`bridge.*`, `game.input.*`, `game.sdl.*`, `org.lwjgl.glfw.*`, `org.libsdl.app.*`, `com.oracle.dalvik.VMLauncher`, `VulkanCapabilities`, …) | copied into `engine/src/main/java/` with their **original package names** (the JNI symbols depend on them) and original GPL headers | No |
+| 7 of those copies | `ZLNativeInvoker`, `Logger`, `Contexts`, `ControlSettings`, `UrlManager`, `NativeThemeUtils`, `VulkanCapabilities` | Yes. They are reduced to what the engine needs and marked "Compatibility shim" or "Verdant:" |
+| Launch pipeline, runtime manager, components installer, renderers, paths | ported to Kotlin under `engine/src/main/java/dev/verdant/engine/**`. JVM arguments, environment variables, library-path and dlopen order are kept line-for-line where possible | Yes. Inputs come from `LaunchRequest` instead of Zalith's settings singletons. Each file starts with "Port of Zalith Launcher 2 …" plus the original copyright |
 | ByteHook (prefab) | Maven `com.bytedance:bytehook:1.0.10` | No |
 
-**Not taken:** any UI (screens, theme, layouts, control editor, Guide, PetLib, ColorPicker, CardGrid), legal documents, StringFog, BuildKeys, NoteWeaver, sponsor/upgrade code, logos, names.
+**Not taken:** any UI (screens, theme, layouts, control editor, Guide, PetLib, ColorPicker, CardGrid), legal documents, StringFog, BuildKeys plugin, sponsor/upgrade code, logos, names.
 
-Our `:engine` exposes only:
+Our `:engine` exposes only `dev.verdant.engine.api.LaunchEngine`:
 
 ```kotlin
 interface LaunchEngine {
-    suspend fun prepare(instance: Instance): PrepareResult
-    fun launch(instance: Instance, surface: Surface, callbacks: GameCallbacks)
+    suspend fun prepare(request: LaunchRequest, onStatus: (String) -> Unit = {}): PrepareResult
+    fun launch(request: LaunchRequest, surface: Surface, width: Int, height: Int, callbacks: GameCallbacks)
     fun sendInput(event: InputEvent)
+    fun resize(width: Int, height: Int)
     fun stop()
 }
 ```
 
-Nothing outside `:engine` imports `com.movtery.*` or `org.lwjgl.*`.
+`ZalithEngine` implements it. It also has the surface hooks the game activity needs: `attachSurface`, `onSurfaceRecreated`, `onSurfaceDestroyed` and `isGrabbing`. Nothing outside `:engine` imports `com.movtery.*` or `org.lwjgl.*`.
 
 ## 4. License compliance
 
-* `third_party/zalith/LICENSE` (GPL-3.0) stays in the submodule; `engine/NOTICE.md` lists every reused component and its license (copied from Zalith's README table: LWJGL BSD-3, GL4ES/NG-GL4ES MIT, Mesa MIT, MobileGlues LGPL-2.1, ANGLE BSD-3, ByteHook MIT, SDL zlib, OpenJDK GPL-2.0+CE …).
+* `third_party/zalith/LICENSE` (GPL-3.0) stays in the submodule; the root `NOTICE.md` lists every reused component and its license (copied from Zalith's README table: LWJGL BSD-3, GL4ES/NG-GL4ES MIT, Mesa MIT, MobileGlues LGPL-2.1, ANGLE BSD-3, ByteHook MIT, SDL zlib, OpenJDK GPL-2.0+CE …).
 * The About screen credits Zalith Launcher 2, PojavLauncher and each renderer/runtime, and states: *"Unofficial build. Contains the launch engine of Zalith Launcher 2 (GPL-3.0); not affiliated with or endorsed by the Zalith Launcher team."* (Zalith GPL §7 additional terms).
 * The app name never contains "Zalith" or "ZL".
 * The whole app is GPL-3.0 (root `LICENSE`).
@@ -73,7 +76,8 @@ git checkout <new-sha>
 cd ../..
 # re-sync the glue copies and re-apply our shims:
 scripts/engine-diff.sh <old-sha> <new-sha>   # shows upstream changes to every file we copied
-# port each change into engine/src/main/java, keep the "Modified by" headers
+scripts/engine-diff.sh <old-sha> <new-sha> --sync   # re-copies the vendored files we did not modify
+# port each remaining change into engine/src/main/java/dev/verdant/engine, keep the "Port of" headers
 ./gradlew :engine:assembleRelease :app:assembleRelease
 git add third_party/zalith engine && git commit -m "build(engine): bump Zalith engine to <new-sha>"
 ```
