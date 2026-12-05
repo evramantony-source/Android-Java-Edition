@@ -2,8 +2,12 @@ package dev.verdant.feature.instances
 
 import dev.verdant.core.model.Instance
 import dev.verdant.core.model.LoaderType
+import dev.verdant.engine.versions.GameVersions
 import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 
 class LibrarySortTest {
     private val list = listOf(
@@ -11,6 +15,21 @@ class LibrarySortTest {
         Instance("b", "beta", "1.21.4", "1.21.4", createdAt = 3, lastPlayed = 10, playTimeMs = 50),
         Instance("c", "Gamma", "1.12.2", "1.12.2", pinned = true, createdAt = 2, lastPlayed = 0, group = "Old"),
     )
+
+    @get:Rule val tmp = TemporaryFolder()
+
+    /** Version order comes from Mojang's release times (cached manifest), not from the numbers. */
+    @Before fun manifest() {
+        val home = tmp.newFolder("minecraft")
+        home.resolve("versions").apply { mkdirs() }.resolve("version_manifest_v2.json").writeText(
+            """{"versions": [
+              {"id": "1.21.4", "type": "release", "releaseTime": "2024-12-03T10:12:57+00:00"},
+              {"id": "1.20.1", "type": "release", "releaseTime": "2023-06-12T13:25:51+00:00"},
+              {"id": "1.12.2", "type": "release", "releaseTime": "2017-09-18T08:39:46+00:00"}
+            ]}"""
+        )
+        GameVersions.gameHome = home
+    }
 
     private fun ids(ui: LibraryUi) = InstancesViewModel.filterSortGroup(list, ui, "Other").flatMap { it.second }.map { it.id }
 

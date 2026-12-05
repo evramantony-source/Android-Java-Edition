@@ -22,7 +22,7 @@ object GameVersions {
     @Volatile var gameHome: File? = null
 
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
-    @Volatile private var manifestStamp = -1L
+    @Volatile private var manifestStamp = ""
     @Volatile private var manifestTimes: Map<String, Long> = emptyMap()
     @Volatile private var manifestTypes: Map<String, String> = emptyMap()
 
@@ -68,7 +68,7 @@ object GameVersions {
 
     private fun manifest(): Map<String, Long> {
         val f = gameHome?.let { File(it, "versions/version_manifest_v2.json") } ?: return manifestTimes
-        val stamp = if (f.isFile) f.lastModified() else 0L
+        val stamp = f.absolutePath + "@" + (if (f.isFile) f.lastModified() else 0L)
         if (stamp == manifestStamp) return manifestTimes
         synchronized(this) {
             if (stamp == manifestStamp) return manifestTimes
