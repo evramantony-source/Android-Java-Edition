@@ -56,6 +56,28 @@ Any other error, crash or stall fails the row. Whether 26.x reaches the title sc
 only on a real phone.
 
 <!-- EMULATOR-RESULTS -->
+### Results
+
+Launch test run 47534876876, commit `51ea00f`, 2026-12-05. Versions were read from Mojang's live
+manifest that day (latest release 26.3, latest snapshot 26.4-rc-1). Every row installed the APK
+built from that commit.
+
+| Row | Java (chosen from the version JSON) | Emulator GPU | Result |
+|---|---|---|---|
+| 1.20.1 vanilla | 17 | SwiftShader (`swiftshader_indirect`) | ✅ Title screen ("Sound engine started") |
+| 1.21.11 vanilla | 21 | SwiftShader | ✅ Title screen ("Sound engine started") |
+| 26.3 vanilla, Prefer OpenGL | 25 | ANGLE (`swangle_indirect`) | ⚠️ (to renderer) passed: game started; `options.txt` got `"opengl"`; stopped at the GPU limit (fragment-output shader error) |
+| 26.3 vanilla, Prefer Vulkan | 25 | ANGLE | ⚠️ (to renderer) passed: `options.txt` got `"vulkan"`; the game rejected the emulator's Vulkan (missing `VK_EXT_vertex_attribute_divisor` and others), fell back to OpenGL and stopped at the GPU limit |
+| 26.4-rc-1 vanilla, Prefer OpenGL | 25 | ANGLE | ⚠️ (to renderer) passed: stopped at the GPU limit (`GL_EXT_texture_buffer` not supported) |
+| 26.4-rc-1 vanilla, Prefer Vulkan | 25 | ANGLE | ⚠️ (to renderer) passed: `options.txt` got `"vulkan"`; the Vulkan feature check failed as above; stopped at the GPU limit |
+| Fabric on 26.3 | 25 | ANGLE | ⚠️ (to renderer) passed: Fabric Loader 0.20.1 loaded 4 mods; stopped at the GPU limit |
+| P6-1 pre-launch checks | — | SwiftShader | ⏳ still running when this table was written |
+| P6-5 backups (create, restore over, restore as new) | — | SwiftShader | ✅ |
+| P6-6 update checker (real Modrinth data: Lithium, FerriteCore) | — | SwiftShader | ✅ |
+| P6-7 shortcuts (recent, launch from shortcut, removed on delete) | — | SwiftShader | ✅ |
+
+✅ = passed fully. ⚠️ = passed as far as the emulator can go; the title screen of 26.x is not checked.
+
 
 ### What the emulator does not prove
 
