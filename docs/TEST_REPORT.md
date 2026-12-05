@@ -8,16 +8,18 @@ Legend: ✅ verified working · ❌ verified failing · ⚠️ works with issues
 
 ## Automated (CI)
 
-| Check | Phase 1 | Phase 2 | Phase 3 | Phase 4 | Phase 5 | Phase 6 |
-|---|---|---|---|---|---|---|
-| `./gradlew lint test assembleRelease` | Passed locally and on GitHub Actions (run 47381694548) | Passed locally and on GitHub Actions (run 47386546001) | Passed locally and on GitHub Actions (run 47395506431) | Passed locally. The Build workflow run for the Phase 4 commit is the record | Passed locally and on GitHub Actions (run 47491678848) | Passed locally. The Build workflow run for the Phase 6 commit is the record |
-| Unit tests: offline UUID/name rules, Maven paths, library rules and replacements, official-only URLs, download retry/fallback/SHA-1 verification, version ordering, argument splitting | 22 tests, all passing | Still passing | Still passing | Still passing | Still passing | Still passing |
-| Unit tests: Microsoft device-code flow (pending, slow_down, XBL→XSTS→Minecraft chain, XErr messages, game not owned, client ID not approved, expired refresh token, no client ID), authlib-injector (ALI header, character choice and binding, wrong password, validate), nide8auth IDs, instances (create, unique ids, fixed id, rename, pin order, duplicate, delete, play time, isolation, corrupt JSON), settings (defaults, persistence, corrupt data), PNG skin size, offline skin server (signed textures verify with the served key, slim/classic metadata, name lookup, unknown players) | — | 54 tests, all passing | Still passing | Still passing | Still passing | Still passing |
-| Unit tests: NBT reader (level.dat, servers.dat, gzip), instance files (enable/disable, import naming, worlds, servers, logs), task queue (progress, failure, cancel before start), library sort and grouping, launcher log (writing, retention), cape sizes | — | — | All passing | Still passing | Still passing | Still passing |
-| APK contains every native library and engine asset upstream ships (39 `.so` for arm64, 4 JREs, LWJGL 3.3.3/3.4.1, components with SHA-1 manifests) | Checked by listing the APK | Unchanged | Unchanged | Unchanged | Unchanged | Unchanged |
-| Unit tests: loader version lists (Fabric, Quilt, Forge, NeoForge Maven metadata, stable/recommended, NeoForge for 1.20.1, version order), Maven `.sha1` checks (download, offline cache, mismatch refused), Modrinth and CurseForge request building and parsing (facets, loader ids, sort, paging limits, dependencies, SHA-1), install plans (required dependencies, already installed, SHA-1 refused), modpack formats (`.mrpack`, CurseForge, MultiMC, MCBBS, format detection, zip-slip paths), mod metadata (fabric.mod.json, quilt.mod.json, mods.toml, mcmod.info), OptiFine download page parsing, world zip import, data packs, favourites, open-by-ID parsing, Markdown rendering | — | — | — | All passing | Still passing | Still passing |
-| Unit tests: control layouts (Zalith default layout loads, import naming, broken and newer-editor files refused, default restored, safe names), Minecraft options and GUI scale, hotbar size and slots, gamepad mapping, gyroscope direction in both landscapes, modifier keys, touch-block halves, control settings shared between processes, file manager (paths kept inside the instance, trash and restore, name clashes, size limit), Microsoft profile API (skins, multipart upload, capes, errors), game resolution, input magnifier area, resolution parsing | — | — | — | — | All passing | Still passing |
-| Unit tests: pre-launch checker (storage, offline, memory, Java, renderer, mods for another loader, duplicates, order), device tiers and recommended memory, crash signatures (missing dependency, wrong game version, duplicates, Mixin, Java class version, out of memory, shaders, renderer, killed by Android), backups (replace, restore as new, shared game folder, zip-slip refused with nothing changed, foreign zips refused), update checker (Modrinth hash lookup, titles, disabled files stay disabled, tampered download refused, old file kept), asset clean-up (inherited indexes, only unused objects, refuses when an index is missing), FPS history, export formats | — | — | — | — | — | All passing |
+| Check | Phase 1 | Phase 2 | Phase 3 | Phase 4 | Phase 5 | Phase 6 | Phase 7 |
+|---|---|---|---|---|---|---|---|
+| `./gradlew lint test assembleRelease` | Passed locally and on GitHub Actions (run 47381694548) | Passed locally and on GitHub Actions (run 47386546001) | Passed locally and on GitHub Actions (run 47395506431) | Passed locally. The Build workflow run for the Phase 4 commit is the record | Passed locally and on GitHub Actions (run 47491678848) | Passed locally and on GitHub Actions (run 47495743140) | Passed locally. The Build workflow run for the Phase 7 commit is the record |
+| Unit tests: offline UUID/name rules, Maven paths, library rules and replacements, official-only URLs, download retry/fallback/SHA-1 verification, version ordering, argument splitting | 22 tests, all passing | Still passing | Still passing | Still passing | Still passing | Still passing | Still passing |
+| Unit tests: Microsoft device-code flow (pending, slow_down, XBL→XSTS→Minecraft chain, XErr messages, game not owned, client ID not approved, expired refresh token, no client ID), authlib-injector (ALI header, character choice and binding, wrong password, validate), nide8auth IDs, instances (create, unique ids, fixed id, rename, pin order, duplicate, delete, play time, isolation, corrupt JSON), settings (defaults, persistence, corrupt data), PNG skin size, offline skin server (signed textures verify with the served key, slim/classic metadata, name lookup, unknown players) | — | 54 tests, all passing | Still passing | Still passing | Still passing | Still passing | Still passing |
+| Unit tests: NBT reader (level.dat, servers.dat, gzip), instance files (enable/disable, import naming, worlds, servers, logs), task queue (progress, failure, cancel before start), library sort and grouping, launcher log (writing, retention), cape sizes | — | — | All passing | Still passing | Still passing | Still passing | Still passing |
+| APK contains every native library and engine asset upstream ships (39 `.so` for arm64, 4 JREs, LWJGL 3.3.3/3.4.1, components with SHA-1 manifests) | Checked by listing the APK | Unchanged | Unchanged | Unchanged | Unchanged | Unchanged | Unchanged |
+| Unit tests: loader version lists (Fabric, Quilt, Forge, NeoForge Maven metadata, stable/recommended, NeoForge for 1.20.1, version order), Maven `.sha1` checks (download, offline cache, mismatch refused), Modrinth and CurseForge request building and parsing (facets, loader ids, sort, paging limits, dependencies, SHA-1), install plans (required dependencies, already installed, SHA-1 refused), modpack formats (`.mrpack`, CurseForge, MultiMC, MCBBS, format detection, zip-slip paths), mod metadata (fabric.mod.json, quilt.mod.json, mods.toml, mcmod.info), OptiFine download page parsing, world zip import, data packs, favourites, open-by-ID parsing, Markdown rendering | — | — | — | All passing | Still passing | Still passing | Still passing |
+| Unit tests: control layouts (Zalith default layout loads, import naming, broken and newer-editor files refused, default restored, safe names), Minecraft options and GUI scale, hotbar size and slots, gamepad mapping, gyroscope direction in both landscapes, modifier keys, touch-block halves, control settings shared between processes, file manager (paths kept inside the instance, trash and restore, name clashes, size limit), Microsoft profile API (skins, multipart upload, capes, errors), game resolution, input magnifier area, resolution parsing | — | — | — | — | All passing | Still passing | Still passing |
+| Unit tests: pre-launch checker (storage, offline, memory, Java, renderer, mods for another loader, duplicates, order), device tiers and recommended memory, crash signatures (missing dependency, wrong game version, duplicates, Mixin, Java class version, out of memory, shaders, renderer, killed by Android), backups (replace, restore as new, shared game folder, zip-slip refused with nothing changed, foreign zips refused), update checker (Modrinth hash lookup, titles, disabled files stay disabled, tampered download refused, old file kept), asset clean-up (inherited indexes, only unused objects, refuses when an index is missing), FPS history, export formats | — | — | — | — | — | All passing | Still passing |
+| Every class the native libraries look up by name (`FindClass` strings, `Java_*` exports) is in the R8-shrunk release APK (`scripts/check-jni-classes.sh`, a CI step) | — | — | — | — | — | — | Passing: 15 classes checked |
+| Unit tests: shortcut instance ids (plain folder names only) | — | — | — | — | — | — | All passing |
 
 ## Launch matrix (device)
 
@@ -663,8 +665,14 @@ report them.
 
 ## Phase 6 manual test steps
 
-Install the `apk-arm64-v8a` APK from the Phase 6 Build run over the Phase 5 one. Most steps use a
-Fabric instance with a few mods (for example the one from P4-1).
+**Installing:** the repository has no signing secrets, so every build up to Phase 6 was signed with a
+different throw-away key. Android refuses to install such a build over another one ("App not
+installed" or "package conflicts"). Uninstall the old app first; this deletes its instances and
+downloaded files. Or add the signing secrets (`docs/BUILD.md`, steps 1–2) first. From the Phase 7
+build on, branch builds share one key and install over each other (D-075).
+
+Use the `apk-arm64-v8a` APK from the Phase 7 Build run; it contains everything below. Most steps
+use a Fabric instance with a few mods (for example the one from P4-1).
 
 ### P6-1: Pre-launch checker
 1. In the instance's settings set memory to more than the device has (for example 12 GB on an
@@ -738,4 +746,29 @@ Fabric instance with a few mods (for example the one from P4-1).
    instance still starts without re-downloading assets.
 
 Reply with pass or fail for each P6 test. Launch rows in the matrix stay **Not verified** until you
+report them.
+
+## Phase 7 manual test steps
+
+Phase 7 is hardening: no new screens. These steps check the changes that only show on a device.
+
+### P7-1: Updating the app keeps your data
+1. Uninstall any earlier build. Install the `apk-arm64-v8a` APK from the Phase 7 Build run, create an
+   offline account and an instance, and start it once.
+2. Install the APK from any later Build run of the same branch over it.
+   **Expected:** Android installs it as an update (no "App not installed"); the account, instance
+   and downloaded files are still there.
+
+### P7-2: Release build starts the game (R8)
+1. With the Phase 7 APK (a shrunk release build), start vanilla 1.20.1 and a Fabric instance.
+   **Expected:** both reach the title screen. A crash before the game window appears, with
+   `ClassNotFoundException` or `NoSuchMethodError` for a launcher class in the log, would mean the
+   shrinker removed something; report the log.
+
+### P7-3: Shortcut from another app is checked
+1. Only if you use adb: `adb shell am start -a dev.verdant.launcher.action.LAUNCH_INSTANCE
+   --es dev.verdant.launcher.extra.INSTANCE_ID ../x`
+   **Expected:** the launcher opens normally and starts nothing.
+
+Reply with pass or fail for each P7 test. Launch rows in the matrix stay **Not verified** until you
 report them.

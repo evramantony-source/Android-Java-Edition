@@ -58,6 +58,14 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;${NDK_VERSION}" "platforms;android-37.2" "platform-tools" > /dev/null
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
 
+      # Without release secrets, APKs are signed with the debug key. Keeping one debug key in the
+      # Actions cache (never in the repository) lets each new branch build install over the last.
+      - name: Reuse the CI debug key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: ci-debug-keystore-v1
+
       - name: Decode signing keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -72,6 +80,9 @@ jobs:
 
       - name: Lint, unit tests, release build
         run: ./gradlew --stacktrace lint test assembleRelease
+
+      - name: Check JNI-bound classes survived R8
+        run: scripts/check-jni-classes.sh app/build/outputs/apk/arm64/release/*.apk
 
       - name: Upload arm64-v8a APK
         uses: actions/upload-artifact@v4

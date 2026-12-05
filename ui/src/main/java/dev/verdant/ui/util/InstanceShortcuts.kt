@@ -28,9 +28,14 @@ object InstanceShortcuts {
 
     fun id(instanceId: String) = "instance:$instanceId"
 
-    /** The instance id a shortcut intent asks to launch, or null. */
+    /**
+     * The instance id a shortcut intent asks to launch, or null. The activity is exported, so any
+     * app can send this: only plain folder names are accepted, never a path.
+     */
     fun instanceFrom(intent: Intent?): String? =
-        intent?.takeIf { it.action == ACTION_LAUNCH }?.getStringExtra(EXTRA_INSTANCE)?.takeIf { it.isNotBlank() }
+        intent?.takeIf { it.action == ACTION_LAUNCH }?.getStringExtra(EXTRA_INSTANCE)?.takeIf(::validId)
+
+    fun validId(id: String) = id.length in 1..80 && !id.startsWith('.') && id.all { it.isLetterOrDigit() && it.code < 128 || it in "._-" }
 
     fun pinSupported(context: Context) = ShortcutManagerCompat.isRequestPinShortcutSupported(context)
 

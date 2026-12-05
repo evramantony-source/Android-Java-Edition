@@ -4,9 +4,17 @@ An unofficial Minecraft: Java Edition launcher for Android (arm64). It uses the 
 [Zalith Launcher 2](https://github.com/ZalithLauncher/ZalithLauncher2), pinned as a submodule, with
 a Modrinth-style interface written in Kotlin and Jetpack Compose.
 
-> **Status: Phase 1 (engine integration).** The app opens to a minimal debug screen that installs and
-> launches vanilla with an offline account. Launches on real devices are tracked in
-> [`docs/TEST_REPORT.md`](docs/TEST_REPORT.md). Nothing is claimed to work until it is verified there.
+> **Status: feature-complete for 1.0 (Phases 0–7), not yet verified on a device.** Every launch in
+> [`docs/TEST_REPORT.md`](docs/TEST_REPORT.md) is **Not verified** until it has been tested on a real
+> phone. Nothing is claimed to work until it is verified there.
+
+What it does: vanilla, Fabric, Quilt, Legacy Fabric, Forge, NeoForge and OptiFine instances; offline,
+Microsoft and authlib-injector accounts; Modrinth and CurseForge browsing with dependency
+resolution; modpack import and export; Zalith-compatible control layouts with an editor; gamepad,
+mouse and gyroscope input. Beyond Zalith: a pre-launch checker, device auto-tuning, a performance
+overlay, instance backups, a crash-cause mapper with one-tap fixes, an update checker with
+**Update all**, and home-screen shortcuts. See [`CHANGELOG.md`](CHANGELOG.md) and
+[`docs/FEATURE_MATRIX.md`](docs/FEATURE_MATRIX.md).
 
 | Document | What it covers |
 |---|---|
@@ -19,11 +27,14 @@ a Modrinth-style interface written in Kotlin and Jetpack Compose.
 ## Modules
 
 ```
-:app                 Activities, DI, navigation (Phase 1: debug screen + game activity)
-:core                models, paths, networking (timeouts, retry, fallback, SHA-1), vanilla installer
-:engine              LaunchEngine API + Zalith Launcher 2 engine (natives, runtimes, renderers)
-:ui                  theme and shared components
-:feature-accounts, :feature-instances, :feature-browse, :feature-controls, :feature-settings, :feature-diagnostics
+:app                  activities, DI, navigation, game screen and overlays, launch coordinator
+:core                 models, paths, networking (timeouts, retry, mirror fallback, SHA-1), installers,
+                      content (Modrinth, CurseForge, modpacks, updates), backups, diagnostics
+:engine               LaunchEngine API + Zalith Launcher 2 engine (natives, runtimes, renderers)
+:controls, :inputmap  on-screen controls (Zalith's LayerController), touch, gamepad and gyroscope
+:ui                   theme and shared components
+:feature-accounts, :feature-instances, :feature-browse, :feature-controls, :feature-settings,
+:feature-diagnostics  the screens
 ```
 
 ## License

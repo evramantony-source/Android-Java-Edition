@@ -11,11 +11,15 @@ are described at the end for contributors.
 APK names follow `VerdantLauncher-<version>-<shortSHA>-<abi>.apk`, for example
 `VerdantLauncher-1.0.0-3fa9c21-arm64.apk`.
 - `versionName` comes from the most recent `v*` tag, or `0.1.0` before the first tag.
-- `versionCode` is the Actions run number.
+- `versionCode` is the number of commits on the built branch, so it only grows and is the same in
+  every workflow (D-074).
 
-If the signing secrets are missing, CI still goes green. The APK is then signed with the throw-away
-debug key and its name ends in `-unsigned-release.apk`. Such an APK can't be installed as an update
-over a properly signed one (see D-009 in `DECISIONS.md`).
+If the signing secrets are missing, branch builds still go green. The APK is then signed with the
+CI's debug key and its name ends in `-unsigned-release.apk`. That debug key is kept in the Actions
+cache (not in the repository), so one branch build installs over the previous one. A debug-signed
+APK can't be installed as an update over a release-signed one, or the other way round: switching
+means uninstalling, which deletes the launcher's instances (see D-009 and D-075 in `DECISIONS.md`).
+**Releases refuse to build without the signing secrets** for that reason.
 
 ---
 
@@ -127,14 +131,20 @@ git tag -a v1.0.0 -m "Verdant Launcher 1.0.0"
 git push origin v1.0.0
 ```
 
-`release.yml` builds, signs and publishes the release. Tags containing `-alpha`, `-beta` or `-rc` are
-published as pre-releases.
+`release.yml` first checks that the four signing secrets from step 2 exist and stops with an error if
+not. It then builds, signs and publishes the release with `SHA256SUMS.txt`. Tags containing `-alpha`,
+`-beta` or `-rc` are published as pre-releases. If the signing check failed, add the secrets and use
+**Re-run all jobs** on that workflow run; the tag doesn't need to be pushed again.
 
 ## 5. If a CI build fails
 
 1. Open the failed run and the red step. Or, from a terminal: `gh run list --workflow build.yml`, then
    `gh run view <run-id> --log-failed`.
 2. The **reports** artifact holds the lint HTML report and unit-test results.
+3. **Check JNI-bound classes survived R8** fails when the release build's code shrinker removed or
+   renamed a class that a native library looks up by name. The step prints the class; add a `-keep`
+   rule for it to `engine/consumer-rules.pro` (or `app/proguard-rules.pro`). Run it locally with
+   `scripts/check-jni-classes.sh app/build/outputs/apk/arm64/release/*.apk`.
 
 ## Local builds (contributors)
 

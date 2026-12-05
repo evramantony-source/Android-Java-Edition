@@ -8,7 +8,30 @@ permissions:
   contents: write
 
 jobs:
+  # A release must be signed with the release key: an APK signed with a throw-away debug key
+  # can never be updated by a properly signed one, so users would have to uninstall (and lose
+  # their instances) to move on. Stop before building if the signing secrets aren't set.
+  signing:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require release signing secrets
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          missing=""
+          for n in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            [ -n "${!n}" ] || missing="$missing $n"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Release signing secrets missing:$missing. Add them (docs/BUILD.md, step 2), then re-run this workflow."
+            exit 1
+          fi
+
   build:
+    needs: signing
     uses: ./.github/workflows/build.yml
     secrets: inherit
 

@@ -15,8 +15,13 @@ val appName = providers.gradleProperty("app_name").get()
 val appId = providers.gradleProperty("app_id").get()
 val appIdentifier = providers.gradleProperty("app_identifier").get()
 
-// ---- versioning: versionCode = CI run number, versionName = latest tag ---------------------
-val ciRunNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+// ---- versioning: versionCode = commits on HEAD, versionName = latest tag --------------------
+// The commit count only grows along the branch and is the same in every workflow, so an APK
+// from a release always installs over an older build (a run number restarts per workflow and
+// would make Android refuse the update). CI checks out full history (fetch-depth: 0).
+val versionCodeValue: Int = runCatching {
+    providers.exec { commandLine("git", "rev-list", "--count", "HEAD") }.standardOutput.asText.get().trim().toInt()
+}.getOrNull() ?: System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
 val gitTag: String = runCatching {
     providers.exec { commandLine("git", "describe", "--tags", "--abbrev=0") }.standardOutput.asText.get().trim()
 }.getOrNull()?.takeIf { it.isNotBlank() } ?: "v0.1.0"
@@ -38,7 +43,7 @@ android {
         applicationId = appId
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = ciRunNumber
+        versionCode = versionCodeValue
         versionName = versionNameValue
         manifestPlaceholders["app_name"] = appName
         buildConfigField("String", "APP_NAME", "\"$appName\"")
