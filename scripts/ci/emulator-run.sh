@@ -24,7 +24,14 @@ sleep 3
 adb shell settings put global package_verifier_user_consent -1 >/dev/null 2>&1 || true
 log "Device: $(adb shell getprop ro.product.model) API $(adb shell getprop ro.build.version.sdk) $(adb shell getprop ro.product.cpu.abi)"
 log "Vulkan: $(adb shell getprop ro.hardware.vulkan) / GLES: $(adb shell dumpsys SurfaceFlinger | grep -m1 GLES)"
-adb install -r -g "$APK" 2>&1 | tee -a "$OUT/runner.txt"
+# The cached AVD can hold an older debug build signed with another runner's key; remove it so the
+# APK under test is the one that runs, and stop if it doesn't install.
+adb uninstall "$PKG" >/dev/null 2>&1 || true
+inst=$(adb install -r -g "$APK" 2>&1); echo "$inst" >> "$OUT/runner.txt"
+if ! echo "$inst" | grep -q '^Success'; then
+  echo "install failed" > "$OUT/status.txt"; echo "::error title=Install failed::$(basename "$OUT"): the APK under test did not install"
+  kill "${LOGCAT_PID:-0}" 2>/dev/null; exit 1
+fi
 adb logcat -c
 adb logcat -v threadtime > "$OUT/logcat.txt" 2>&1 &
 LOGCAT_PID=$!
@@ -34,34 +41,36 @@ adb shell am start -W -n "$PKG/dev.verdant.launcher.ci.CiActivity" --es scenario
 ci_lines() { grep -a " VerdantCI: " "$OUT/logcat.txt" | sed 's/.* VerdantCI: //'; }
 gamedir() { ci_lines | sed -n 's/^GAMEDIR //p' | tail -1 | tr -d '\r'; }
 
+device_ok() { [ "$(timeout 15 adb get-state 2>/dev/null)" = device ]; }
+
 # adb pull with a retry; failures are written to runner.txt instead of being hidden.
 pull() {
   local i
   for i in 1 2 3; do
-    adb pull "$1" "$2" >> "$OUT/pull.txt" 2>&1 && return 0
-    adb wait-for-device; sleep 2
+    timeout 120 adb pull "$1" "$2" >> "$OUT/pull.txt" 2>&1 && return 0
+    device_ok || return 1; sleep 2
   done
   echo "pull failed: $1" >> "$OUT/runner.txt"; return 1
 }
 
 collect() {
   log "Collecting artifacts"
-  adb wait-for-device
-  adb exec-out screencap -p > "$OUT/screenshot.png" 2>/dev/null || true
+  kill "$LOGCAT_PID" 2>/dev/null || true
+  ci_lines > "$OUT/ci.txt" || true
+  if ! device_ok; then log "The emulator is gone; only the logcat and runner log are kept"; return; fi
+  timeout 30 adb exec-out screencap -p > "$OUT/screenshot.png" 2>/dev/null || true
   local gd; gd=$(gamedir)
   if [ -n "$gd" ]; then
     pull "$gd/logs/latest.log" "$OUT/latest.log" || true
     pull "$gd/logs/launcher_latest.log" "$OUT/game-launcher.log" || true
     pull "$gd/crash-reports" "$OUT/crash-reports" || true
-    adb shell "ls $gd/hs_err*.log" 2>/dev/null | tr -d '\r' | while read -r f; do adb pull "$f" "$OUT/" >/dev/null 2>&1; done
+    timeout 15 adb shell "ls $gd/hs_err*.log" 2>/dev/null | tr -d '\r' | while read -r f; do timeout 60 adb pull "$f" "$OUT/" >/dev/null 2>&1; done
     pull "$gd/options.txt" "$OUT/options.txt" || true
   fi
   for d in /sdcard/Android/data/$PKG/files /data/data/$PKG/files; do
-    adb pull "$d/logs" "$OUT/launcher-logs" >/dev/null 2>&1 || true
-    adb pull "$d/ci/results.txt" "$OUT/results.txt" >/dev/null 2>&1 || true
+    timeout 60 adb pull "$d/logs" "$OUT/launcher-logs" >/dev/null 2>&1 || true
+    timeout 60 adb pull "$d/ci/results.txt" "$OUT/results.txt" >/dev/null 2>&1 || true
   done
-  kill "$LOGCAT_PID" 2>/dev/null || true
-  ci_lines > "$OUT/ci.txt" || true
 }
 
 LIMIT="${LIMIT:-}"; API="${API:-}"
@@ -72,7 +81,7 @@ limit_reached() { # $1 = latest.log text, $2 = crash report text
   echo "$1" | grep -q "Using graphics backend" || { why_not="the game never created its graphics backend"; return 1; }
   echo "$1" | grep -qE "$GPU_LIMIT_RE" || { why_not="no known emulator GPU limit in latest.log"; return 1; }
   # The Graphics API chosen for the row must have reached the game's options.txt.
-  if [ -n "$API" ] && ! adb shell "cat '$gd/logs/launcher_latest.log' 2>/dev/null" | grep -q "Graphics API: $API; options.txt preferredGraphicsBackend:\"$API\""; then why_not="options.txt didn't get the row's Graphics API ($API)"; return 1; fi
+  if [ -n "$API" ] && ! timeout 30 adb shell "cat '$gd/logs/launcher_latest.log' 2>/dev/null" | grep -q "Graphics API: $API; options.txt preferredGraphicsBackend:\"$API\""; then why_not="options.txt didn't get the row's Graphics API ($API)"; return 1; fi
   if [ "$API" = vulkan ] && ! echo "$1" | grep -q "from FeatureSet \[Minecraft base required\]"; then why_not="the game didn't try its Vulkan renderer"; return 1; fi
   # A crash is allowed only when it is the shader failure the GPU limit causes.
   if [ -n "$2" ] && ! echo "$2" | grep -q "Failed to load required shader programs"; then why_not="the crash has another cause"; return 1; fi
@@ -86,9 +95,16 @@ limit_pass() {
 limit_seen_at=0
 
 deadline=$(( $(date +%s) + TIMEOUT_MIN * 60 ))
-seen_game=0; status=""
+seen_game=0; status=""; lost=0
 while [ "$(date +%s)" -lt "$deadline" ]; do
   sleep 10
+  # The emulator itself can die (its GLES pipe aborts on some loads); that is not the app's crash.
+  if ! device_ok; then
+    lost=$((lost+1))
+    if [ "$lost" -ge 3 ]; then log "The emulator stopped responding (see the job log for the emulator's own error)"; status=emulator-lost; break; fi
+    continue
+  fi
+  lost=0
   lines=$(ci_lines)
   if [ "$SCENARIO" != "launch" ]; then
     if echo "$lines" | grep -q "^RESULT $SCENARIO "; then
@@ -100,13 +116,14 @@ while [ "$(date +%s)" -lt "$deadline" ]; do
   if echo "$lines" | grep -q "^RESULT launch FAIL"; then log "Launcher reported a failure: $(echo "$lines" | grep '^RESULT launch FAIL' | tail -1)"; status=fail; break; fi
   gd=$(gamedir)
   if [ -n "$gd" ]; then
-    latest=$(adb shell "cat '$gd/logs/latest.log' 2>/dev/null" | tr -d '\r')
+    latest=$(timeout 30 adb shell "cat '$gd/logs/latest.log' 2>/dev/null" | tr -d '\r')
     if echo "$latest" | grep -qE "Sound engine started|Created: [0-9]+x[0-9]+x[0-9]+ minecraft:textures/atlas/(blocks|gui)"; then
       log "Title screen reached: $(echo "$latest" | grep -E 'Sound engine started|Created: ' | head -1)"
       status=pass; sleep 20; break
     fi
-    if [ "$(adb shell "ls '$gd/crash-reports' 2>/dev/null | wc -l" | tr -d '\r ')" != "0" ]; then
-      crash=$(adb shell "cat '$gd'/crash-reports/*.txt 2>/dev/null" | tr -d '\r')
+    crashes=$(timeout 15 adb shell "ls '$gd/crash-reports' 2>/dev/null | wc -l" 2>/dev/null | tr -d '\r ')
+    if [[ "$crashes" =~ ^[1-9][0-9]*$ ]]; then
+      crash=$(timeout 30 adb shell "cat '$gd'/crash-reports/*.txt 2>/dev/null" | tr -d '\r')
       if limit_reached "$latest" "$crash"; then limit_pass "$latest"; break; fi
       log "Crash report written${why_not:+ (not the emulator GPU limit: $why_not)}"
       echo "$crash" | grep -m1 -E "^Description:" | sed 's/^/  /' | tee -a "$OUT/runner.txt"
@@ -121,9 +138,9 @@ while [ "$(date +%s)" -lt "$deadline" ]; do
       if [ $(( $(date +%s) - limit_seen_at )) -ge 120 ]; then limit_pass "$latest"; break; fi
     fi
   fi
-  if adb shell pidof "$PKG:game" >/dev/null 2>&1; then seen_game=1
-  elif [ "$seen_game" = 1 ]; then
-    if [ -n "${latest:-}" ] && limit_reached "$latest" "$(adb shell "cat '$gd'/crash-reports/*.txt 2>/dev/null" | tr -d '\r')"; then limit_pass "$latest"; break; fi
+  if timeout 30 adb shell pidof "$PKG:game" >/dev/null 2>&1; then seen_game=1
+  elif [ "$seen_game" = 1 ] && device_ok; then
+    if [ -n "${latest:-}" ] && limit_reached "$latest" "$(timeout 30 adb shell "cat '$gd'/crash-reports/*.txt 2>/dev/null" | tr -d '\r')"; then limit_pass "$latest"; break; fi
     log "The game process ended before the title screen"; status=fail; break
   fi
   echo "$lines" | tail -1 | sed 's/^/  last: /'

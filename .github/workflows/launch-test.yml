@@ -116,13 +116,15 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Cache the emulator snapshot
-        uses: actions/cache@v4
+        # Restore only: saving at the end of the job would store an AVD that already holds this
+        # run's app and game files (D-080).
+        uses: actions/cache/restore@v4
         id: avd
         with:
           path: |
             ~/.android/avd/*
             ~/.android/adb*
-          key: avd-api34-google_apis-x86_64-v1
+          key: avd-api34-google_apis-x86_64-v2
       - name: Create the emulator snapshot
         if: steps.avd.outputs.cache-hit != 'true'
         uses: reactivecircus/android-emulator-runner@v2
@@ -137,6 +139,15 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           script: echo "Emulator snapshot created."
+      - name: Save the clean emulator snapshot
+        if: steps.avd.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        continue-on-error: true  # another matrix job may have saved it first
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-api34-google_apis-x86_64-v2
       - name: Launch ${{ matrix.version }} (${{ matrix.loader }}, ${{ matrix.api }}, gpu ${{ matrix.gpu }})
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -147,8 +158,9 @@ jobs:
           disk-size: 14G
           cores: 4
           force-avd-creation: false
-          # The cached snapshot was made with swiftshader_indirect; other GPU modes cold-boot.
-          emulator-options: -no-snapshot-save ${{ matrix.gpu != 'swiftshader_indirect' && '-no-snapshot-load -feature GLESDynamicVersion' || '' }} -no-window -gpu ${{ matrix.gpu }} -no-boot-anim -camera-back none
+          # The cached snapshot was made with swiftshader_indirect; other GPU modes cold-boot. The GLES
+          # pipe checksum is off there: with swangle it aborted the emulator on a texture upload.
+          emulator-options: -no-snapshot-save ${{ matrix.gpu != 'swiftshader_indirect' && '-no-snapshot-load -feature GLESDynamicVersion,-GLPipeChecksum' || '' }} -no-window -gpu ${{ matrix.gpu }} -no-boot-anim -camera-back none
           disable-animations: true
           script: LIMIT="${{ matrix.limit }}" API="${{ matrix.api }}" scripts/ci/emulator-run.sh "$(ls apk/*.apk | head -1)" out 45 launch --es version "${{ matrix.version }}" --es loader "${{ matrix.loader }}" --es api "${{ matrix.api }}"
       - name: Upload artifacts
@@ -183,13 +195,15 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Cache the emulator snapshot
-        uses: actions/cache@v4
+        # Restore only: saving at the end of the job would store an AVD that already holds this
+        # run's app and game files (D-080).
+        uses: actions/cache/restore@v4
         id: avd
         with:
           path: |
             ~/.android/avd/*
             ~/.android/adb*
-          key: avd-api34-google_apis-x86_64-v1
+          key: avd-api34-google_apis-x86_64-v2
       - name: Create the emulator snapshot
         if: steps.avd.outputs.cache-hit != 'true'
         uses: reactivecircus/android-emulator-runner@v2
@@ -204,6 +218,15 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           script: echo "Emulator snapshot created."
+      - name: Save the clean emulator snapshot
+        if: steps.avd.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        continue-on-error: true  # another matrix job may have saved it first
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-api34-google_apis-x86_64-v2
       - name: Run ${{ matrix.scenario }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
