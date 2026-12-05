@@ -44,14 +44,18 @@ jobs:
           # Newest 1.21.x release (the manifest lists newest first).
           v121=$(jq -r '[.versions[] | select(.type=="release" and (.id|test("^1\\.21(\\.|$)")))][0].id' <<<"$m")
           echo "release=$release snapshot=$snapshot 1.21.x=$v121"
+          # gpu: how the emulator draws. swiftshader_indirect = SwiftShader's GLES 3.0 (enough up
+          # to 1.21.x); swangle_indirect = ANGLE on SwiftShader Vulkan (GLES 3.1+, needed by 26.x
+          # terrain shaders); host = the runner's Mesa (llvmpipe GL, lavapipe Vulkan 1.3), whose
+          # Vulkan has the features Minecraft's Vulkan renderer needs and SwiftShader's lacks.
           matrix=$(jq -nc --arg r "$release" --arg s "$snapshot" --arg v "$v121" '{include: [
-            {name: "1.20.1 (Java 17)",          version: "1.20.1", loader: "vanilla", api: "opengl"},
-            {name: ($v + " (Java 21)"),          version: $v,       loader: "vanilla", api: "opengl"},
-            {name: ($r + " release, OpenGL"),    version: $r,       loader: "vanilla", api: "opengl"},
-            {name: ($r + " release, Vulkan"),    version: $r,       loader: "vanilla", api: "vulkan"},
-            {name: ($s + " snapshot, OpenGL"),   version: $s,       loader: "vanilla", api: "opengl"},
-            {name: ($s + " snapshot, Vulkan"),   version: $s,       loader: "vanilla", api: "vulkan"},
-            {name: ("Fabric " + $r),             version: $r,       loader: "fabric",  api: "opengl"}
+            {name: "1.20.1 (Java 17)",                version: "1.20.1", loader: "vanilla", api: "opengl", gpu: "swiftshader_indirect"},
+            {name: ($v + " (Java 21)"),                version: $v,       loader: "vanilla", api: "opengl", gpu: "swiftshader_indirect"},
+            {name: ($r + " release, OpenGL"),          version: $r,       loader: "vanilla", api: "opengl", gpu: "swangle_indirect"},
+            {name: ($r + " release, Vulkan"),          version: $r,       loader: "vanilla", api: "vulkan", gpu: "host"},
+            {name: ($s + " snapshot, OpenGL"),         version: $s,       loader: "vanilla", api: "opengl", gpu: "swangle_indirect"},
+            {name: ($s + " snapshot, Vulkan"),         version: $s,       loader: "vanilla", api: "vulkan", gpu: "host"},
+            {name: ("Fabric " + $r),                   version: $r,       loader: "fabric",  api: "opengl", gpu: "swangle_indirect"}
           ]}')
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
 
@@ -130,7 +134,19 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           script: echo "Emulator snapshot created."
-      - name: Launch ${{ matrix.version }} (${{ matrix.loader }}, ${{ matrix.api }})
+      - name: Give the emulator the runner's Mesa GPU (llvmpipe, lavapipe)
+        if: matrix.gpu == 'host'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q mesa-vulkan-drivers libgl1-mesa-dri libegl1 libgles2 xvfb vulkan-tools > /dev/null
+          Xvfb :99 -screen 0 1920x1080x24 > /dev/null 2>&1 &
+          echo "DISPLAY=:99" >> "$GITHUB_ENV"
+          echo "LIBGL_ALWAYS_SOFTWARE=1" >> "$GITHUB_ENV"
+          icd=$(ls /usr/share/vulkan/icd.d/lvp_icd*.json | head -1)
+          echo "VK_ICD_FILENAMES=$icd" >> "$GITHUB_ENV"
+          sleep 2
+          VK_ICD_FILENAMES=$icd vulkaninfo --summary 2>/dev/null | grep -E "apiVersion|deviceName|driverName" || true
+      - name: Launch ${{ matrix.version }} (${{ matrix.loader }}, ${{ matrix.api }}, gpu ${{ matrix.gpu }})
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -140,14 +156,15 @@ jobs:
           disk-size: 14G
           cores: 4
           force-avd-creation: false
-          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -no-boot-anim -camera-back none
+          # The cached snapshot was made with swiftshader_indirect; other GPU modes cold-boot.
+          emulator-options: -no-snapshot-save ${{ matrix.gpu != 'swiftshader_indirect' && '-no-snapshot-load -feature GLESDynamicVersion' || '' }} -no-window -gpu ${{ matrix.gpu }} -no-boot-anim -camera-back none
           disable-animations: true
           script: scripts/ci/emulator-run.sh "$(ls apk/*.apk | head -1)" out 45 launch --es version "${{ matrix.version }}" --es loader "${{ matrix.loader }}" --es api "${{ matrix.api }}"
       - name: Upload artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: launch-${{ matrix.version }}-${{ matrix.loader }}-${{ matrix.api }}
+          name: launch-${{ matrix.version }}-${{ matrix.loader }}-${{ matrix.api }}-${{ matrix.gpu }}
           path: out
           if-no-files-found: warn
           retention-days: 14

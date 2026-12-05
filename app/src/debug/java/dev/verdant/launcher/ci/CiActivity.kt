@@ -60,13 +60,20 @@ class CiActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val extras = intent.extras ?: Bundle()
         val scenario = extras.getString("scenario") ?: "launch"
+        // Android can create this activity twice for one start (it is translucent and finishes at
+        // once); two runs of one scenario would race on the same instance folder.
+        if (!started.add(scenario + "|" + extras.keySet().sorted().joinToString { "$it=${extras.get(it)}" })) {
+            Log.i(TAG, "scenario $scenario already running, ignoring a second start")
+            finish(); return
+        }
         val runner = Runner(applicationContext, this)
         scope.launch {
             runCatching { runner.run(scenario, extras) }
                 .onFailure { runner.result(scenario, false, "${it::class.java.simpleName}: ${it.message}") ; Log.e(TAG, "scenario failed", it) }
+            // Stay open until the checks finish: Android 14 freezes a process that has no visible
+            // activity left, which stopped the checks halfway.
+            if (scenario != "launch") runOnUiThread { finish() }
         }
-        // Stay out of the way: the game or the main screen comes to the front.
-        if (scenario != "launch") finish()
     }
 
     private class Runner(val context: Context, val a: CiActivity) {
@@ -283,5 +290,6 @@ class CiActivity : ComponentActivity() {
     companion object {
         const val TAG = "VerdantCI"
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        private val started: MutableSet<String> = java.util.Collections.synchronizedSet(HashSet())
     }
 }
