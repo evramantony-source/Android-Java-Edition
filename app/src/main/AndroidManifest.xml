@@ -80,6 +80,15 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_TYPE"
                 android:value="Keeps the Minecraft game process alive while it is running" />
         </service>
+        <!-- Keeps downloads and installs going while you use another app. -->
+        <service
+            android:name=".work.WorkService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_TYPE"
+                android:value="Finishes game downloads and installs the user started, while the user is in another app" />
+        </service>
         <!-- Installer programs (Forge/NeoForge processors) run in their own JVM process. -->
         <service
             android:name="dev.verdant.engine.jvm.JvmService"

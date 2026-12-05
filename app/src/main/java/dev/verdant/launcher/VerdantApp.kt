@@ -20,6 +20,8 @@ class VerdantApp : Application() {
     @Inject lateinit var launcherLog: dagger.Lazy<LauncherLog>
     @Inject lateinit var settings: dagger.Lazy<SettingsRepository>
     @Inject lateinit var compat: dagger.Lazy<dev.verdant.core.compat.CompatStore>
+    @Inject lateinit var launcher: dagger.Lazy<dev.verdant.core.launch.LaunchController>
+    @Inject lateinit var tasks: dagger.Lazy<dev.verdant.core.tasks.TaskQueue>
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -31,6 +33,7 @@ class VerdantApp : Application() {
             startLauncherLog()
             // Fetch the newest compat/overrides.json; the cached or built-in copy is used meanwhile.
             scope.launch { compat.get().refresh() }
+            dev.verdant.launcher.work.WorkService.follow(this, scope, launcher.get(), tasks.get())
         }
     }
 

@@ -4,6 +4,14 @@
 # For scenario "launch", passes when latest.log shows the game reached the title screen, and fails
 # on a launcher error, a crash report, the game process ending, or the timeout. Other scenarios
 # (P6 checks) pass when every "RESULT <name>" line logged by the CI hook is PASS.
+#
+# LIMIT=renderer (environment): for versions the emulator's GPU can't draw (26.x needs GLES 3.2
+# texture buffers, or Vulkan 1.2 with dynamic rendering, push descriptors and vertex attribute
+# divisors, which no emulator GPU mode offers), the row also passes with status "renderer" when the
+# game got through Java, its arguments, LWJGL and window/context creation, and the only failure is
+# one of those known GPU limits. Any other error, crash or stall still fails. API=vulkan rows must
+# also show that the game tried its Vulkan renderer, and every such row must show that the
+# instance's Graphics API was written to options.txt.
 set -uo pipefail
 APK="$1"; OUT="$2"; TIMEOUT_MIN="$3"; SCENARIO="$4"; shift 4
 PKG=dev.verdant.launcher.debug
@@ -32,6 +40,7 @@ collect() {
   local gd; gd=$(gamedir)
   if [ -n "$gd" ]; then
     adb pull "$gd/logs/latest.log" "$OUT/latest.log" >/dev/null 2>&1 || true
+    adb pull "$gd/logs/launcher_latest.log" "$OUT/game-launcher.log" >/dev/null 2>&1 || true
     adb pull "$gd/crash-reports" "$OUT/crash-reports" >/dev/null 2>&1 || true
     adb shell "ls $gd/hs_err*.log" 2>/dev/null | tr -d '\r' | while read -r f; do adb pull "$f" "$OUT/" >/dev/null 2>&1; done
     adb pull "$gd/options.txt" "$OUT/options.txt" >/dev/null 2>&1 || true
@@ -43,6 +52,26 @@ collect() {
   kill "$LOGCAT_PID" 2>/dev/null || true
   ci_lines > "$OUT/ci.txt" || true
 }
+
+LIMIT="${LIMIT:-}"; API="${API:-}"
+GPU_LIMIT_RE="GL_EXT_texture_buffer' : extension is not supported|array indexes for fragment outputs must be constant|does not support required (features|extensions) from FeatureSet"
+limit_reached() { # $1 = latest.log text, $2 = crash report text
+  [ "$LIMIT" = renderer ] || return 1
+  echo "$1" | grep -q "Using graphics backend" || return 1
+  echo "$1" | grep -qE "$GPU_LIMIT_RE" || return 1
+  # The Graphics API chosen for the row must have reached the game's options.txt.
+  if [ -n "$API" ] && ! adb shell "cat '$gd/logs/launcher_latest.log' 2>/dev/null" | grep -q "Graphics API: $API; options.txt preferredGraphicsBackend:\"$API\""; then return 1; fi
+  if [ "$API" = vulkan ] && ! echo "$1" | grep -q "from FeatureSet \[Minecraft base required\]"; then return 1; fi
+  # A crash is allowed only when it is the shader failure the GPU limit causes.
+  if [ -n "$2" ] && ! echo "$2" | grep -q "Failed to load required shader programs"; then return 1; fi
+  return 0
+}
+limit_pass() {
+  log "Reached the renderer; stopped at the emulator's GPU limit: $(echo "$1" | grep -oE "$GPU_LIMIT_RE" | sort -u | tr '\n' ';')"
+  echo "::warning title=Emulator GPU limit::$(basename "$OUT"): the game started (Java, arguments, LWJGL, window) but the emulator's GPU can't draw this version. Title screen not checked; see docs/TEST_REPORT.md."
+  status=renderer
+}
+limit_seen_at=0
 
 deadline=$(( $(date +%s) + TIMEOUT_MIN * 60 ))
 seen_game=0; status=""
@@ -64,14 +93,34 @@ while [ "$(date +%s)" -lt "$deadline" ]; do
       log "Title screen reached: $(echo "$latest" | grep -E 'Sound engine started|Created: ' | head -1)"
       status=pass; sleep 20; break
     fi
-    if [ "$(adb shell "ls '$gd/crash-reports' 2>/dev/null | wc -l" | tr -d '\r ')" != "0" ]; then log "Crash report written"; status=fail; break; fi
+    if [ "$(adb shell "ls '$gd/crash-reports' 2>/dev/null | wc -l" | tr -d '\r ')" != "0" ]; then
+      crash=$(adb shell "cat '$gd'/crash-reports/*.txt 2>/dev/null" | tr -d '\r')
+      if limit_reached "$latest" "$crash"; then limit_pass "$latest"; break; fi
+      log "Crash report written"; status=fail; break
+    fi
+    # Without a crash the game may sit on a black screen after the shader errors: give it two
+    # minutes to reach the title screen anyway, then accept the GPU limit.
+    if limit_reached "$latest" ""; then
+      [ "$limit_seen_at" = 0 ] && limit_seen_at=$(date +%s)
+      if [ $(( $(date +%s) - limit_seen_at )) -ge 120 ]; then limit_pass "$latest"; break; fi
+    fi
   fi
   if adb shell pidof "$PKG:game" >/dev/null 2>&1; then seen_game=1
-  elif [ "$seen_game" = 1 ]; then log "The game process ended before the title screen"; status=fail; break; fi
+  elif [ "$seen_game" = 1 ]; then
+    if [ -n "${latest:-}" ] && limit_reached "$latest" "$(adb shell "cat '$gd'/crash-reports/*.txt 2>/dev/null" | tr -d '\r')"; then limit_pass "$latest"; break; fi
+    log "The game process ended before the title screen"; status=fail; break
+  fi
   echo "$lines" | tail -1 | sed 's/^/  last: /'
 done
 [ -n "$status" ] || { log "Timed out after $TIMEOUT_MIN minutes"; status=timeout; }
 collect
 echo "$status" > "$OUT/status.txt"
 log "STATUS: $status"
-[ "$status" = pass ]
+if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+  case "$status" in
+    pass) echo "✅ $(basename "$OUT"): title screen reached" ;;
+    renderer) echo "⚠️ $(basename "$OUT"): started, stopped at the emulator's GPU limit (title screen not checked)" ;;
+    *) echo "❌ $(basename "$OUT"): $status" ;;
+  esac >> "$GITHUB_STEP_SUMMARY"
+fi
+[ "$status" = pass ] || [ "$status" = renderer ]

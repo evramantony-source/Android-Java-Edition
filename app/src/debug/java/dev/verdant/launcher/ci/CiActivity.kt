@@ -58,13 +58,16 @@ class CiActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        current = this
         val extras = intent.extras ?: Bundle()
         val scenario = extras.getString("scenario") ?: "launch"
         // Android can create this activity twice for one start (it is translucent and finishes at
         // once); two runs of one scenario would race on the same instance folder.
-        if (!started.add(scenario + "|" + extras.keySet().sorted().joinToString { "$it=${extras.get(it)}" })) {
-            Log.i(TAG, "scenario $scenario already running, ignoring a second start")
-            finish(); return
+        // It must stay open (Android 14 freezes a process with no visible activity); it just
+        // doesn't start the scenario again.
+        if (!started.add(scenario)) {
+            Log.i(TAG, "scenario $scenario already running, not starting it again")
+            return
         }
         val runner = Runner(applicationContext, this)
         scope.launch {
@@ -72,7 +75,7 @@ class CiActivity : ComponentActivity() {
                 .onFailure { runner.result(scenario, false, "${it::class.java.simpleName}: ${it.message}") ; Log.e(TAG, "scenario failed", it) }
             // Stay open until the checks finish: Android 14 freezes a process that has no visible
             // activity left, which stopped the checks halfway.
-            if (scenario != "launch") runOnUiThread { finish() }
+            if (scenario != "launch") current?.let { act -> act.runOnUiThread { act.finish() } }
         }
     }
 
@@ -291,5 +294,7 @@ class CiActivity : ComponentActivity() {
         const val TAG = "VerdantCI"
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         private val started: MutableSet<String> = java.util.Collections.synchronizedSet(HashSet())
+        /** The newest instance of this activity (Android may recreate it while a scenario runs). */
+        @Volatile private var current: CiActivity? = null
     }
 }

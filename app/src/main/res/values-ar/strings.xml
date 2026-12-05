@@ -79,4 +79,5 @@
     <string name="check_title_blocker">من المرجّح أن يفشل هذا التشغيل</string>
     <string name="check_play_anyway">العب على أي حال</string>
     <string name="shortcut_missing">لم تعد هذه النسخة موجودة.</string>
+    <string name="work_running">جارٍ تنزيل ملفات اللعبة</string>
 </resources>

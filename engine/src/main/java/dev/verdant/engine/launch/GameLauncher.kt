@@ -108,6 +108,8 @@ class GameLauncher(
         disableSplash(gameDir)
         val graphicsApi = request.resolvedGraphicsApi ?: request.instance.settings.graphicsApi ?: request.global.graphicsApi
         Options.apply(context, gameDir, width, height, request.instance.mcVersion, graphicsApi)
+        LoggerBridge.appendInfo("Graphics API: $graphicsApi; options.txt " +
+            (runCatching { File(gameDir, "options.txt").readLines().firstOrNull { it.startsWith("preferredGraphicsBackend:") } }.getOrNull() ?: "has no preferredGraphicsBackend"))
         // NeoForge's early loading window can't hand over to Minecraft's Vulkan renderer (upstream).
         if (request.instance.loader.name == "NEOFORGE" && graphicsApi != "opengl") disableFmlEarlyWindow(gameDir)
         compat.applied.forEach { LoggerBridge.appendInfo("Compatibility override: $it") }

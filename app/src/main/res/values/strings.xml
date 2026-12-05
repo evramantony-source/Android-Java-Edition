@@ -79,4 +79,5 @@
     <string name="check_title_blocker">This launch will probably fail</string>
     <string name="check_play_anyway">Play anyway</string>
     <string name="shortcut_missing">This instance no longer exists.</string>
+    <string name="work_running">Downloading game files</string>
 </resources>
