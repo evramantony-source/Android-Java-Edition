@@ -1,0 +1,337 @@
+# Keeping Verdant Launcher working
+
+This guide is for you, the owner, with no programming needed. Everything here works from the
+GitHub app or github.com on a phone.
+
+**How the app keeps working on its own:**
+- **New Minecraft versions** (26.x releases and snapshots, and later ones) appear in the app by
+  themselves. The version list comes live from Mojang, and the app picks the Java version each game
+  version asks for.
+- If a version needs a Java the app doesn't include, the app **downloads it** from the sources listed
+  in `compat/overrides.json`. Each download is checked against its published SHA-256 before use.
+- **Small fixes for a particular version** go in one file, `compat/overrides.json`. You edit it on
+  GitHub, and the app fetches it at its next start and before each launch. No new APK is needed
+  (section 5).
+- **Engine updates**: every Wednesday GitHub checks for a new Zalith Launcher 2 release. If there is
+  one, GitHub builds and tests it, then opens a **pull request** for you to merge (section 1).
+- **Launch tests**: every Monday GitHub starts the newest Minecraft versions in an Android emulator
+  (section 2).
+
+Contents:
+1. Merge an engine-update pull request
+2. Read a failed check and download its files
+3. Install the newest APK
+4. Signing secrets (one-time setup)
+5. `compat/overrides.json`: every field, with examples
+6. When a build or test fails
+7. One-time GitHub settings
+
+---
+
+## 1. Merge an engine-update pull request
+
+You get a GitHub notification titled **"Engine update: Zalith Launcher 2 <version>"**.
+
+1. Open it: in the GitHub app, **Notifications** or **Pull requests**; on the website, the
+   repository's **Pull requests** tab.
+2. Read the **Test results** table at the top of the description.
+   - **Everything passed** (all rows ✅): continue to step 3.
+   - **Something failed** (any ❌): don't merge yet. See section 6.
+   - A ⚠️ line saying files "may need a programmer" means upstream changed code that Verdant also
+     changed. If the tests still passed, merging is usually fine. If not, leave the pull request
+     open; the current app keeps working.
+3. Scroll to the bottom and tap **Merge pull request**, then **Confirm merge**. (In the GitHub app the
+   button may be under **⋯**.)
+4. Merging starts the **Build** workflow on `main`. About 25 minutes later the new APK is in the
+   **Latest build** release (section 3).
+5. You can delete the `engine-update/...` branch when GitHub offers it.
+
+To check for an engine update by hand: **Actions → Engine update → Run workflow**.
+
+## 2. Read a failed check and download its files
+
+1. Open the repository's **Actions** tab (in the GitHub app: the repository → **Actions**; on a phone
+   browser, turn on **Desktop site** if the tab is missing).
+2. Tap the workflow (**Build**, **Launch test** or **Engine update**), then the run with the red ✗.
+3. The run page lists its jobs. A red job is the one that failed. Tap it, then the red step, to read
+   its last lines. Lines starting with **Error** explain the problem in plain words where possible
+   (for example "Signing secrets missing").
+4. **Download the files:** go back to the run page (the summary) and scroll to **Artifacts**. Each
+   launch-test row has one artifact named after the version, for example
+   `launch-26.3-vanilla-opengl`. It is a `.zip` containing:
+
+   | File | What it shows |
+   |---|---|
+   | `screenshot.png` | the emulator screen at the end |
+   | `latest.log` | the game's own log; the last 50 lines usually name the problem |
+   | `crash-reports/` | Minecraft's crash report, if the game crashed |
+   | `launcher-logs/` | Verdant's log: downloads, the Java chosen, overrides applied |
+   | `results.txt`, `runner.txt` | what the test did, step by step, and why it passed or failed |
+   | `logcat.txt` | Android's system log (for programmers) |
+   | `options.txt` | the game settings used, including `preferredGraphicsBackend` |
+
+   On a phone, tap the artifact to download it, then open the zip in your Files app.
+5. Artifacts are kept for 14 days. Use **Re-run jobs → Re-run failed jobs** to try again: the
+   emulator sometimes fails for reasons unrelated to the app, such as a slow download.
+
+## 3. Install the newest APK
+
+1. Open `https://github.com/evramantony-source/Android-Java-Edition/releases/tag/latest-build`.
+   (Bookmark it. It always holds the newest build of `main`.)
+2. Under **Assets**, tap the file ending in **`-arm64.apk`**. It suits almost every phone.
+3. Open the downloaded file and tap **Install** (or **Update**). The first time, Android asks you to
+   allow "Install unknown apps" for your browser or Files app: allow it.
+4. Your instances, worlds and accounts are kept. Every `main` build is signed with the same permanent
+   key, so each installs over the previous one.
+
+Don't install APKs from other branches or from pull requests: they use a different key, and Android
+would make you uninstall first, which deletes your instances.
+
+## 4. Signing secrets (one-time setup)
+
+Builds on `main` must be signed with the permanent key you were given (`verdant-release.p12`, its
+base64 text and its password). Until these four secrets exist, every Build run on `main` fails with
+"Signing secrets missing".
+
+**On a phone (github.com in the browser):**
+1. Open `https://github.com/evramantony-source/Android-Java-Edition/settings/secrets/actions`. If the
+   page doesn't load in the GitHub app, use Chrome or Safari and sign in. On a small screen, turn on
+   **Desktop site** in the browser menu.
+2. Tap **New repository secret**.
+3. **Name:** `KEYSTORE_BASE64`. **Secret:** paste the whole base64 text: one long line of about
+   5,700 characters, with no spaces or line breaks added. Tap **Add secret**.
+4. **New repository secret** → **Name:** `KEYSTORE_PASSWORD`, **Secret:** the password → **Add secret**.
+5. **New repository secret** → **Name:** `KEY_ALIAS`, **Secret:** `verdant` → **Add secret**.
+6. **New repository secret** → **Name:** `KEY_PASSWORD`, **Secret:** the same password again →
+   **Add secret**.
+7. Open **Actions → Build**, tap the newest failed `main` run, then **Re-run all jobs**. It should
+   turn green, and the step "Check main builds carry the release certificate" confirms the right key
+   was used.
+
+Names must be typed exactly as shown, in capitals. GitHub never shows a secret again, so **keep
+`verdant-release.p12` and the password in a password manager and a private cloud drive**. If the key
+is lost, new builds can't update the installed app.
+
+## 5. `compat/overrides.json`
+
+This file fixes problems with particular Minecraft versions without a new APK.
+
+**How to edit it:** open the repository → `compat` → `overrides.json` → the ✏️ pencil (**Edit**) →
+make the change → **Commit changes** → commit directly to `main`. The Build workflow checks that the
+file is still readable; a red ✗ there means a typo (usually a missing comma or quote). The app
+downloads the new file at its next start and before each launch. GitHub may take up to 5 minutes to
+serve the new copy. If the download fails, the app uses the last copy it downloaded, or the one built
+into the APK.
+
+### Layout
+
+```json
+{
+  "schema": 1,
+  "rules": [ ...rules... ],
+  "javaSources": [ ...where to download Java... ],
+  "vulkan": { ...what Minecraft's Vulkan renderer needs... }
+}
+```
+
+JSON rules: text in "double quotes", items separated by commas, no comma after the last item in a
+list `[ ]` or a group `{ }`. Fields the app doesn't know are ignored. A rule the app can't read is
+skipped and noted in the launcher log; the other rules still apply.
+
+### Rules
+
+A rule has a `match` that says which launches it applies to, and one or more changes. Every rule
+whose `match` fits is applied, in file order. For single values (`java`, `renderer`, `graphicsApi`,
+`lwjgl`) the later rule wins; lists add up.
+
+**`match`** (every field optional; all the fields you give must fit; an empty `match` applies to
+every launch):
+
+| Field | Meaning | Example |
+|---|---|---|
+| `versions` | exact version names | `["26.2-snapshot-1", "26.2-snapshot-2"]` |
+| `pattern` | a pattern the version name must contain (regular expression; `^` = starts with, `\\.` = a dot) | `"^26\\.2"` = every 26.2 snapshot, pre-release, release candidate and release |
+| `from` | this version and every newer one, by Mojang's release date | `"26.2-snapshot-1"` |
+| `to` | this version and every older one | `"26.1"` |
+| `types` | Mojang's version types: `release`, `snapshot` (snapshots, pre-releases and release candidates), `old_beta`, `old_alpha` | `["snapshot"]` |
+| `loaders` | `vanilla`, `fabric`, `quilt`, `forge`, `neoforge`, `optifine`, `legacy_fabric` | `["fabric", "quilt"]` |
+
+A version that came out after the app last downloaded Mojang's list counts as the newest, so `from`
+reaches it and `to` doesn't. A `from` or `to` name that doesn't exist matches nothing, so a typo
+can't affect every version.
+
+**Changes:**
+
+| Field | What it does |
+|---|---|
+| `comment` | a note for people; it is also written to the launcher log when the rule applies |
+| `jvmArgs` | Java arguments added after the launcher's own, e.g. `["-Dsome.flag=true"]` |
+| `removeJvmArgs` | removes Java arguments that **start with** any of these, e.g. `["-XX:+UseZGC"]` |
+| `gameArgs` | game arguments added at the end |
+| `removeGameArgs` | removes game arguments equal to any of these, together with the value after them, e.g. `["--quickPlayPath"]` |
+| `env` | environment variables for the game, e.g. `{"MESA_GL_VERSION_OVERRIDE": "4.6"}` |
+| `java` | use this Java version instead of the one the game version asks for, e.g. `25` |
+| `renderer` | renderer to use when the instance's renderer is **Automatic** (name or id as shown in the app), e.g. `"MobileGlues"` |
+| `graphicsApi` | `"opengl"` or `"vulkan"`, used when the instance's Graphics API is **Auto** |
+| `lwjgl` | which bundled LWJGL to use: `"3.3.3"` or `"3.4.1"` (or a newer one a future engine bundles) |
+| `libraries` | swap or remove a library (below) |
+
+**`libraries`** entries:
+
+| Field | Meaning |
+|---|---|
+| `match` | `group:artifact` of the library, optionally with `:version`, e.g. `"org.lwjgl:lwjgl-glfw"` |
+| `remove` | `true` removes it from the game |
+| `replace` | the replacement, `group:artifact:version` |
+| `url` | where to download the replacement jar |
+| `sha1` | the replacement's SHA-1; **required**. The jar is refused if it doesn't match |
+
+### Worked examples
+
+**A new version needs an extra Java argument.** Say 26.5 snapshots crash unless
+`-Dorg.lwjgl.util.NoChecks=true` is set:
+
+```json
+"rules": [
+  {
+    "comment": "26.5 snapshots need NoChecks (crash in LWJGL checks)",
+    "match": { "pattern": "^26\\.5" },
+    "jvmArgs": ["-Dorg.lwjgl.util.NoChecks=true"]
+  }
+]
+```
+
+**Force OpenGL for one version** (its Vulkan renderer has a bug), for instances on Auto:
+
+```json
+{
+  "comment": "26.3: Vulkan renderer flickers, use OpenGL",
+  "match": { "versions": ["26.3"] },
+  "graphicsApi": "opengl"
+}
+```
+
+**Use Vulkan for every snapshot from 26.6 on** when the phone supports it:
+
+```json
+{
+  "comment": "Snapshots from 26.6 on: prefer Vulkan",
+  "match": { "from": "26.6-snapshot-1", "types": ["snapshot"] },
+  "graphicsApi": "vulkan"
+}
+```
+
+**Use a different Java** for a range of versions:
+
+```json
+{
+  "comment": "26.7 to 26.8 run better on Java 25 than on 27",
+  "match": { "from": "26.7-snapshot-1", "to": "26.8" },
+  "java": 25
+}
+```
+
+**Prefer a renderer** for Fabric on 26.x:
+
+```json
+{
+  "comment": "Fabric 26.x: MobileGlues",
+  "match": { "pattern": "^26\\.", "loaders": ["fabric"] },
+  "renderer": "MobileGlues"
+}
+```
+
+**Use the other bundled LWJGL**, or replace one library with a fixed jar:
+
+```json
+{
+  "comment": "Old snapshots: LWJGL 3.3.3",
+  "match": { "to": "1.21.4" },
+  "lwjgl": "3.3.3"
+},
+{
+  "comment": "Replace lwjgl-freetype in 26.4 with a fixed build",
+  "match": { "pattern": "^26\\.4" },
+  "libraries": [
+    {
+      "match": "org.lwjgl:lwjgl-freetype",
+      "replace": "org.lwjgl:lwjgl-freetype:3.4.1-fixed",
+      "url": "https://example.org/lwjgl-freetype-3.4.1-fixed.jar",
+      "sha1": "0123456789abcdef0123456789abcdef01234567"
+    }
+  ]
+}
+```
+
+**Remove a game argument** the app can't handle:
+
+```json
+{
+  "comment": "26.9 quick play argument breaks start",
+  "match": { "from": "26.9-snapshot-1" },
+  "removeGameArgs": ["--quickPlayPath"]
+}
+```
+
+When the file has several rules, separate them with commas inside `"rules": [ ... ]`.
+
+### `javaSources`: where missing Java versions come from
+
+When a game version asks for a Java the APK doesn't include (8, 17, 21 and 25 are included), the app
+tries these sources in order. Each entry is either:
+
+- `"type": "github-release"`: searches the newest releases of a GitHub repository (`repo`) for a
+  file whose name matches `asset` (exact name) or `assetPattern` (a pattern). In both, `{major}` is
+  the Java version and `{arch}` the phone's CPU (arm64 also matches "aarch64"). GitHub publishes a
+  SHA-256 for every release file; files without one are refused.
+- `"type": "url"`: one file for one Java version: `major`, `arch` (`arm64`, `x86_64`, `arm` or
+  `x86`; leave it out for all CPUs), `url` and `sha256` (required).
+
+The file must be a `.tar.xz` of an Android JRE, the same kind Zalith and PojavLauncher use. Example
+for a Java 29 build published somewhere:
+
+```json
+{ "type": "url", "major": 29, "arch": "arm64",
+  "url": "https://github.com/SOMEONE/REPO/releases/download/jre29/jre29-arm64.tar.xz",
+  "sha256": "64 hexadecimal characters" }
+```
+
+The two sources in the file now are the repositories Zalith and PojavLauncher build their Android
+Java from. Their file names couldn't be checked when this was written (DECISIONS D-085). If a
+version ever reports "no download source has Java N", look at those repositories' **Releases** pages
+for a file with that Java version and your CPU, and add a `url` entry like the one above.
+
+### `vulkan`: what Minecraft's Vulkan renderer needs
+
+`minApi` (lowest Vulkan version, e.g. `"1.2"`), `extensions` and `features` (names as in the Vulkan
+specification). The **Graphics compatibility** screen checks the phone against this list, and
+**Auto** uses Vulkan only when everything is present. If Mojang announces a new requirement, add its
+name here. docs/VULKAN.md has more.
+
+## 6. When a build or test fails
+
+| What failed | What to do |
+|---|---|
+| **Build** on `main`: "Signing secrets missing" | Add the four secrets (section 4) and re-run. |
+| **Build** on `main`: "release certificate" mismatch | A secret holds a different keystore. Put the original `verdant-release.p12` base64 back in `KEYSTORE_BASE64`. |
+| **Build** right after you edited `compat/overrides.json` | The JSON has a typo. Open the failed step: it names the line. Fix it with the pencil, or open the file's **History** and restore the previous version. |
+| **Launch test**: one row failed, others passed | Tap **Re-run failed jobs** once; emulator downloads sometimes time out. If it fails again, download the row's artifact (section 2) and read the end of `latest.log` or the crash report. A message about an argument, a library or Java can often be fixed with a rule in `compat/overrides.json` (section 5). |
+| **Launch test**: only the **snapshot** rows fail | Snapshots change often. If the release rows pass, the app is fine for normal play. Wait for the next engine update, or add an override for that snapshot. |
+| **Launch test**: only **Vulkan** rows fail | The game still works on OpenGL. Add a `graphicsApi: "opengl"` rule for those versions (section 5) so Auto avoids Vulkan there. |
+| **Launch test**: every row fails | Often a GitHub or Mojang outage: re-run the next day. If it persists, the newest APK may be broken; keep using the one installed. |
+| **Engine update**: the build or tests fail | Don't merge. The current app keeps working. Close the pull request; the next upstream release brings a new one. To be asked again about the same release, delete its `engine-update/...` branch (repository → **Branches**). |
+| **Engine update**: "Couldn't open the pull request" | Turn on the setting in section 7, then **Re-run failed jobs**. |
+| The app says "no download source has Java N" | Section 5, `javaSources`. |
+
+Nothing that fails on GitHub changes the app on your phone. Only an APK you install does that.
+
+## 7. One-time GitHub settings
+
+- **Settings → Actions → General → Workflow permissions:** select **Read and write permissions** and
+  tick **Allow GitHub Actions to create and approve pull requests**. The Engine update workflow needs
+  this to open its pull request.
+- **Settings → Secrets and variables → Actions:** the four signing secrets (section 4).
+- **Settings → Notifications** (your account): keep **Actions** and **Pull requests** notifications on,
+  so you hear about engine updates and failures.
+- Keep the repository **public**: public repositories get unlimited free Actions minutes and the
+  hardware acceleration the emulator tests need.

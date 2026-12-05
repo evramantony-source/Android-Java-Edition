@@ -64,6 +64,15 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;${NDK_VERSION}" "platforms;android-37.2" "platform-tools" > /dev/null
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
 
+      # The app downloads this file from main at runtime; a typo must show up here, with its line.
+      - name: Check compat/overrides.json
+        run: |
+          if ! err=$(jq empty compat/overrides.json 2>&1); then
+            echo "::error file=compat/overrides.json,title=compat/overrides.json is not valid JSON::$err (look for a missing comma or quote near that line; docs/MAINTENANCE.md section 5)"
+            exit 1
+          fi
+          echo "compat/overrides.json is valid JSON"
+
       # Builds on main are the ones you install, so they must carry the permanent release key:
       # an APK signed with any other key can't update the installed app (docs/BUILD.md, D-079).
       - name: Require the release key on main

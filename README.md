@@ -18,6 +18,8 @@ overlay, instance backups, a crash-cause mapper with one-tap fixes, an update ch
 
 | Document | What it covers |
 |---|---|
+| [`docs/MAINTENANCE.md`](docs/MAINTENANCE.md) | **start here**: keeping the app working without a programmer (engine updates, tests, overrides, installing) |
+| [`docs/VULKAN.md`](docs/VULKAN.md) | Vulkan support: what works, what depends on the phone |
 | [`docs/BUILD.md`](docs/BUILD.md) | CI builds, signing secrets, downloading the APK, releases |
 | [`docs/ENGINE_DECISION.md`](docs/ENGINE_DECISION.md) | why the engine is reused, what is taken, how to update it |
 | [`docs/AUDIT.md`](docs/AUDIT.md) · [`docs/FEATURE_MATRIX.md`](docs/FEATURE_MATRIX.md) · [`docs/UI_SPEC.md`](docs/UI_SPEC.md) | research and plan |

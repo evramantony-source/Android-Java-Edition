@@ -26,6 +26,58 @@ Legend: ✅ verified working · ❌ verified failing · ⚠️ works with issues
 | Every class the native libraries look up by name (`FindClass` strings, `Java_*` exports) is in the R8-shrunk release APK (`scripts/check-jni-classes.sh`, a CI step) | — | — | — | — | — | — | Passing: 15 classes checked |
 | Unit tests: shortcut instance ids (plain folder names only) | — | — | — | — | — | — | All passing |
 
+## Emulator launch tests
+
+`.github/workflows/launch-test.yml` runs on every manual start, every Monday, and inside every
+engine-update pull request. Each row installs the debug APK in an Android emulator (API 34,
+google_apis, x86_64, 4 GB RAM, `-gpu swiftshader_indirect`), creates the offline account `CITest`
+and an instance, downloads the game and presses Play. A row passes only when the game's
+`latest.log` shows the title screen was reached ("Sound engine started" or the texture atlas line)
+within 45 minutes. It fails on a crash report, the game process ending, or the timeout. Every row
+uploads a screenshot, the launcher log, `latest.log`, `options.txt` and any crash report as an
+artifact. Versions are picked from Mojang's live manifest on every run, so "latest release" and
+"latest snapshot" move by themselves.
+
+<!-- EMULATOR-RESULTS -->
+
+### What the emulator does not prove
+
+An emulator pass means the launcher, the downloads, Java and LWJGL work, and that the game reaches
+its title screen with a **software** GPU (SwiftShader, on an x86_64 CPU). It does **not** prove
+that the game runs on a real phone:
+- **Real GPUs and their drivers are not tested.** Adreno (Qualcomm) and Mali (Arm) drivers behave
+  differently from SwiftShader and from each other; most launch problems on phones are driver
+  problems.
+- **The arm64 build is not tested.** The emulator runs the x86_64 libraries and Java. The arm64
+  JREs and renderer libraries that phones use are never loaded in CI.
+- **Renderers are not tested.** On x86_64 the emulator rows use the renderer that works there
+  (MobileGlues/ANGLE over SwiftShader). Krypton Wrapper, Zink, Freedreno, Turnip, Panfrost and
+  renderer plugins need real hardware.
+- **Vulkan on a phone is not tested.** The Vulkan rows use SwiftShader's Vulkan 1.3. Whether a
+  phone's driver offers Vulkan 1.2 with dynamic rendering and push descriptors only shows on the
+  phone (Settings → Graphics compatibility).
+- **Touch controls, performance, heat, memory pressure and Android killing the game in the
+  background** are not tested.
+
+### First real-device checklist
+
+When you get a phone, do these once, in order, and write the results in "Device results" below:
+1. Install the newest APK from the **Latest build** release (docs/MAINTENANCE.md, "Install the newest
+   APK"). Open it and finish the welcome screen.
+2. **Settings → Graphics compatibility**: note the OpenGL ES version, the Vulkan version, the driver
+   and whether "Minecraft's Vulkan renderer" is supported.
+3. Add an offline account. Create a vanilla instance of the **latest release**, leave the renderer on
+   Automatic and the Graphics API on Auto, and press Play. Note whether it reaches the title screen
+   and opens a new world.
+4. The same instance with **Graphics API → Prefer OpenGL**, then **Prefer Vulkan** (if step 2 said
+   supported).
+5. A **1.20.1** vanilla instance (Java 17) and a **1.21.x** one (Java 21).
+6. A **Fabric** instance of the latest release with Sodium from Browse.
+7. Play for 10 minutes: check the touch controls, the FPS overlay and that the phone doesn't get too
+   hot. Switch to another app and back.
+8. If anything fails: tap **Share log** on the crash screen and keep the file; the crash screen also
+   names the most common causes and offers a fix.
+
 ## Launch matrix (device)
 
 Fill in device, SoC/GPU and Android version for each run. From Phase 3 on, launch vanilla rows from

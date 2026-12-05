@@ -65,7 +65,7 @@ Add each of these:
 | `MS_CLIENT_ID` | *optional*: an Azure application (client) ID for Microsoft login (see below) |
 | `CURSEFORGE_API_KEY` | *optional*: a CurseForge API key, which turns on CurseForge in Browse (see below) |
 
-Step-by-step instructions for doing this on a phone are in `docs/MAINTENANCE.md` ("Signing
+Step-by-step instructions for doing this on a phone are in `docs/MAINTENANCE.md` (section 4, "Signing
 secrets"). Or, with the GitHub CLI from the folder that holds the files:
 
 ```bash
