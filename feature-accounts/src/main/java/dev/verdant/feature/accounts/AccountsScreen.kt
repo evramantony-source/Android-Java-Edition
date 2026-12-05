@@ -25,6 +25,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -86,6 +88,11 @@ fun AccountsScreen(vm: AccountsViewModel = hiltViewModel()) {
         val target = skinFor; skinFor = null
         if (uri != null && target != null) vm.setSkin(target.first.id, uri, target.second)
     }
+    var msSkinFor by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
+    val pickMsSkin = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        val target = msSkinFor; msSkinFor = null
+        if (uri != null && target != null) vm.uploadMicrosoftSkin(target.first, uri, target.second)
+    }
     var capeFor by remember { mutableStateOf<Account?>(null) }
     val pickCape = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         val target = capeFor; capeFor = null
@@ -115,6 +122,7 @@ fun AccountsScreen(vm: AccountsViewModel = hiltViewModel()) {
                 onCape = { capeFor = a; pickCape.launch("image/png") },
                 onClearCape = { vm.clearCape(a.id) },
                 onRefresh = { vm.refresh(a) },
+                onWardrobe = { vm.openWardrobe(a.id) },
                 onRemove = { removing = a },
             )
         }
@@ -131,6 +139,14 @@ fun AccountsScreen(vm: AccountsViewModel = hiltViewModel()) {
             text = { Text(stringResource(R.string.remove_account_body)) },
             confirmButton = { TextButton(onClick = { vm.remove(a.id); removing = null }) { Text(stringResource(R.string.remove)) } },
             dismissButton = { TextButton(onClick = { removing = null }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+    ui.wardrobe?.let { (id, profile) ->
+        WardrobeDialog(
+            profile, busy = ui.busy,
+            onUpload = { slim -> msSkinFor = id to slim; pickMsSkin.launch("image/png") },
+            onCape = { capeId -> vm.setMicrosoftCape(id, capeId) },
+            onDismiss = vm::closeWardrobe,
         )
     }
     ui.profileChoice?.let { profiles ->
@@ -151,7 +167,7 @@ fun AccountsScreen(vm: AccountsViewModel = hiltViewModel()) {
 @Composable
 private fun AccountRow(
     a: Account, isDefault: Boolean, onDefault: () -> Unit, onSkin: (Boolean) -> Unit, onClearSkin: () -> Unit,
-    onCape: () -> Unit, onClearCape: () -> Unit, onRefresh: () -> Unit, onRemove: () -> Unit,
+    onCape: () -> Unit, onClearCape: () -> Unit, onRefresh: () -> Unit, onWardrobe: () -> Unit, onRemove: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
     VerdantCard(Modifier.fillMaxWidth(), onClick = onDefault) {
@@ -181,6 +197,7 @@ private fun AccountRow(
                         DropdownMenuItem({ Text(stringResource(if (a.capePath == null) R.string.add_cape else R.string.change_cape)) }, { menu = false; onCape() }, leadingIcon = { Icon(Icons.Person, null) })
                         if (a.capePath != null) DropdownMenuItem({ Text(stringResource(R.string.remove_cape)) }, { menu = false; onClearCape() })
                     } else {
+                        if (a.type == AccountType.MICROSOFT) DropdownMenuItem({ Text(stringResource(R.string.wardrobe_title)) }, { menu = false; onWardrobe() }, leadingIcon = { Icon(Icons.Face, null) })
                         DropdownMenuItem({ Text(stringResource(R.string.refresh_sign_in)) }, { menu = false; onRefresh() }, leadingIcon = { Icon(Icons.Refresh, null) })
                     }
                     DropdownMenuItem({ Text(stringResource(R.string.remove)) }, { menu = false; onRemove() }, leadingIcon = { Icon(Icons.Delete, null) })
@@ -309,4 +326,48 @@ private fun AuthlibForm(vm: AccountsViewModel, busy: Boolean, servers: List<Yggd
             if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text(stringResource(R.string.sign_in))
         }
     } else if (busy) CircularProgressIndicator()
+}
+
+/** Skin and cape of a Microsoft account, changed through Mojang's profile API. */
+@Composable
+private fun WardrobeDialog(
+    profile: dev.verdant.core.auth.MinecraftProfileApi.Profile,
+    busy: Boolean,
+    onUpload: (slim: Boolean) -> Unit,
+    onCape: (String?) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.wardrobe_title)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                val skin = profile.activeSkin
+                Text(
+                    stringResource(R.string.wardrobe_skin, stringResource(if (skin?.slim == true) R.string.skin_slim else R.string.skin_classic)),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                TextButton(onClick = { onUpload(false) }, enabled = !busy) { Text(stringResource(R.string.upload_skin_classic)) }
+                TextButton(onClick = { onUpload(true) }, enabled = !busy) { Text(stringResource(R.string.upload_skin_slim)) }
+                Spacer(Modifier.size(8.dp))
+                Text(stringResource(R.string.wardrobe_capes), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                if (profile.capes.isEmpty()) Text(stringResource(R.string.wardrobe_no_capes), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                else {
+                    val active = profile.activeCape
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected = active == null, onClick = { if (!busy) onCape(null) }, enabled = !busy)
+                        Text(stringResource(R.string.wardrobe_no_cape))
+                    }
+                    profile.capes.forEach { c ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(selected = c.active, onClick = { if (!busy) onCape(c.id) }, enabled = !busy)
+                            Text(c.alias.ifBlank { c.id.take(8) })
+                        }
+                    }
+                }
+                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) } },
+    )
 }

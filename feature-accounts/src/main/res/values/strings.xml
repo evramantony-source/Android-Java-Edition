@@ -45,4 +45,12 @@
     <string name="add_cape">Add cape (PNG)</string>
     <string name="change_cape">Change cape</string>
     <string name="remove_cape">Remove cape</string>
+    <string name="close">Close</string>
+    <string name="wardrobe_title">Skin and cape</string>
+    <string name="wardrobe_skin">Current skin: %1$s</string>
+    <string name="upload_skin_classic">Upload a skin (classic arms)</string>
+    <string name="upload_skin_slim">Upload a skin (slim arms)</string>
+    <string name="wardrobe_capes">Capes</string>
+    <string name="wardrobe_no_cape">No cape</string>
+    <string name="wardrobe_no_capes">This account has no capes.</string>
 </resources>

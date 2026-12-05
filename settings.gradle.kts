@@ -28,11 +28,13 @@ rootProject.name = "VerdantLauncher"
 
 include(":app")
 include(":core")
+include(":inputmap")
 include(":engine")
 include(":ui")
 include(":feature-accounts")
 include(":feature-instances")
 include(":feature-browse")
+include(":controls")
 include(":feature-controls")
 include(":feature-settings")
 include(":feature-diagnostics")

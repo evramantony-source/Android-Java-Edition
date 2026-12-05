@@ -16,13 +16,16 @@ class LauncherPaths(val root: File) {
     val launcherLogs = File(root, "logs")
     val backups = File(root, "backups")
     val skins = File(root, "skins")
+    /** Control settings (`settings.json`) and layout files (`layouts/`). */
+    val controls = File(root, "controls")
+    val controlLayouts = File(controls, "layouts")
 
     fun versionDir(id: String) = File(versions, id)
     fun versionJson(id: String) = File(versionDir(id), "$id.json")
     fun clientJar(id: String) = File(versionDir(id), "$id.jar")
     fun instanceDir(instanceId: String) = File(instances, instanceId)
 
-    fun ensure() = listOf(gameHome, versions, libraries, assets, instances, launcherLogs, backups, skins)
+    fun ensure() = listOf(gameHome, versions, libraries, assets, instances, launcherLogs, backups, skins, controlLayouts)
         .forEach { it.mkdirs() }
 
     companion object {

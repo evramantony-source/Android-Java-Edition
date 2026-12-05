@@ -8,14 +8,15 @@ Legend: ✅ verified working · ❌ verified failing · ⚠️ works with issues
 
 ## Automated (CI)
 
-| Check | Phase 1 | Phase 2 | Phase 3 | Phase 4 |
-|---|---|---|---|---|
-| `./gradlew lint test assembleRelease` | Passed locally and on GitHub Actions (run 47381694548) | Passed locally and on GitHub Actions (run 47386546001) | Passed locally and on GitHub Actions (run 47395506431) | Passed locally. The Build workflow run for the Phase 4 commit is the record |
-| Unit tests: offline UUID/name rules, Maven paths, library rules and replacements, official-only URLs, download retry/fallback/SHA-1 verification, version ordering, argument splitting | 22 tests, all passing | Still passing | Still passing | Still passing |
-| Unit tests: Microsoft device-code flow (pending, slow_down, XBL→XSTS→Minecraft chain, XErr messages, game not owned, client ID not approved, expired refresh token, no client ID), authlib-injector (ALI header, character choice and binding, wrong password, validate), nide8auth IDs, instances (create, unique ids, fixed id, rename, pin order, duplicate, delete, play time, isolation, corrupt JSON), settings (defaults, persistence, corrupt data), PNG skin size, offline skin server (signed textures verify with the served key, slim/classic metadata, name lookup, unknown players) | — | 54 tests, all passing | Still passing | Still passing |
-| Unit tests: NBT reader (level.dat, servers.dat, gzip), instance files (enable/disable, import naming, worlds, servers, logs), task queue (progress, failure, cancel before start), library sort and grouping, launcher log (writing, retention), cape sizes | — | — | All passing | Still passing |
-| APK contains every native library and engine asset upstream ships (39 `.so` for arm64, 4 JREs, LWJGL 3.3.3/3.4.1, components with SHA-1 manifests) | Checked by listing the APK | Unchanged | Unchanged | Unchanged |
-| Unit tests: loader version lists (Fabric, Quilt, Forge, NeoForge Maven metadata, stable/recommended, NeoForge for 1.20.1, version order), Maven `.sha1` checks (download, offline cache, mismatch refused), Modrinth and CurseForge request building and parsing (facets, loader ids, sort, paging limits, dependencies, SHA-1), install plans (required dependencies, already installed, SHA-1 refused), modpack formats (`.mrpack`, CurseForge, MultiMC, MCBBS, format detection, zip-slip paths), mod metadata (fabric.mod.json, quilt.mod.json, mods.toml, mcmod.info), OptiFine download page parsing, world zip import, data packs, favourites, open-by-ID parsing, Markdown rendering | — | — | — | All passing |
+| Check | Phase 1 | Phase 2 | Phase 3 | Phase 4 | Phase 5 |
+|---|---|---|---|---|---|
+| `./gradlew lint test assembleRelease` | Passed locally and on GitHub Actions (run 47381694548) | Passed locally and on GitHub Actions (run 47386546001) | Passed locally and on GitHub Actions (run 47395506431) | Passed locally. The Build workflow run for the Phase 4 commit is the record | Passed locally. The Build workflow run for the Phase 5 commit is the record |
+| Unit tests: offline UUID/name rules, Maven paths, library rules and replacements, official-only URLs, download retry/fallback/SHA-1 verification, version ordering, argument splitting | 22 tests, all passing | Still passing | Still passing | Still passing | Still passing |
+| Unit tests: Microsoft device-code flow (pending, slow_down, XBL→XSTS→Minecraft chain, XErr messages, game not owned, client ID not approved, expired refresh token, no client ID), authlib-injector (ALI header, character choice and binding, wrong password, validate), nide8auth IDs, instances (create, unique ids, fixed id, rename, pin order, duplicate, delete, play time, isolation, corrupt JSON), settings (defaults, persistence, corrupt data), PNG skin size, offline skin server (signed textures verify with the served key, slim/classic metadata, name lookup, unknown players) | — | 54 tests, all passing | Still passing | Still passing | Still passing |
+| Unit tests: NBT reader (level.dat, servers.dat, gzip), instance files (enable/disable, import naming, worlds, servers, logs), task queue (progress, failure, cancel before start), library sort and grouping, launcher log (writing, retention), cape sizes | — | — | All passing | Still passing | Still passing |
+| APK contains every native library and engine asset upstream ships (39 `.so` for arm64, 4 JREs, LWJGL 3.3.3/3.4.1, components with SHA-1 manifests) | Checked by listing the APK | Unchanged | Unchanged | Unchanged | Unchanged |
+| Unit tests: loader version lists (Fabric, Quilt, Forge, NeoForge Maven metadata, stable/recommended, NeoForge for 1.20.1, version order), Maven `.sha1` checks (download, offline cache, mismatch refused), Modrinth and CurseForge request building and parsing (facets, loader ids, sort, paging limits, dependencies, SHA-1), install plans (required dependencies, already installed, SHA-1 refused), modpack formats (`.mrpack`, CurseForge, MultiMC, MCBBS, format detection, zip-slip paths), mod metadata (fabric.mod.json, quilt.mod.json, mods.toml, mcmod.info), OptiFine download page parsing, world zip import, data packs, favourites, open-by-ID parsing, Markdown rendering | — | — | — | All passing | Still passing |
+| Unit tests: control layouts (Zalith default layout loads, import naming, broken and newer-editor files refused, default restored, safe names), Minecraft options and GUI scale, hotbar size and slots, gamepad mapping, gyroscope direction in both landscapes, modifier keys, touch-block halves, control settings shared between processes, file manager (paths kept inside the instance, trash and restore, name clashes, size limit), Microsoft profile API (skins, multipart upload, capes, errors), game resolution, input magnifier area, resolution parsing | — | — | — | — | All passing |
 
 ## Launch matrix (device)
 
@@ -541,3 +542,120 @@ For each test: **pass/fail**, phone model, Android version, the renderer used, a
   `adb pull /sdcard/Android/data/dev.verdant.launcher/files/instances/ ./verdant-logs`.
 
 Results are recorded in the tables above. A launch stays **Not verified** until you report it.
+
+## Phase 5 manual test steps
+
+Install the `apk-arm64-v8a` APK from the Phase 5 Build run over the Phase 4 one. Use any instance
+that already starts (for example vanilla 1.20.1 from T6 or Fabric from P4-1). Control settings are
+under **Settings → Controls → Settings**, and the same pages are in the game's menu.
+
+### P5-1: Default layout in game
+1. Start the instance and enter a world.
+   **Expected:** the default on-screen layout (Zalith's) appears: joystick or movement pad, jump,
+   sneak, inventory, chat and the other buttons, at full opacity.
+2. Move, jump, open the inventory, then close it.
+   **Expected:** each button does what its label says; buttons vibrate briefly when pressed
+   (if **Vibrate** is on).
+3. In the inventory, drag a finger on empty space.
+   **Expected:** the mouse pointer follows the drag (slide mode); a tap clicks; a long press holds
+   the left button so an item can be dragged.
+
+### P5-2: Camera, gestures and hotbar
+1. In the world, drag on empty screen.
+   **Expected:** the camera turns smoothly; buttons under other fingers keep working.
+2. Turn on **Gestures** (tap = right, long press = left). Tap, then long-press a block.
+   **Expected:** tap places or uses; long press breaks the block.
+3. Tap each hotbar slot, slide along the hotbar, double-tap it, long-press it.
+   **Expected:** the tapped slot is selected; sliding changes slot; double tap swaps hands;
+   long press drops the item. Change **GUI scale** in Minecraft's video settings; the touch zone
+   still lines up with the hotbar.
+4. Set **Ignore mouse touches** to **Left half**, open a chest.
+   **Expected:** touches on the left half don't move the pointer; the right half does.
+
+### P5-3: Menu ball and in-game menu
+1. Tap the round menu button; drag it to another place and restart the game.
+   **Expected:** the menu opens; the button stays where you left it.
+2. In the menu: **Keyboard**, type `hello`, **Enter** in chat.
+   **Expected:** the keyboard opens and the text reaches the chat.
+3. **Send text** with `/time set day`, with chat open.
+   **Expected:** the text appears in the chat line.
+4. **Send key** → F3.
+   **Expected:** the debug screen toggles.
+5. Turn on **FPS** and **Memory**.
+   **Expected:** both appear at the top centre and update every second.
+6. **Force close** → confirm.
+   **Expected:** the game ends and the launcher returns, with no crash screen.
+7. Press Back in game, step by step.
+   **Expected:** the keyboard closes first; then an open menu closes; then Back works as Esc (it
+   opens Minecraft's pause menu). Turn off **Menu button** and restart the game: a message says
+   Back opens the menu, and Back does.
+
+### P5-4: Keyboard magnifier
+1. Open chat and the keyboard on a phone where the keyboard covers about half the screen.
+   **Expected:** a window above the keyboard shows the chat line at 2×, updating as you type.
+2. Drag and pinch inside it; tap its close button.
+   **Expected:** it pans and zooms (up to 4×); after closing, a small search button brings it back.
+
+### P5-5: Layout manager and editor
+1. **Settings → Controls → Layouts → New layout**, name it `Test`, then **Edit**.
+   **Expected:** the editor opens in landscape with an empty layer.
+2. Add a button, give it the key `E` and the label `Inv`, resize it, add a joystick, **Save**.
+   **Expected:** "Saved". Leaving without saving asks whether to discard.
+3. **Use** the layout, start the game.
+   **Expected:** only `Inv` and the joystick show; `Inv` opens the inventory.
+4. In game, menu → **Change layout** → default.
+   **Expected:** the default layout returns without restarting.
+5. Export `Test`, delete it, import the exported file. Import a layout made in Zalith Launcher 2.
+   **Expected:** both import and show their names; a non-layout JSON file gives an error message.
+6. Per instance: instance **Settings → Control layout** → `Test`.
+   **Expected:** only that instance uses `Test`.
+
+### P5-6: Physical mouse, keyboard and controller
+1. With a Bluetooth or USB mouse and keyboard, play.
+   **Expected:** the mouse is captured in game and turns the camera; menus show the system pointer;
+   typing works, including Shift and Ctrl shortcuts.
+2. With a game controller: move, look, jump (A), sneak (B), menus (A clicks, B goes back).
+   **Expected:** Zalith's default mapping; the on-screen layout hides while the controller is used.
+
+### P5-7: Gyroscope
+1. Turn on **Gyroscope**, enter a world, hold the phone in landscape with the top to the left.
+   **Expected:** turning the phone left looks left; tilting the top towards you looks up.
+2. Repeat with the top to the right.
+   **Expected:** the same directions.
+
+### P5-8: Narrator, links and folders
+1. Press Ctrl+B (physical keyboard) or turn on Minecraft's narrator in Accessibility settings.
+   **Expected:** the narrator reads menu items aloud through the phone's text-to-speech.
+2. **Options → Resource Packs → Open Pack Folder**.
+   **Expected:** the Files app opens at the instance's `resourcepacks` folder.
+3. Click a link in chat (for example from `/tellraw`), confirm.
+   **Expected:** the browser opens it.
+
+### P5-9: File manager
+1. Instance page → menu → **Files**. Open `options.txt`, change a value, **Save**.
+   **Expected:** the change is saved; in game, the option changed.
+2. Delete a mod, open the trash, **Restore**.
+   **Expected:** the mod is back in `mods/`.
+3. Create a folder, rename it, delete it, **Empty trash**.
+   **Expected:** each step works; the trash is empty.
+
+### P5-10: Microsoft skin and cape (only with a Microsoft account)
+1. Accounts → the Microsoft account's menu → **Skin and cape** → **Upload classic** with a 64×64 PNG.
+   **Expected:** the skin uploads and shows in game after the next start.
+2. Choose a cape you own, then **No cape**.
+   **Expected:** the cape changes in game after the next start; a picture that isn't 64×64 or
+   64×32 is refused with a message.
+
+### P5-11: Resolution and refresh rate
+1. **Settings → Game → Custom resolution**, set `1280x720`, start the game.
+   **Expected:** the game is visibly softer; touches and the pointer still land where you touch.
+2. On a 90 or 120 Hz screen, with **Highest refresh rate** on, turn on FPS.
+   **Expected:** the frame rate can go above 60 if the renderer allows.
+
+### P5-12: TouchController mod (optional)
+1. Install the TouchController mod for the instance's loader from Browse. Turn on
+   **TouchController mod support** in the instance's settings. Start the game.
+   **Expected:** the mod's own touch controls appear and respond; the mod's vibration works.
+
+Reply with pass or fail for each P5 test. Launch rows in the matrix stay **Not verified** until you
+report them.

@@ -152,4 +152,23 @@
     <string name="add_optifine">إضافة OptiFine</string>
     <string name="optifine_forge_note">مع Forge يعمل OptiFine كمود. اختر الإصدار المصنوع لإصدار Forge لديك (مذكور تحت كل إصدار)؛ عدم التطابق قد يُعطّل اللعبة.</string>
     <string name="optifine_none">لا يوجد إصدار OptiFine لهذا الإصدار من اللعبة.</string>
+    <string name="control_layout">تخطيط التحكم</string>
+    <string name="control_layout_global">استخدام الافتراضي من إعدادات التحكم</string>
+    <string name="ok">حسنًا</string>
+    <string name="fm_title">الملفات</string>
+    <string name="fm_trash">سلة المحذوفات</string>
+    <string name="fm_empty_trash">إفراغ السلة</string>
+    <string name="fm_trash_empty">سلة المحذوفات فارغة.</string>
+    <string name="fm_restore">استعادة</string>
+    <string name="fm_delete_forever">حذف نهائي</string>
+    <string name="fm_empty_folder">هذا المجلد فارغ.</string>
+    <string name="fm_new_folder">مجلد جديد</string>
+    <string name="fm_rename">إعادة تسمية</string>
+    <string name="fm_edit">تعديل</string>
+    <string name="fm_save">حفظ</string>
+    <string name="fm_unsaved">لديك تغييرات غير محفوظة.</string>
+    <string name="fm_discard">تجاهل</string>
+    <string name="fm_files">الملفات</string>
+    <string name="touch_controller">دعم تعديل TouchController</string>
+    <string name="touch_controller_summary">مرّر اللمسات إلى تعديل TouchController ليعرض أزرار اللمس الخاصة به. ثبّت التعديل في هذه النسخة أولًا</string>
 </resources>

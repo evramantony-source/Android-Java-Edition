@@ -46,6 +46,7 @@ val CREDITS = listOf(
     Credit("Caciocavallo", "CaciocavalloSilano", "GPL-2.0 with Classpath Exception", "https://github.com/CaciocavalloSilano/caciocavallo"),
     Credit("authlib-injector", "yushijinhun and contributors", "AGPL-3.0", "https://github.com/yushijinhun/authlib-injector"),
     Credit("ByteHook", "ByteDance", "MIT", "https://github.com/bytedance/bhook"),
+    Credit("TouchController proxy client", "fifth_light and contributors", "LGPL-3.0", "https://github.com/TouchController/TouchController"),
     Credit("AndroidX, Jetpack Compose, Material 3, Hilt, Room, DataStore", "Google and the Android Open Source Project", "Apache-2.0", "https://developer.android.com/jetpack"),
     Credit("Kotlin, kotlinx.coroutines, kotlinx.serialization", "JetBrains", "Apache-2.0", "https://kotlinlang.org"),
     Credit("OkHttp, Okio", "Square", "Apache-2.0", "https://square.github.io/okhttp/"),

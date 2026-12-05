@@ -119,6 +119,7 @@ private fun Header(i: Instance, play: PlayState, onBack: () -> Unit, vm: Instanc
     var delete by remember { mutableStateOf(false) }
     var dup by remember { mutableStateOf(false) }
     var export by remember { mutableStateOf(false) }
+    var files by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 12.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onBack) { Icon(Icons.Back, stringResource(R.string.back)) }
         InstanceIcon(i.name, i.iconPath, i.loader, 56.dp)
@@ -142,6 +143,7 @@ private fun Header(i: Instance, play: PlayState, onBack: () -> Unit, vm: Instanc
             IconButton(onClick = { menu = true }) { Icon(Icons.More, stringResource(R.string.more)) }
             DropdownMenu(menu, { menu = false }) {
                 if (play.preparing) DropdownMenuItem({ Text(stringResource(R.string.cancel_launch)) }, { menu = false; vm.launcher.cancel() }, leadingIcon = { Icon(Icons.Close, null) })
+                DropdownMenuItem({ Text(stringResource(R.string.fm_files)) }, { menu = false; files = true }, leadingIcon = { Icon(Icons.Storage, null) })
                 DropdownMenuItem({ Text(stringResource(R.string.open_folder)) }, { menu = false; Folders.open(context, vm.gameFolder(), copied) }, leadingIcon = { Icon(Icons.Folder, null) })
                 DropdownMenuItem({ Text(stringResource(R.string.duplicate)) }, { menu = false; dup = true }, leadingIcon = { Icon(Icons.Copy, null) })
                 DropdownMenuItem({ Text(stringResource(R.string.export)) }, { menu = false; export = true }, leadingIcon = { Icon(Icons.Share, null) })
@@ -150,6 +152,7 @@ private fun Header(i: Instance, play: PlayState, onBack: () -> Unit, vm: Instanc
         }
     }
     if (export) ExportDialog(i.name, vm) { export = false }
+    if (files) FileManagerDialog(vm.gameFolder()) { files = false }
     if (delete) DeleteInstanceDialog(i.name, onConfirm = { delete = false; vm.delete() }, onDismiss = { delete = false })
     if (dup) {
         val copyName = stringResource(R.string.copy_of, i.name)

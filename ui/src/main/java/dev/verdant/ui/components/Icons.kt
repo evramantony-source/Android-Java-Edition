@@ -54,6 +54,19 @@ import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Upload
 import androidx.compose.material.icons.rounded.ViewModule
 import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material.icons.rounded.Keyboard
+import androidx.compose.material.icons.rounded.Layers
+import androidx.compose.material.icons.rounded.Save
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material.icons.rounded.TouchApp
+import androidx.compose.material.icons.rounded.Mouse
+import androidx.compose.material.icons.rounded.ScreenRotation
+import androidx.compose.material.icons.rounded.Menu
+import androidx.compose.material.icons.rounded.Gamepad
+import androidx.compose.material.icons.rounded.TextFields
+import androidx.compose.material.icons.rounded.ContentCut
+import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.Icons as M
 
 /** The icon set used across the app (Material Symbols, Apache-2.0), in one place. */
@@ -112,4 +125,17 @@ object Icons {
     val Modpacks = M.Rounded.Inventory2
     val Link = M.Rounded.Link
     val Screenshot = M.Rounded.Photo
+    val Keyboard = M.Rounded.Keyboard
+    val Layers = M.Rounded.Layers
+    val Save = M.Rounded.Save
+    val Visible = M.Rounded.Visibility
+    val Hidden = M.Rounded.VisibilityOff
+    val Touch = M.Rounded.TouchApp
+    val Mouse = M.Rounded.Mouse
+    val Gyro = M.Rounded.ScreenRotation
+    val Menu = M.Rounded.Menu
+    val Gamepad = M.Rounded.Gamepad
+    val Text = M.Rounded.TextFields
+    val Undo = M.AutoMirrored.Rounded.Undo
+    val Cut = M.Rounded.ContentCut
 }

@@ -114,4 +114,11 @@
     </plurals>
     <string name="open_folder">Open launcher folder</string>
     <string name="path_copied">This folder can\'t be opened in the Files app, so its path was copied.</string>
+    <string name="s_controls">Controls</string>
+    <string name="s_controls_sum">Layouts, touch mouse, gestures, controller, gyroscope</string>
+    <string name="custom_resolution">Custom resolution</string>
+    <string name="custom_resolution_sum">Render the game at an exact width and height instead of a percentage of the screen</string>
+    <string name="custom_resolution_size">Width × height</string>
+    <string name="max_refresh_rate">Highest refresh rate</string>
+    <string name="max_refresh_rate_sum">Ask the screen for its fastest refresh rate while playing</string>
 </resources>

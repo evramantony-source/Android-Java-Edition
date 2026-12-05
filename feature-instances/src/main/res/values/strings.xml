@@ -152,4 +152,23 @@
     <string name="add_optifine">Add OptiFine</string>
     <string name="optifine_forge_note">With Forge, OptiFine runs as a mod. Pick the build made for your Forge version (shown under each build); a mismatch can crash the game.</string>
     <string name="optifine_none">No OptiFine build for this game version.</string>
+    <string name="control_layout">Control layout</string>
+    <string name="control_layout_global">Use the default from Controls</string>
+    <string name="ok">OK</string>
+    <string name="fm_title">Files</string>
+    <string name="fm_trash">Trash</string>
+    <string name="fm_empty_trash">Empty trash</string>
+    <string name="fm_trash_empty">The trash is empty.</string>
+    <string name="fm_restore">Restore</string>
+    <string name="fm_delete_forever">Delete forever</string>
+    <string name="fm_empty_folder">This folder is empty.</string>
+    <string name="fm_new_folder">New folder</string>
+    <string name="fm_rename">Rename</string>
+    <string name="fm_edit">Edit</string>
+    <string name="fm_save">Save</string>
+    <string name="fm_unsaved">You have unsaved changes.</string>
+    <string name="fm_discard">Discard</string>
+    <string name="fm_files">Files</string>
+    <string name="touch_controller">TouchController mod support</string>
+    <string name="touch_controller_summary">Pass touches to the TouchController mod so it can show its own touch controls. Install the mod in this instance first</string>
 </resources>

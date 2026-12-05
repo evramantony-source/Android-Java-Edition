@@ -26,6 +26,7 @@ dependencies {
     implementation(project(":core"))
     implementation(project(":engine"))
     implementation(project(":ui"))
+    implementation(project(":controls"))
     implementation(libs.androidx.core.ktx)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.ui)

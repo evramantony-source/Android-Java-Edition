@@ -45,4 +45,12 @@
     <string name="add_cape">إضافة عباءة (PNG)</string>
     <string name="change_cape">تغيير العباءة</string>
     <string name="remove_cape">إزالة العباءة</string>
+    <string name="close">إغلاق</string>
+    <string name="wardrobe_title">المظهر والعباءة</string>
+    <string name="wardrobe_skin">المظهر الحالي: %1$s</string>
+    <string name="upload_skin_classic">رفع مظهر (ذراعان عاديتان)</string>
+    <string name="upload_skin_slim">رفع مظهر (ذراعان نحيفتان)</string>
+    <string name="wardrobe_capes">العباءات</string>
+    <string name="wardrobe_no_cape">بدون عباءة</string>
+    <string name="wardrobe_no_capes">لا يملك هذا الحساب عباءات.</string>
 </resources>

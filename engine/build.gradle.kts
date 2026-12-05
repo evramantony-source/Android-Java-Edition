@@ -103,6 +103,7 @@ androidComponents {
 
 dependencies {
     api(project(":core"))
+    api(project(":inputmap"))
     // Upstream's prebuilt renderer / audio / SDL / LWJGL-native AARs hold only .so files and
     // assets. A library module can't bundle local AARs, so :app packages them (see app/build.gradle.kts).
     implementation(libs.bytehook)

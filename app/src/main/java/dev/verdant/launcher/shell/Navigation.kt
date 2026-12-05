@@ -17,6 +17,7 @@ import androidx.navigation.toRoute
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.verdant.feature.accounts.AccountsScreen
 import dev.verdant.feature.browse.BrowseScreen
+import dev.verdant.feature.controls.ControlsScreen
 import dev.verdant.feature.browse.ProjectScreen
 import dev.verdant.feature.diagnostics.CrashScreen
 import dev.verdant.feature.instances.CreateInstanceSheet
@@ -80,6 +81,7 @@ fun VerdantNavHost(vm: MainViewModel, crash: CrashRoute?, onCrashShown: () -> Un
             composable<SettingsRoute> {
                 SettingsScreen(
                     about = { back -> AboutScreen(BuildConfig.APP_NAME, BuildConfig.VERSION_NAME, BuildConfig.GIT_SHA, back) },
+                    controls = { back -> ControlsScreen(onBack = back) },
                     onEngineTest = { nav.navigate(EngineTestRoute) },
                 )
             }

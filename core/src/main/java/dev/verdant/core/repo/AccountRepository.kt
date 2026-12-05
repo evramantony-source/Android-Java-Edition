@@ -146,6 +146,28 @@ class AccountRepository @Inject constructor(
         save(acc.copy(capePath = null))
     }
 
+    private val profiles = dev.verdant.core.auth.MinecraftProfileApi()
+
+    private suspend fun microsoftAccount(id: String): Account {
+        val acc = get(id) ?: throw LoginException("This account no longer exists.", null)
+        if (acc.type != AccountType.MICROSOFT) throw LoginException("Only Microsoft accounts have a Minecraft profile.", null)
+        return ensureFresh(acc, allowOffline = false)
+    }
+
+    /** The skins and capes of a Microsoft account. */
+    suspend fun microsoftProfile(id: String) = profiles.profile(microsoftAccount(id).accessToken)
+
+    /** Uploads a skin to a Microsoft account (64×64 or 64×32 PNG). */
+    suspend fun uploadMicrosoftSkin(id: String, png: InputStream, slim: Boolean) = withContext(Dispatchers.IO) {
+        val bytes = png.use { it.readBytes() }
+        val (w, h) = Skins.pngSize(bytes) ?: throw LoginException("That file isn't a PNG image.", "Pick a Minecraft skin PNG.")
+        if (w != 64 || (h != 64 && h != 32)) throw LoginException("Skins must be 64×64 or 64×32 pixels (this one is ${w}×$h).", "Pick a Minecraft skin PNG.")
+        profiles.uploadSkin(microsoftAccount(id).accessToken, bytes, slim)
+    }
+
+    /** Shows one of the account's capes, or hides it when [capeId] is null. */
+    suspend fun setMicrosoftCape(id: String, capeId: String?) = profiles.setCape(microsoftAccount(id).accessToken, capeId)
+
     suspend fun clearSkin(id: String) {
         val acc = get(id) ?: return
         acc.skinPath?.let { File(it).delete() }

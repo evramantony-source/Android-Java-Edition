@@ -103,6 +103,9 @@ object CoreModule {
     ) = dev.verdant.core.content.modpack.ModpackInstaller(paths, instances, sources, games)
 
     @Provides @Singleton
+    fun controlSettings(paths: LauncherPaths) = dev.verdant.core.settings.ControlSettingsStore(paths.controls)
+
+    @Provides @Singleton
     fun favorites(paths: LauncherPaths) = dev.verdant.core.content.FavoritesStore(java.io.File(paths.root, "favorites.json"))
 
     @Provides @Singleton

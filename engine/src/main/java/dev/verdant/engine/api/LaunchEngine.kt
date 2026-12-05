@@ -35,6 +35,8 @@ data class LaunchRequest(
     val gameDir: String,
     /** The instance's own folder (holds instance.json), for play-time bookkeeping. */
     val instanceDir: String? = null,
+    /** The launcher's `controls` folder (settings and layouts), shared with the game process. */
+    val controlsDir: String? = null,
     /** Filled by prepare(). */
     val resolvedRuntime: String? = null,
     val resolvedRenderer: String? = null,

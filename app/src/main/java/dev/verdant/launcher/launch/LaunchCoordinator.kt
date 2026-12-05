@@ -137,6 +137,7 @@ class LaunchCoordinator @Inject constructor(
                 gameHome = paths.gameHome.absolutePath,
                 gameDir = instances.gameDirFor(instance, s.game).absolutePath,
                 instanceDir = paths.instanceDir(instance.id).absolutePath,
+                controlsDir = paths.controls.absolutePath,
             )
             when (val r = engine.prepare(request) { msg -> step(msg) }) {
                 is PrepareResult.Failed -> return fail(id, r.reason, r.fix)

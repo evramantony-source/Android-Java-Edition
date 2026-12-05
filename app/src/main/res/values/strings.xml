@@ -45,4 +45,24 @@
     <string name="welcome_step_play_body">The first launch downloads the game from Mojang (about 400–700 MB), so use Wi-Fi.</string>
     <string name="welcome_add_account">Add an account</string>
     <string name="welcome_skip">Skip for now</string>
+    <string name="g_menu">Game menu</string>
+    <string name="g_section_game">Game</string>
+    <string name="g_send_text">Type text</string>
+    <string name="g_send_text_hint">Text to type into the game</string>
+    <string name="g_send">Send</string>
+    <string name="g_send_key">Send a key</string>
+    <string name="g_change_layout">Change control layout</string>
+    <string name="g_edit_layout">Edit control layout</string>
+    <string name="g_force_close">Force close</string>
+    <string name="g_force_close_text">Forcing the game to close may corrupt your world or lose unsaved settings. Quit from the game\'s own menu when you can.</string>
+    <string name="g_fps">%1$d FPS</string>
+    <string name="g_memory">RAM %1$d / %2$d MB</string>
+    <string name="g_menu_hidden">The menu button is hidden. Use the Back gesture to open the game menu.</string>
+    <string name="g_exited">Game exited (code %1$d)</string>
+    <string name="g_hide_log">Hide log</string>
+    <string name="g_show_log">Show log</string>
+    <string name="g_layouts_empty">No layouts found.</string>
+    <string name="g_path_copied">This folder can\'t be opened in the Files app; its path was copied.</string>
+    <string name="g_magnifier_show">Show the game</string>
+    <string name="g_magnifier_hide">Hide</string>
 </resources>

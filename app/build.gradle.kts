@@ -179,6 +179,7 @@ dependencies {
     implementation(project(":feature-accounts"))
     implementation(project(":feature-instances"))
     implementation(project(":feature-browse"))
+    implementation(project(":controls"))
     implementation(project(":feature-controls"))
     implementation(project(":feature-settings"))
     implementation(project(":feature-diagnostics"))

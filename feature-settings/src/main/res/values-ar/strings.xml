@@ -118,4 +118,11 @@
     </plurals>
     <string name="open_folder">فتح مجلد المشغّل</string>
     <string name="path_copied">لا يمكن فتح هذا المجلد في تطبيق الملفات، لذا نُسخ مساره.</string>
+    <string name="s_controls">التحكم</string>
+    <string name="s_controls_sum">التخطيطات، الفأرة باللمس، الإيماءات، وحدة التحكم، الجيروسكوب</string>
+    <string name="custom_resolution">دقة مخصّصة</string>
+    <string name="custom_resolution_sum">اعرض اللعبة بعرض وارتفاع محدّدين بدلًا من نسبة من الشاشة</string>
+    <string name="custom_resolution_size">العرض × الارتفاع</string>
+    <string name="max_refresh_rate">أعلى معدّل تحديث</string>
+    <string name="max_refresh_rate_sum">اطلب من الشاشة أسرع معدّل تحديث أثناء اللعب</string>
 </resources>

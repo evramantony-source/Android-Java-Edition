@@ -45,4 +45,24 @@
     <string name="welcome_step_play_body">أول تشغيل ينزّل اللعبة من Mojang (نحو 400–700 ميغابايت)، لذا استخدم Wi-Fi.</string>
     <string name="welcome_add_account">أضف حسابًا</string>
     <string name="welcome_skip">تخطَّ الآن</string>
+    <string name="g_menu">قائمة اللعبة</string>
+    <string name="g_section_game">اللعبة</string>
+    <string name="g_send_text">كتابة نص</string>
+    <string name="g_send_text_hint">النص المراد كتابته في اللعبة</string>
+    <string name="g_send">إرسال</string>
+    <string name="g_send_key">إرسال مفتاح</string>
+    <string name="g_change_layout">تغيير تخطيط التحكم</string>
+    <string name="g_edit_layout">تعديل تخطيط التحكم</string>
+    <string name="g_force_close">إغلاق إجباري</string>
+    <string name="g_force_close_text">قد يؤدي إغلاق اللعبة إجباريًا إلى تلف عالمك أو فقدان الإعدادات غير المحفوظة. اخرج من قائمة اللعبة نفسها متى أمكن.</string>
+    <string name="g_fps">%1$d إطار/ث</string>
+    <string name="g_memory">الذاكرة %1$d / %2$d م.ب</string>
+    <string name="g_menu_hidden">زر القائمة مخفي. استخدم إيماءة الرجوع لفتح قائمة اللعبة.</string>
+    <string name="g_exited">خرجت اللعبة (الرمز %1$d)</string>
+    <string name="g_hide_log">إخفاء السجل</string>
+    <string name="g_show_log">عرض السجل</string>
+    <string name="g_layouts_empty">لا توجد تخطيطات.</string>
+    <string name="g_path_copied">تعذّر فتح هذا المجلد في تطبيق الملفات؛ تم نسخ مساره.</string>
+    <string name="g_magnifier_show">عرض اللعبة</string>
+    <string name="g_magnifier_hide">إخفاء</string>
 </resources>

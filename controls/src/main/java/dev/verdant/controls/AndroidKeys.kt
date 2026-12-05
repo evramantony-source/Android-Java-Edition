@@ -1,4 +1,4 @@
-package dev.verdant.launcher.game
+package dev.verdant.controls
 
 import android.view.KeyEvent
 

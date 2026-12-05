@@ -69,6 +69,7 @@ import dev.verdant.ui.util.findActivity
 private enum class Section(val title: Int, val summary: Int, val icon: ImageVector) {
     APPEARANCE(R.string.s_appearance, R.string.s_appearance_sum, Icons.Palette),
     GAME(R.string.s_game, R.string.s_game_sum, Icons.Game),
+    CONTROLS(R.string.s_controls, R.string.s_controls_sum, Icons.Touch),
     JAVA(R.string.s_java, R.string.s_java_sum, Icons.Memory),
     DOWNLOADS(R.string.s_downloads, R.string.s_downloads_sum, Icons.Download),
     DIAGNOSTICS(R.string.s_diagnostics, R.string.s_diagnostics_sum, Icons.Bug),
@@ -76,15 +77,22 @@ private enum class Section(val title: Int, val summary: Int, val icon: ImageVect
 }
 
 /**
- * Global settings (Modrinth's settings modal as pages). [about] renders the About page;
+ * Global settings (Modrinth's settings modal as pages). [about] renders the About page and
+ * [controls] the Controls page (both live in other modules);
  * [onEngineTest] opens the Phase 1 engine test screen (developer option).
  */
 @Composable
-fun SettingsScreen(about: @Composable (onBack: () -> Unit) -> Unit, onEngineTest: () -> Unit, vm: SettingsViewModel = hiltViewModel()) {
+fun SettingsScreen(
+    about: @Composable (onBack: () -> Unit) -> Unit,
+    controls: @Composable (onBack: () -> Unit) -> Unit,
+    onEngineTest: () -> Unit,
+    vm: SettingsViewModel = hiltViewModel(),
+) {
     var section by rememberSaveable { mutableStateOf<Section?>(null) }
     BackHandler(section != null) { section = null }
     val s = section
     if (s == Section.ABOUT) { about { section = null }; return }
+    if (s == Section.CONTROLS) { controls { section = null }; return }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
         if (s == null) {
             SectionTitle(stringResource(R.string.settings))
@@ -102,7 +110,7 @@ fun SettingsScreen(about: @Composable (onBack: () -> Unit) -> Unit, onEngineTest
                 Section.JAVA -> JavaRuntimes(vm)
                 Section.DOWNLOADS -> Downloads(vm)
                 Section.DIAGNOSTICS -> Diagnostics(vm, onEngineTest)
-                Section.ABOUT -> Unit
+                Section.ABOUT, Section.CONTROLS -> Unit
             }
         }
     }
@@ -188,7 +196,17 @@ private fun GameDefaults(vm: SettingsViewModel) {
         ChoiceRow(stringResource(R.string.graphics_api), g.graphicsApi, listOf(
             "default_opengl" to stringResource(R.string.api_default_opengl), "default" to stringResource(R.string.api_default), "opengl" to "OpenGL", "vulkan" to "Vulkan",
         ), { v -> vm.game { it.copy(graphicsApi = v) } })
-        SliderRow(stringResource(R.string.resolution), g.resolutionScale, 25..100, { v -> vm.game { it.copy(resolutionScale = v) } }, step = 5, format = { "$it%" })
+        SwitchRow(stringResource(R.string.custom_resolution), g.customResolution, { v ->
+            val m = context.resources.displayMetrics
+            vm.game {
+                if (!v || it.customWidth > 0) it.copy(customResolution = v)
+                else it.copy(customResolution = true, customWidth = maxOf(m.widthPixels, m.heightPixels), customHeight = minOf(m.widthPixels, m.heightPixels))
+            }
+        }, summary = stringResource(R.string.custom_resolution_sum))
+        if (g.customResolution) SettingRow(stringResource(R.string.custom_resolution_size), "${g.customWidth} × ${g.customHeight}",
+            onClick = { editing = R.string.custom_resolution_size to "${g.customWidth}x${g.customHeight}" })
+        else SliderRow(stringResource(R.string.resolution), g.resolutionScale, 25..100, { v -> vm.game { it.copy(resolutionScale = v) } }, step = 5, format = { "$it%" })
+        SwitchRow(stringResource(R.string.max_refresh_rate), g.maxRefreshRate, { v -> vm.game { it.copy(maxRefreshRate = v) } }, summary = stringResource(R.string.max_refresh_rate_sum))
     }
     SectionTitle(stringResource(R.string.renderer_advanced))
     Card {
@@ -211,7 +229,11 @@ private fun GameDefaults(vm: SettingsViewModel) {
             title = { Text(stringResource(title)) },
             text = { OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth()) },
             confirmButton = { TextButton(onClick = {
-                if (title == R.string.jvm_args) vm.game { it.copy(jvmArgs = text) } else vm.game { it.copy(customInfo = text) }
+                when (title) {
+                    R.string.jvm_args -> vm.game { it.copy(jvmArgs = text) }
+                    R.string.custom_resolution_size -> parseResolution(text)?.let { (w, h) -> vm.game { it.copy(customWidth = w, customHeight = h) } }
+                    else -> vm.game { it.copy(customInfo = text) }
+                }
                 editing = null
             }) { Text(stringResource(R.string.save)) } },
             dismissButton = { TextButton(onClick = { editing = null }) { Text(stringResource(R.string.cancel)) } },
@@ -315,3 +337,9 @@ private fun Diagnostics(vm: SettingsViewModel, onEngineTest: () -> Unit) {
     Card { SettingRow(stringResource(R.string.engine_test), stringResource(R.string.engine_test_sum), onClick = onEngineTest, leading = Icons.Code) }
 }
 
+/** "1920x1080" (or with ×, * or spaces) as a width and height between 2 and 8192; null if it isn't one. */
+internal fun parseResolution(text: String): Pair<Int, Int>? {
+    val m = Regex("""^\s*(\d{1,5})\s*[x×X*]\s*(\d{1,5})\s*$""").find(text) ?: return null
+    val w = m.groupValues[1].toInt(); val h = m.groupValues[2].toInt()
+    return if (w in 2..8192 && h in 2..8192) w to h else null
+}

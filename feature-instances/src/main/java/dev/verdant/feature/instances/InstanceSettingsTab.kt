@@ -112,6 +112,12 @@ fun InstanceSettingsTab(i: Instance, vm: InstanceViewModel) {
                 SliderRow(stringResource(R.string.resolution), s.resolutionScale ?: g.resolutionScale, 25..100, { v -> upd { it.copy(resolutionScale = v) } }, step = 5, format = { "$it%" },
                     summary = stringResource(R.string.resolution_summary))
             }
+            val layouts by vm.layouts.collectAsStateWithLifecycle()
+            ChoiceRow(
+                stringResource(R.string.control_layout), s.controlLayout.orEmpty(),
+                listOf("" to stringResource(R.string.control_layout_global)) + layouts.filter { it.problem == null }.map { it.fileName to it.name },
+                { v -> upd { it.copy(controlLayout = v.ifBlank { null }) } },
+            )
         }
 
         SectionTitle(stringResource(R.string.section_game))
@@ -130,6 +136,8 @@ fun InstanceSettingsTab(i: Instance, vm: InstanceViewModel) {
                 { v -> upd { it.copy(versionIsolation = v) } }, summary = stringResource(R.string.isolation_summary))
             ChoiceRow(stringResource(R.string.skip_integrity), s.skipIntegrityCheck, listOf(null to "$useGlobal (${if (g.skipIntegrityCheck) on else off})", true to on, false to off),
                 { v -> upd { it.copy(skipIntegrityCheck = v) } }, summary = stringResource(R.string.skip_integrity_summary))
+            ChoiceRow(stringResource(R.string.touch_controller), s.touchController == true, listOf(false to off, true to on),
+                { v -> upd { it.copy(touchController = v.takeIf { it }) } }, summary = stringResource(R.string.touch_controller_summary))
         }
         Text(stringResource(R.string.folder_path, vm.folderPath()), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 16.dp))
     }

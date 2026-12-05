@@ -31,6 +31,8 @@ data class InstanceSettings(
     val customInfo: String? = null,
     /** "default_opengl", "default", "opengl" or "vulkan" (see engine Options.apply); null = global. */
     val graphicsApi: String? = null,
+    /** Pass touches to the TouchController mod (Zalith's enableTouchProxy); null = off. */
+    val touchController: Boolean? = null,
 )
 
 @Serializable
@@ -75,4 +77,10 @@ data class GlobalGameSettings(
     val dumpShaders: Boolean = false,
     /** Asks Android for steady clocks while playing (less throttling, more heat). */
     val sustainedPerformance: Boolean = false,
+    /** Render at [customWidth]×[customHeight] instead of a percentage of the screen. */
+    val customResolution: Boolean = false,
+    val customWidth: Int = 0,
+    val customHeight: Int = 0,
+    /** Ask for the display's highest refresh rate at the current resolution while playing. */
+    val maxRefreshRate: Boolean = true,
 )

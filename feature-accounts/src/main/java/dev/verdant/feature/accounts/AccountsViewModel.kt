@@ -31,6 +31,8 @@ data class AccountsUi(
     val profileChoice: List<YggdrasilAuth.Profile>? = null,
     /** Bumped when an add-account flow finished, so the sheet can close. */
     val added: Int = 0,
+    /** The Microsoft account whose skin and capes are open, with its profile. */
+    val wardrobe: Pair<String, dev.verdant.core.auth.MinecraftProfileApi.Profile>? = null,
 )
 
 @HiltViewModel
@@ -118,4 +120,20 @@ class AccountsViewModel @Inject constructor(
     fun refresh(account: Account) = run { repo.ensureFresh(account.copy(expiresAt = 0), allowOffline = false) }
 
     fun clearError() = _ui.update { it.copy(error = null) }
+
+    // Microsoft skin and cape (Mojang's profile API) -----------------------------------------
+
+    fun openWardrobe(id: String) = run { val p = repo.microsoftProfile(id); _ui.update { it.copy(wardrobe = id to p) } }
+
+    fun closeWardrobe() = _ui.update { it.copy(wardrobe = null) }
+
+    fun uploadMicrosoftSkin(id: String, uri: Uri, slim: Boolean) = run {
+        val p = context.contentResolver.openInputStream(uri)?.let { repo.uploadMicrosoftSkin(id, it, slim) } ?: error("Couldn't open that file.")
+        _ui.update { it.copy(wardrobe = id to p) }
+    }
+
+    fun setMicrosoftCape(id: String, capeId: String?) = run {
+        val p = repo.setMicrosoftCape(id, capeId)
+        _ui.update { it.copy(wardrobe = id to p) }
+    }
 }

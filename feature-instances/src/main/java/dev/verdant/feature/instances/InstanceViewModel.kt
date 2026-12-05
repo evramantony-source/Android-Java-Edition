@@ -93,7 +93,16 @@ class InstanceViewModel @Inject constructor(
     private val tasks: TaskQueue,
     private val gameInstaller: dev.verdant.core.install.GameInstaller,
     private val optiFine: dev.verdant.core.install.loader.OptiFineProvider,
+    private val layoutStore: dev.verdant.controls.LayoutStore,
 ) : ViewModel() {
+    /** Control layouts for the per-instance layout choice. */
+    private val _layouts = kotlinx.coroutines.flow.MutableStateFlow<List<dev.verdant.controls.LayoutEntry>>(emptyList())
+    val layouts: StateFlow<List<dev.verdant.controls.LayoutEntry>> = _layouts
+
+    fun refreshLayouts() {
+        viewModelScope.launch { _layouts.value = withContext(Dispatchers.IO) { runCatching { layoutStore.list() }.getOrDefault(emptyList()) } }
+    }
+
     val id: String = checkNotNull(savedState["id"])
     val instance: StateFlow<Instance?> = repo.instances.map { l -> l.firstOrNull { it.id == id } ?: repo.get(id) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, repo.get(id))
@@ -104,6 +113,7 @@ class InstanceViewModel @Inject constructor(
 
     init {
         refreshAll()
+        refreshLayouts()
         viewModelScope.launch {
             val mc = instance.value?.mcVersion ?: return@launch
             val (all, rec) = withContext(Dispatchers.IO) { rendererCatalog.renderers() to rendererCatalog.recommendedRenderers(mc) }

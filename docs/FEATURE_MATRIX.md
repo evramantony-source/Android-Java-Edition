@@ -72,7 +72,7 @@ Status: `Planned (Pn)` → `Implemented` (code in the build; launch-related item
 | Mod manager: enable/disable/delete, sort, metadata (fabric.mod.json, mods.toml) | `ModsManagerScreen.kt` | feature-instances | Implemented (P3 manage, P4 metadata and icons, D-045) | U+M |
 | Resource pack / shader pack / datapack / world / screenshot managers | `*ManagerScreen.kt` | feature-instances | Implemented (P3 packs and worlds, P4 data packs per world and screenshots) | U+M |
 | Server list (servers.dat via NBT) | `ServerListScreen.kt`, OpenNBT | feature-instances | Implemented (P3, read-only, own NBT reader) | U |
-| File manager with text editor and trash | `FileManagerRootScreen.kt`, `FmEditorScreen.kt`, `FmTrashScreen.kt` | feature-instances | Planned (P5) | M |
+| File manager with text editor and trash | `FileManagerRootScreen.kt`, `FmEditorScreen.kt`, `FmTrashScreen.kt` | feature-instances | Implemented (P5), simpler than upstream (D-059) | U+M |
 
 ## E. Java
 | Feature | Zalith reference | Module | Status | Test method |
@@ -89,34 +89,36 @@ Status: `Planned (Pn)` → `Implemented` (code in the build; launch-related item
 | Microsoft device-code login, XBL/XSTS/Minecraft token, refresh | `account/microsoft/*` | feature-accounts | Implemented (P2) | M |
 | authlib-injector / Yggdrasil third-party servers (add/remove servers) | `account/auth_server/*`, `auth_libs/authlib-injector.jar` | feature-accounts | Implemented (P2 core, P3 screens) | M |
 | nide8auth | `auth_libs/nide8auth.jar` | feature-accounts | Implemented (P2 core, P3 screens) | M |
-| Skin/cape download & wardrobe | `account/wardrobe/*` | feature-accounts | Planned (P5) | M |
+| Skin/cape download & wardrobe | `account/wardrobe/*` | feature-accounts | Implemented: offline skins and capes (P2, P3), Microsoft skin upload and cape choice (P5, D-058) | U+M |
 | Encrypted account storage (SQLCipher) | Room + sqlcipher | core | Implemented (P2) as Keystore AES-GCM, see D-014 | U |
 
 ## G. Controls & input
 | Feature | Zalith reference | Module | Status | Test method |
 |---|---|---|---|---|
-| Virtual mouse: slide / click modes, sensitivity, size, hide, custom pointer + hotspots per cursor shape | `ControlSettings.*mouse*`, `ui/control/mouse` | feature-controls | Planned (P5) | M |
-| Touch block modes, long-press delay | `mouseTouchBlockMode`, `mouseLongPressDelay` | feature-controls | Planned (P5) | M |
-| Gestures: tap / long-press actions | `gesture*` | feature-controls | Planned (P5) | M |
-| Gyroscope aiming (sensitivity, sample rate, smoothing, invert) | `gyroscope*`, `ui/control/gyroscope` | feature-controls | Planned (P5) | M |
-| Physical mouse & keyboard, captured-mouse sensitivity, IME keycode | `physicalMouseMode`, `mouseCaptureSensitivity` | feature-controls | Planned (P5) | M |
-| Gamepad: mapped / raw SDL modes, dead zone, remapper UI, cursor/camera sensitivity, joystick mode | `ui/control/gamepad/*`, `game/sdl` | feature-controls | Planned (P5) | M |
-| Layout editor: widgets, joystick, styles + style cabinet, layers, translatable labels, snap modes | `ui/screens/main/control_editor/**` | feature-controls | Planned (P5) | M |
-| Import / export / share layouts; default layout | `ControlManageScreen.kt`, `assets/default_layout.json` | feature-controls | Planned (P5) | U+M |
-| Hotbar touch zone (auto/custom size, double/long click) | `hotbarRule`, `hotbar*` | feature-controls | Planned (P5) | M |
-| Controls opacity, touch vibration | `controlsOpacity`, `VersionConfig.touchVibrate*` | feature-controls | Planned (P5) | M |
-| TouchController mod support (proxy client) | `game/support/touch_controller`, `proxy-client-android` | feature-controls | Planned (P5) | M |
+| Virtual mouse: slide / click modes, sensitivity, size, hide | `ControlSettings.*mouse*`, `ui/control/mouse` | controls | Implemented (P5). Custom pointer images with per-shape hotspots are not ported: the pointer is drawn by the launcher | M |
+| Touch block modes (left / right half), long-press delay | `mouseTouchBlockMode`, `mouseLongPressDelay` | controls | Implemented (P5) | M |
+| Gestures: tap / long-press actions, two-finger scroll in menus | `gesture*` | controls | Implemented (P5) | M |
+| Gyroscope aiming (sensitivity, sample rate, smoothing, invert) | `gyroscope*`, `ui/control/gyroscope` | controls | Implemented (P5), both landscape directions (D-054) | U+M |
+| Physical mouse & keyboard, captured-mouse sensitivity | `physicalMouseMode`, `mouseCaptureSensitivity` | controls/app | Implemented (P5) | M |
+| Gamepad: default mapping, dead zone, cursor/camera sensitivity | `ui/control/gamepad/*` | controls | Implemented (P5). Remapper UI and raw SDL mode not in v1.0 (D-051) | U+M |
+| Layout editor: buttons, text boxes, joysticks, events, layers, visibility, snap, layout info | `ui/screens/main/control_editor/**` | feature-controls | Implemented (P5) on LayerController's editor canvas (D-053). Style editor not ported: existing styles can be assigned | M |
+| Import / export / share / duplicate layouts; default layout; per-instance layout | `ControlManageScreen.kt`, `assets/default_layout.json` | feature-controls | Implemented (P5) | U+M |
+| Hotbar touch zone (auto/custom size, double tap, long press) | `hotbarRule`, `hotbar*` | controls | Implemented (P5), D-052 | U+M |
+| Controls opacity, touch vibration | `controlsOpacity`, `touchVibrate*` | controls | Implemented (P5) | M |
+| TouchController mod support (proxy client) | `game/support/touch_controller`, `proxy-client-android` | controls/app | Implemented (P5) per instance, touch and vibration. The mod's own text-input channel is not used: the launcher keyboard works as usual (D-061) | M |
 
 ## H. In-game
 | Feature | Zalith reference | Module | Status | Test method |
 |---|---|---|---|---|
-| Text input (IME), input magnifier, auto-show IME for SDL | `ui/control/input/*`, `sdlAutoShowIme`, `imeMagnifierAutoShow` | app | Planned (P5) | M |
+| Text input (IME), send text, input magnifier | `ui/control/input/*`, `imeMagnifierAutoShow` | app/controls | Implemented (P5). Magnifier: D-062 | M |
 | Clipboard both ways | `ZLNativeInvoker.querySystemClipboard/putClipboardData` | engine | Implemented (P1) | M |
-| Open links / file picker / open folder from game | `ZLNativeInvoker.openLink`, `OpenFolder.kt` | engine/app | Planned (P5) | M |
-| Game menu ball overlay (position, opacity) | `GameBall.kt`, `showMenuBall` | app | Planned (P5) | M |
-| Send keycode dialog, replace controls in game, force close | `SendKeycodeDialog.kt`, `ReplacementControlDialog.kt`, `ForceCloseDialog.kt` | app | Planned (P5) | M |
-| FPS (number / chart), memory display | `showFPS`, `fpsDisplayMode`, `FpsChart.kt`, `showMemory` | app | Planned (P5) | M |
-| Fullscreen game, resolution % or custom width/height | `gameFullScreen`, `resolution*` | engine/app | Fullscreen game and resolution % implemented (P1, P3 global and per instance). Custom width and height in P5 | M |
+| Open links / open folder from game | `ZLNativeInvoker.openLink`, `OpenFolder.kt` | engine/app | Implemented (P5), D-055 | M |
+| Game menu ball overlay (position, opacity, hide) | `GameBall.kt`, `showMenuBall` | app | Implemented (P5) | M |
+| Send keycode, replace controls in game, edit layout in game, force close | `SendKeycodeDialog.kt`, `ReplacementControlDialog.kt`, `ForceCloseDialog.kt` | app | Implemented (P5) | M |
+| FPS number, memory display | `showFPS`, `fpsDisplayMode`, `showMemory` | app | Implemented (P5). The FPS chart comes with the Phase 6 performance overlay | M |
+| Fullscreen game, resolution % or custom width/height | `gameFullScreen`, `resolution*` | engine/app | Implemented: fullscreen and resolution % (P1, P3). Custom width and height (P5) | M |
+| Narrator (text to speech) | `bridge/FliteTts.kt` | engine | Implemented (P5), D-057 | M |
+| Back button: close keyboard, close menu, open menu, else Esc | `GameScreen` back handling | app | Implemented (P5) | M |
 
 ## I. Diagnostics
 | Feature | Zalith reference | Module | Status | Test method |
