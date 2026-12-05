@@ -30,13 +30,30 @@ Legend: ✅ verified working · ❌ verified failing · ⚠️ works with issues
 
 `.github/workflows/launch-test.yml` runs on every manual start, every Monday, and inside every
 engine-update pull request. Each row installs the debug APK in an Android emulator (API 34,
-google_apis, x86_64, 4 GB RAM, `-gpu swiftshader_indirect`), creates the offline account `CITest`
+google_apis, x86_64, 4 GB RAM, `-gpu swiftshader_indirect`, or `swangle_indirect` for 26.x), creates the offline account `CITest`
 and an instance, downloads the game and presses Play. A row passes only when the game's
 `latest.log` shows the title screen was reached ("Sound engine started" or the texture atlas line)
 within 45 minutes. It fails on a crash report, the game process ending, or the timeout. Every row
 uploads a screenshot, the launcher log, `latest.log`, `options.txt` and any crash report as an
 artifact. Versions are picked from Mojang's live manifest on every run, so "latest release" and
 "latest snapshot" move by themselves.
+
+**Rows marked "(to renderer)".** No emulator GPU can draw Minecraft 26.x. Its OpenGL renderer needs
+texture buffers (OpenGL ES 3.2) and its Vulkan renderer needs Vulkan 1.2 with dynamic rendering,
+push descriptors and vertex attribute divisors. The emulator offers OpenGL ES 3.1 at most and
+doesn't pass those Vulkan extensions through. This was tried with SwiftShader (`swiftshader_indirect`),
+ANGLE on SwiftShader (`swangle_indirect`) and the runner's own Mesa llvmpipe/lavapipe (`-gpu host`).
+These rows therefore pass when:
+- the launcher downloaded the version, picked its Java (25) and started the game;
+- the game got through its arguments, LWJGL, and window and graphics-context creation (`Using
+  graphics backend` in `latest.log`);
+- the row's Graphics API reached `options.txt` (the launcher logs the line it wrote);
+- on Vulkan rows, the game tried its Vulkan renderer;
+- and the only failure is that GPU limit (shader errors for texture buffers or fragment outputs,
+  or the Vulkan feature check).
+
+Any other error, crash or stall fails the row. Whether 26.x reaches the title screen is checked
+only on a real phone.
 
 <!-- EMULATOR-RESULTS -->
 
@@ -50,12 +67,12 @@ that the game runs on a real phone:
   problems.
 - **The arm64 build is not tested.** The emulator runs the x86_64 libraries and Java. The arm64
   JREs and renderer libraries that phones use are never loaded in CI.
-- **Renderers are not tested.** On x86_64 the emulator rows use the renderer that works there
-  (MobileGlues/ANGLE over SwiftShader). Krypton Wrapper, Zink, Freedreno, Turnip, Panfrost and
+- **Renderers are not tested.** On x86_64 the emulator rows use MobileGlues, over SwiftShader or
+  ANGLE. Krypton Wrapper, Zink, Freedreno, Turnip, Panfrost and
   renderer plugins need real hardware.
-- **Vulkan on a phone is not tested.** The Vulkan rows use SwiftShader's Vulkan 1.3. Whether a
-  phone's driver offers Vulkan 1.2 with dynamic rendering and push descriptors only shows on the
-  phone (Settings → Graphics compatibility).
+- **26.x drawing is not tested, on OpenGL or Vulkan** ("(to renderer)" rows above). Whether a phone's
+  driver offers OpenGL ES 3.2, or Vulkan 1.2 with dynamic rendering and push descriptors, only shows
+  on the phone (Settings → Graphics compatibility).
 - **Touch controls, performance, heat, memory pressure and Android killing the game in the
   background** are not tested.
 

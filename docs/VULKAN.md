@@ -46,8 +46,12 @@ requirement, add its name to the list in `compat/overrides.json` (docs/MAINTENAN
 
 - Choosing the Graphics API, writing it to `options.txt`, and Auto's choice.
 - The Graphics compatibility screen.
-- In the **emulator** (SwiftShader Vulkan 1.3 on x86_64), the launch tests start the latest release
-  and snapshot with **Prefer Vulkan** (docs/TEST_REPORT.md, "Emulator launch tests").
+- In the **emulator**, the Vulkan rows of the launch tests check that **Prefer Vulkan** reaches the
+  game's `options.txt` and that the game then tries its Vulkan renderer. The game can't run on Vulkan
+  there: the emulator's Vulkan driver offers no `VK_KHR_dynamic_rendering`, `VK_KHR_push_descriptor`
+  or `VK_EXT_vertex_attribute_divisor`, with SwiftShader or with the runner's own Mesa (lavapipe)
+  behind it. So Minecraft's Vulkan renderer has **not been seen working anywhere yet**; the first
+  phone test will be the first real check (TEST_REPORT, "First real-device checklist").
 
 ## What depends on the phone
 
