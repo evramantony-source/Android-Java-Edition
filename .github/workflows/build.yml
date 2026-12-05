@@ -6,6 +6,11 @@ on:
   pull_request:
   workflow_dispatch:
   workflow_call:
+    inputs:
+      ref:
+        description: Commit or branch to build (used by the engine-update workflow)
+        type: string
+        required: false
     secrets:
       KEYSTORE_BASE64: { required: false }
       KEYSTORE_PASSWORD: { required: false }
@@ -15,7 +20,7 @@ on:
       CURSEFORGE_API_KEY: { required: false }
 
 concurrency:
-  group: build-${{ github.ref }}
+  group: build-${{ inputs.ref || github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -36,6 +41,7 @@ jobs:
       - name: Checkout (with engine submodule and tags)
         uses: actions/checkout@v4
         with:
+          ref: ${{ inputs.ref || github.ref }}
           submodules: recursive
           fetch-depth: 0
 
@@ -61,7 +67,7 @@ jobs:
       # Builds on main are the ones you install, so they must carry the permanent release key:
       # an APK signed with any other key can't update the installed app (docs/BUILD.md, D-079).
       - name: Require the release key on main
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && !inputs.ref
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
         run: |
@@ -91,7 +97,7 @@ jobs:
         run: ./gradlew --stacktrace lint test assembleRelease
 
       - name: Check main builds carry the release certificate
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && !inputs.ref
         run: |
           expected=$(tr -d ' :\n' < .github/release-cert-sha256.txt | tr 'a-f' 'A-F')
           apksigner="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner"
