@@ -58,7 +58,7 @@ only on a real phone.
 <!-- EMULATOR-RESULTS -->
 ### Results
 
-Launch test run 47534876876, commit `51ea00f`, 2026-12-05. Versions were read from Mojang's live
+Launch test run 47537724449, commit `3ba14bc`, 2026-12-05. Versions were read from Mojang's live
 manifest that day (latest release 26.3, latest snapshot 26.4-rc-1). Every row installed the APK
 built from that commit.
 
@@ -71,7 +71,7 @@ built from that commit.
 | 26.4-rc-1 vanilla, Prefer OpenGL | 25 | ANGLE | ⚠️ (to renderer) passed: stopped at the GPU limit (`GL_EXT_texture_buffer` not supported) |
 | 26.4-rc-1 vanilla, Prefer Vulkan | 25 | ANGLE | ⚠️ (to renderer) passed: `options.txt` got `"vulkan"`; the Vulkan feature check failed as above; stopped at the GPU limit |
 | Fabric on 26.3 | 25 | ANGLE | ⚠️ (to renderer) passed: Fabric Loader 0.20.1 loaded 4 mods; stopped at the GPU limit |
-| P6-1 pre-launch checks | — | SwiftShader | ⏳ still running when this table was written |
+| P6-1 pre-launch checks (memory warning and fix; Forge mod in a Fabric instance, disabled) | — | SwiftShader | ✅ (on the previous run it found a real crash, fixed in `3ba14bc`, D-087) |
 | P6-5 backups (create, restore over, restore as new) | — | SwiftShader | ✅ |
 | P6-6 update checker (real Modrinth data: Lithium, FerriteCore) | — | SwiftShader | ✅ |
 | P6-7 shortcuts (recent, launch from shortcut, removed on delete) | — | SwiftShader | ✅ |
