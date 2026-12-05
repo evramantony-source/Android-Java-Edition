@@ -328,6 +328,9 @@ Nothing that fails on GitHub changes the app on your phone. Only an APK you inst
 
 ## 7. One-time GitHub settings
 
+- **Settings → General → Default branch:** tap the switch icon, choose **main**, then **Update**. The weekly
+  Engine update and Launch test runs only start from the default branch, and the app reads
+  `compat/overrides.json` from `main`.
 - **Settings → Actions → General → Workflow permissions:** select **Read and write permissions** and
   tick **Allow GitHub Actions to create and approve pull requests**. The Engine update workflow needs
   this to open its pull request.
