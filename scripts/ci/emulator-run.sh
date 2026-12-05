@@ -34,16 +34,27 @@ adb shell am start -W -n "$PKG/dev.verdant.launcher.ci.CiActivity" --es scenario
 ci_lines() { grep -a " VerdantCI: " "$OUT/logcat.txt" | sed 's/.* VerdantCI: //'; }
 gamedir() { ci_lines | sed -n 's/^GAMEDIR //p' | tail -1 | tr -d '\r'; }
 
+# adb pull with a retry; failures are written to runner.txt instead of being hidden.
+pull() {
+  local i
+  for i in 1 2 3; do
+    adb pull "$1" "$2" >> "$OUT/pull.txt" 2>&1 && return 0
+    adb wait-for-device; sleep 2
+  done
+  echo "pull failed: $1" >> "$OUT/runner.txt"; return 1
+}
+
 collect() {
   log "Collecting artifacts"
+  adb wait-for-device
   adb exec-out screencap -p > "$OUT/screenshot.png" 2>/dev/null || true
   local gd; gd=$(gamedir)
   if [ -n "$gd" ]; then
-    adb pull "$gd/logs/latest.log" "$OUT/latest.log" >/dev/null 2>&1 || true
-    adb pull "$gd/logs/launcher_latest.log" "$OUT/game-launcher.log" >/dev/null 2>&1 || true
-    adb pull "$gd/crash-reports" "$OUT/crash-reports" >/dev/null 2>&1 || true
+    pull "$gd/logs/latest.log" "$OUT/latest.log" || true
+    pull "$gd/logs/launcher_latest.log" "$OUT/game-launcher.log" || true
+    pull "$gd/crash-reports" "$OUT/crash-reports" || true
     adb shell "ls $gd/hs_err*.log" 2>/dev/null | tr -d '\r' | while read -r f; do adb pull "$f" "$OUT/" >/dev/null 2>&1; done
-    adb pull "$gd/options.txt" "$OUT/options.txt" >/dev/null 2>&1 || true
+    pull "$gd/options.txt" "$OUT/options.txt" || true
   fi
   for d in /sdcard/Android/data/$PKG/files /data/data/$PKG/files; do
     adb pull "$d/logs" "$OUT/launcher-logs" >/dev/null 2>&1 || true
@@ -55,15 +66,16 @@ collect() {
 
 LIMIT="${LIMIT:-}"; API="${API:-}"
 GPU_LIMIT_RE="GL_EXT_texture_buffer' : extension is not supported|array indexes for fragment outputs must be constant|does not support required (features|extensions) from FeatureSet"
+why_not=""
 limit_reached() { # $1 = latest.log text, $2 = crash report text
   [ "$LIMIT" = renderer ] || return 1
-  echo "$1" | grep -q "Using graphics backend" || return 1
-  echo "$1" | grep -qE "$GPU_LIMIT_RE" || return 1
+  echo "$1" | grep -q "Using graphics backend" || { why_not="the game never created its graphics backend"; return 1; }
+  echo "$1" | grep -qE "$GPU_LIMIT_RE" || { why_not="no known emulator GPU limit in latest.log"; return 1; }
   # The Graphics API chosen for the row must have reached the game's options.txt.
-  if [ -n "$API" ] && ! adb shell "cat '$gd/logs/launcher_latest.log' 2>/dev/null" | grep -q "Graphics API: $API; options.txt preferredGraphicsBackend:\"$API\""; then return 1; fi
-  if [ "$API" = vulkan ] && ! echo "$1" | grep -q "from FeatureSet \[Minecraft base required\]"; then return 1; fi
+  if [ -n "$API" ] && ! adb shell "cat '$gd/logs/launcher_latest.log' 2>/dev/null" | grep -q "Graphics API: $API; options.txt preferredGraphicsBackend:\"$API\""; then why_not="options.txt didn't get the row's Graphics API ($API)"; return 1; fi
+  if [ "$API" = vulkan ] && ! echo "$1" | grep -q "from FeatureSet \[Minecraft base required\]"; then why_not="the game didn't try its Vulkan renderer"; return 1; fi
   # A crash is allowed only when it is the shader failure the GPU limit causes.
-  if [ -n "$2" ] && ! echo "$2" | grep -q "Failed to load required shader programs"; then return 1; fi
+  if [ -n "$2" ] && ! echo "$2" | grep -q "Failed to load required shader programs"; then why_not="the crash has another cause"; return 1; fi
   return 0
 }
 limit_pass() {
@@ -96,7 +108,11 @@ while [ "$(date +%s)" -lt "$deadline" ]; do
     if [ "$(adb shell "ls '$gd/crash-reports' 2>/dev/null | wc -l" | tr -d '\r ')" != "0" ]; then
       crash=$(adb shell "cat '$gd'/crash-reports/*.txt 2>/dev/null" | tr -d '\r')
       if limit_reached "$latest" "$crash"; then limit_pass "$latest"; break; fi
-      log "Crash report written"; status=fail; break
+      log "Crash report written${why_not:+ (not the emulator GPU limit: $why_not)}"
+      echo "$crash" | grep -m1 -E "^Description:" | sed 's/^/  /' | tee -a "$OUT/runner.txt"
+      echo "$crash" | grep -m3 -E "Exception|Error" | sed 's/^/  /' | tee -a "$OUT/runner.txt"
+      echo "$crash" > "$OUT/crash-report.txt"
+      status=fail; break
     fi
     # Without a crash the game may sit on a black screen after the shader errors: give it two
     # minutes to reach the title screen anyway, then accept the GPU limit.
