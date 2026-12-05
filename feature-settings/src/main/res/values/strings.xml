@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="about_license">Free software under the GNU General Public License v3.0 or later. Source code: see the project repository.</string>
-    <string name="api_default">Game default</string>
-    <string name="api_default_opengl">Game default, OpenGL preferred</string>
+    <string name="api_auto">Auto (Vulkan if this device supports it)</string>
+    <string name="api_vulkan">Prefer Vulkan</string>
+    <string name="api_opengl">Prefer OpenGL</string>
     <string name="auto_java">Pick Java automatically</string>
     <string name="auto_java_sum">Uses the Java version each Minecraft version asks for (8, 17, 21 or 25).</string>
     <string name="automatic">Automatic</string>
@@ -143,4 +144,16 @@
     <string name="plugin_driver">Vulkan driver</string>
     <string name="plugin_native">Native libraries</string>
     <string name="plugin_ffmpeg">FFmpeg (video in mods)</string>
+    <string name="graphics_api_sum">Auto uses Vulkan in versions that have it when this device supports everything Minecraft needs, otherwise OpenGL through the renderers.</string>
+    <string name="graphics_compat">Graphics compatibility</string>
+    <string name="graphics_compat_sum">Check this device\'s OpenGL ES and Vulkan support</string>
+    <string name="graphics_gles">OpenGL ES: %1$s</string>
+    <string name="graphics_vulkan">Vulkan: %1$s (Minecraft needs %2$s or newer)</string>
+    <string name="graphics_driver">Vulkan driver: %1$s</string>
+    <string name="graphics_none">not available</string>
+    <string name="graphics_verdict_yes">Minecraft\'s Vulkan renderer: supported</string>
+    <string name="graphics_verdict_no">Minecraft\'s Vulkan renderer: not supported on this device</string>
+    <string name="graphics_auto">Graphics API "Auto" picks: %1$s</string>
+    <string name="graphics_note">Requirements come from compat/overrides.json and can change without an app update. OpenGL works through the bundled renderers on every device.</string>
+    <string name="close_dialog">Close</string>
 </resources>

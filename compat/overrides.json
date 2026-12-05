@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "rules": [],
+  "javaSources": [
+    {
+      "type": "github-release",
+      "repo": "FCL-Team/Android-OpenJDK-Build",
+      "assetPattern": "(?i)^jre-?{major}[^0-9].*{arch}.*\\.tar\\.xz$"
+    },
+    {
+      "type": "github-release",
+      "repo": "PojavLauncherTeam/android-openjdk-build-multiarch",
+      "assetPattern": "(?i)^jre-?{major}[^0-9].*{arch}.*\\.tar\\.xz$"
+    }
+  ],
+  "vulkan": {
+    "minApi": "1.2",
+    "extensions": [
+      "VK_KHR_swapchain",
+      "VK_KHR_dynamic_rendering",
+      "VK_KHR_push_descriptor",
+      "VK_KHR_synchronization2",
+      "VK_EXT_vertex_attribute_divisor"
+    ],
+    "features": [
+      "dynamicRendering",
+      "multiDrawIndirect",
+      "drawIndirectFirstInstance",
+      "samplerAnisotropy",
+      "shaderDrawParameters",
+      "timelineSemaphore",
+      "hostQueryReset",
+      "synchronization2",
+      "vertexAttributeInstanceRateDivisor"
+    ]
+  }
+}

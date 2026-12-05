@@ -47,6 +47,12 @@ object CoreModule {
     }
 
     @Provides @Singleton
+    fun compatStore(@ApplicationContext ctx: Context, paths: LauncherPaths): dev.verdant.core.compat.CompatStore =
+        dev.verdant.core.compat.CompatStore(java.io.File(paths.root, "compat/overrides.json")) {
+            runCatching { ctx.assets.open("compat/overrides.json") }.getOrNull()
+        }
+
+    @Provides @Singleton
     fun launcherLog(paths: LauncherPaths): dev.verdant.core.log.LauncherLog = dev.verdant.core.log.LauncherLog(paths.launcherLogs)
 
     @Provides @Singleton

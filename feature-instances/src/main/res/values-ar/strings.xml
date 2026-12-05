@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="add_from_file">إضافة من ملف</string>
-    <string name="api_default">افتراضي اللعبة</string>
-    <string name="api_default_opengl">افتراضي اللعبة مع تفضيل OpenGL</string>
+    <string name="api_auto">تلقائي (Vulkan إن كان الجهاز يدعمه)</string>
+    <string name="api_vulkan">تفضيل Vulkan</string>
+    <string name="api_opengl">تفضيل OpenGL</string>
     <string name="auto_join">الانضمام إلى خادم عند التشغيل</string>
     <string name="automatic">تلقائي</string>
     <string name="back">رجوع</string>
@@ -25,7 +26,7 @@
     <string name="folder_path">المجلد: %1$s</string>
     <string name="game_args">وسائط إضافية للعبة</string>
     <string name="graphics_api">واجهة الرسوميات</string>
-    <string name="graphics_api_summary">تستخدمها فقط إصدارات ماينكرافت التي تتيح Vulkan (‏26.x وما بعدها).</string>
+    <string name="graphics_api_summary">تُكتب في خيارات اللعبة قبل كل تشغيل. الإصدارات التي لا تحتوي على Vulkan تستخدم OpenGL دائمًا.</string>
     <string name="group">تجميع</string>
     <string name="group_group">المجموعة</string>
     <string name="group_loader">المُحمِّل</string>

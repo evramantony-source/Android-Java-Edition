@@ -16,8 +16,10 @@ import javax.inject.Singleton
 @InstallIn(SingletonComponent::class)
 object AppModule {
     @Provides @Singleton
-    fun engine(@ApplicationContext ctx: Context): ZalithEngine =
-        ZalithEngine(ctx, BuildConfig.APP_NAME, BuildConfig.VERSION_NAME)
+    fun engine(@ApplicationContext ctx: Context, paths: dev.verdant.core.paths.LauncherPaths, compat: dev.verdant.core.compat.CompatStore): ZalithEngine {
+        dev.verdant.engine.versions.GameVersions.gameHome = paths.gameHome
+        return ZalithEngine(ctx, BuildConfig.APP_NAME, BuildConfig.VERSION_NAME).also { it.compatProvider = { compat.current() } }
+    }
 
     @Provides fun launchEngine(e: ZalithEngine): LaunchEngine = e
     @Provides fun runtimeManager(e: ZalithEngine): RuntimeManager = e

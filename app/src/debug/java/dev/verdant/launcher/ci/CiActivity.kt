@@ -234,7 +234,7 @@ class CiActivity : ComponentActivity() {
                 check("updates-$slug-versions", versions.size >= 2, "${versions.size} versions for $version")
                 val oldest = versions.minBy { it.published }
                 a.contentInstaller.install(a.contentInstaller.plan(target, project.summary, oldest))
-                installed += oldest.files.first { it.primary }.fileName
+                installed += (oldest.files.firstOrNull { it.primary } ?: oldest.files.first()).fileName
             }
             // The second mod is disabled: it must stay disabled after updating.
             val disabledName = installed[1]

@@ -60,6 +60,7 @@ class LaunchCoordinator @Inject constructor(
     private val tasks: TaskQueue,
     private val runtimes: dev.verdant.engine.api.RuntimeManager,
     private val renderers: dev.verdant.engine.api.RendererCatalog,
+    private val compat: dev.verdant.core.compat.CompatStore,
 ) : LaunchController {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val _state = MutableStateFlow<LaunchState>(LaunchState.Idle)
@@ -179,6 +180,9 @@ class LaunchCoordinator @Inject constructor(
             val skip = if (verifyNext) false.also { verifyNext = false } else instance.settings.skipIntegrityCheck ?: s.game.skipIntegrityCheck
             instance = gameInstaller.ensureInstalled(instance, skip) { p -> step(p.stage + if (p.total > 0) " ${p.done}/${p.total}" else "", if (p.total > 0) p.fraction else null) }
 
+            step("Checking compatibility fixes")
+            // A fix published in compat/overrides.json since start-up applies to this launch; offline, the cached copy does.
+            kotlinx.coroutines.withTimeoutOrNull(5_000) { compat.refresh() }
             step("Preparing Java and renderer")
             val request = LaunchRequest(
                 instance = instance,

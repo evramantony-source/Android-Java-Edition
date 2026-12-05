@@ -193,9 +193,10 @@ private fun GameDefaults(vm: SettingsViewModel) {
     Card {
         ChoiceRow(stringResource(R.string.renderer), g.renderer, listOf("" to auto) + ui.renderers.map { it.id to it.name }, { v -> vm.game { it.copy(renderer = v) } },
             summary = (ui.renderers.firstOrNull { it.id == g.renderer }?.name ?: auto) + " · " + stringResource(R.string.renderer_sum))
-        ChoiceRow(stringResource(R.string.graphics_api), g.graphicsApi, listOf(
-            "default_opengl" to stringResource(R.string.api_default_opengl), "default" to stringResource(R.string.api_default), "opengl" to "OpenGL", "vulkan" to "Vulkan",
-        ), { v -> vm.game { it.copy(graphicsApi = v) } })
+        ChoiceRow(stringResource(R.string.graphics_api), if (g.graphicsApi == "vulkan" || g.graphicsApi == "opengl") g.graphicsApi else "auto", listOf(
+            "auto" to stringResource(R.string.api_auto), "vulkan" to stringResource(R.string.api_vulkan), "opengl" to stringResource(R.string.api_opengl),
+        ), { v -> vm.game { it.copy(graphicsApi = v) } }, summary = stringResource(R.string.graphics_api_sum))
+        SettingRow(stringResource(R.string.graphics_compat), stringResource(R.string.graphics_compat_sum), onClick = vm::checkGraphics)
         SwitchRow(stringResource(R.string.custom_resolution), g.customResolution, { v ->
             val m = context.resources.displayMetrics
             vm.game {
@@ -209,6 +210,8 @@ private fun GameDefaults(vm: SettingsViewModel) {
         SwitchRow(stringResource(R.string.max_refresh_rate), g.maxRefreshRate, { v -> vm.game { it.copy(maxRefreshRate = v) } }, summary = stringResource(R.string.max_refresh_rate_sum))
         SettingRow(stringResource(R.string.auto_tune), stringResource(R.string.auto_tune_sum), onClick = vm::probeTuning)
     }
+    val graphics by vm.graphics.collectAsStateWithLifecycle()
+    graphics?.let { r -> GraphicsCompatDialog(r, onDismiss = vm::closeGraphics) }
     val tuning by vm.tuning.collectAsStateWithLifecycle()
     tuning?.let { t ->
         AlertDialog(

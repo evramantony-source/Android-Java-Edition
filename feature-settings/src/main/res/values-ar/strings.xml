@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="about_license">برنامج حر بموجب رخصة GNU العمومية الإصدار 3.0 أو أحدث. الشيفرة المصدرية: راجع مستودع المشروع.</string>
-    <string name="api_default">افتراضي اللعبة</string>
-    <string name="api_default_opengl">افتراضي اللعبة مع تفضيل OpenGL</string>
+    <string name="api_auto">تلقائي (Vulkan إن كان الجهاز يدعمه)</string>
+    <string name="api_vulkan">تفضيل Vulkan</string>
+    <string name="api_opengl">تفضيل OpenGL</string>
     <string name="auto_java">اختيار Java تلقائيًا</string>
     <string name="auto_java_sum">يستخدم إصدار Java الذي يطلبه كل إصدار من ماينكرافت (8 أو 17 أو 21 أو 25).</string>
     <string name="automatic">تلقائي</string>
@@ -147,4 +148,16 @@
     <string name="plugin_driver">برنامج تشغيل Vulkan</string>
     <string name="plugin_native">مكتبات أصلية</string>
     <string name="plugin_ffmpeg">FFmpeg (الفيديو في التعديلات)</string>
+    <string name="graphics_api_sum">يستخدم الوضع التلقائي Vulkan في الإصدارات التي تدعمه إذا كان الجهاز يوفّر كل ما يحتاجه ماينكرافت، وإلا فـ OpenGL عبر أدوات العرض.</string>
+    <string name="graphics_compat">توافق الرسوميات</string>
+    <string name="graphics_compat_sum">فحص دعم هذا الجهاز لـ OpenGL ES و Vulkan</string>
+    <string name="graphics_gles">OpenGL ES: %1$s</string>
+    <string name="graphics_vulkan">Vulkan: %1$s (يحتاج ماينكرافت %2$s أو أحدث)</string>
+    <string name="graphics_driver">برنامج تشغيل Vulkan: %1$s</string>
+    <string name="graphics_none">غير متوفر</string>
+    <string name="graphics_verdict_yes">أداة عرض Vulkan في ماينكرافت: مدعومة</string>
+    <string name="graphics_verdict_no">أداة عرض Vulkan في ماينكرافت: غير مدعومة على هذا الجهاز</string>
+    <string name="graphics_auto">الوضع التلقائي يختار: %1$s</string>
+    <string name="graphics_note">تأتي المتطلبات من compat/overrides.json ويمكن تغييرها دون تحديث التطبيق. يعمل OpenGL عبر أدوات العرض المضمّنة على كل جهاز.</string>
+    <string name="close_dialog">إغلاق</string>
 </resources>

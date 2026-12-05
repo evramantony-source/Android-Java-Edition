@@ -8,10 +8,16 @@
 package dev.verdant.engine.launch
 
 import android.content.Context
-import dev.verdant.engine.renderer.McVersions
+import dev.verdant.engine.versions.GameVersions
 import java.io.File
 
 object Options {
+    // Release times of the versions where these old option formats changed (from Mojang's
+    // manifest). Only versions released before them are treated the old way; anything newer,
+    // or not known yet, uses today's format.
+    private const val RELEASE_1_11 = "2016-11-14T14:34:40+00:00"
+    private const val RELEASE_1_13 = "2018-07-18T15:11:46+00:00"
+
     /**
      * [graphicsApi] (upstream GraphicsApi): "default_opengl" = OpenGL unless the player chose,
      * "default" = the game decides unless the player chose, "opengl" / "vulkan" = forced.
@@ -27,7 +33,7 @@ object Options {
         }
         map["fullscreen"] = "false"
         map["touchscreen"] = "false"
-        if (McVersions.compare(mcVersion, "1.13") < 0) {
+        if (GameVersions.releasedBefore(mcVersion, RELEASE_1_13)) {
             // Old versions map Shift+W and '@' to F11/F6 through LWJGL2 keycodes.
             map["key_key.fullscreen"] = "0"
             map["key_key.streamStartStop"] = "0"
@@ -55,6 +61,6 @@ object Options {
         val l = java.util.Locale.getDefault()
         val country = l.country.ifEmpty { if (l.language == "en") "us" else l.language }
         val code = "${l.language}_$country"
-        return if (McVersions.compare(mcVersion, "1.11") >= 0) code.lowercase() else "${l.language}_${country.uppercase()}"
+        return if (!GameVersions.releasedBefore(mcVersion, RELEASE_1_11)) code.lowercase() else "${l.language}_${country.uppercase()}"
     }
 }

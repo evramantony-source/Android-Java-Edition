@@ -29,7 +29,7 @@ data class InstanceSettings(
     val versionIsolation: Boolean? = null,
     /** Text shown as the version type on the title screen (Zalith "custom info"); null = global. */
     val customInfo: String? = null,
-    /** "default_opengl", "default", "opengl" or "vulkan" (see engine Options.apply); null = global. */
+    /** "auto", "vulkan" or "opengl" (older files may hold "default_opengl"/"default"); null = global. */
     val graphicsApi: String? = null,
     /** Pass touches to the TouchController mod (Zalith's enableTouchProxy); null = off. */
     val touchController: Boolean? = null,
@@ -70,7 +70,8 @@ data class GlobalGameSettings(
     val skipIntegrityCheck: Boolean = false,
     /** Title-screen version suffix; see GameLauncher.versionType for placeholders. */
     val customInfo: String = "[launcher] [launcher_version]",
-    val graphicsApi: String = "default_opengl",
+    /** "auto" (Vulkan when the device has everything it needs, else OpenGL), "vulkan" or "opengl". */
+    val graphicsApi: String = "auto",
     /** Vulkan driver id: "" = bundled Turnip, otherwise a driver plugin's package name. */
     val vulkanDriver: String = "",
     /** Package names of native-library plugins the player switched off. */

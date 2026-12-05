@@ -112,12 +112,12 @@ class InstancesViewModel @Inject constructor(
                 SortBy.NAME -> filtered.sortedBy { it.name.lowercase() }
                 SortBy.CREATED -> filtered.sortedByDescending { it.createdAt }
                 SortBy.PLAY_TIME -> filtered.sortedByDescending { it.playTimeMs }
-                SortBy.GAME_VERSION -> filtered.sortedWith { a, b -> dev.verdant.engine.renderer.McVersions.compare(b.mcVersion, a.mcVersion) }
+                SortBy.GAME_VERSION -> filtered.sortedByDescending { dev.verdant.engine.versions.GameVersions.sortKey(it.mcVersion) }
             }
             return when (ui.group) {
                 GroupBy.NONE -> listOf(null to sorted)
                 GroupBy.LOADER -> sorted.groupBy { it.loader.display }.toList()
-                GroupBy.GAME_VERSION -> sorted.groupBy { it.mcVersion }.toList().sortedWith { a, b -> dev.verdant.engine.renderer.McVersions.compare(b.first, a.first) }
+                GroupBy.GAME_VERSION -> sorted.groupBy { it.mcVersion }.toList().sortedByDescending { dev.verdant.engine.versions.GameVersions.sortKey(it.first) }
                 GroupBy.GROUP -> sorted.groupBy { it.group?.takeIf { g -> g.isNotBlank() } ?: other }.toList()
             }
         }

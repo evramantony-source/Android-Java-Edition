@@ -39,6 +39,7 @@ internal class HeadlessJvm(private val context: Context, private val spec: JvmJo
     fun run(): Int {
         EnginePaths.init(context)
         GlobalContext = context
+        File(spec.logFile).apply { parentFile?.mkdirs(); if (!exists()) createNewFile() } // opened without O_CREAT
         LoggerBridge.start(spec.logFile)
         val runtime = RuntimesManager.forceReload(spec.runtime)
         val env = RuntimeEnv(runtime)

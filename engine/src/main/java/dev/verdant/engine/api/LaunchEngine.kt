@@ -40,6 +40,10 @@ data class LaunchRequest(
     /** Filled by prepare(). */
     val resolvedRuntime: String? = null,
     val resolvedRenderer: String? = null,
+    /** compat/overrides.json rules that match this launch, merged (filled by prepare()). */
+    val compat: dev.verdant.core.compat.ResolvedCompat? = null,
+    /** "opengl", "vulkan" or "default", decided by prepare() from the Graphics API setting. */
+    val resolvedGraphicsApi: String? = null,
 )
 
 sealed interface PrepareResult {

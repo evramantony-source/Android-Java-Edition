@@ -19,6 +19,7 @@ import javax.inject.Inject
 class VerdantApp : Application() {
     @Inject lateinit var launcherLog: dagger.Lazy<LauncherLog>
     @Inject lateinit var settings: dagger.Lazy<SettingsRepository>
+    @Inject lateinit var compat: dagger.Lazy<dev.verdant.core.compat.CompatStore>
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -26,13 +27,18 @@ class VerdantApp : Application() {
         super.onCreate()
         Http.userAgent = "${BuildConfig.APP_IDENTIFIER}/${BuildConfig.VERSION_NAME}"
         // The game process (":game") writes its own logs into the instance folder.
-        if (isMainProcess()) startLauncherLog()
+        if (isMainProcess()) {
+            startLauncherLog()
+            // Fetch the newest compat/overrides.json; the cached or built-in copy is used meanwhile.
+            scope.launch { compat.get().refresh() }
+        }
     }
 
     private fun startLauncherLog() = scope.launch {
         val log = launcherLog.get()
         if (!log.open()) return@launch
         Logger.sink = { level, tag, msg, t -> log.write(levelChar(level), tag, msg, t) }
+        dev.verdant.core.install.ParseWarnings.listener = { msg -> log.write('W', "VersionJson", msg) }
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, e ->
             log.write('E', "Crash", "Uncaught exception on ${thread.name}", e)

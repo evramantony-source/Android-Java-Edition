@@ -13,6 +13,7 @@ import dev.verdant.engine.api.RendererInfo
 import dev.verdant.engine.internal.EnginePaths
 import dev.verdant.engine.plugin.PluginRenderer
 import dev.verdant.engine.plugin.Plugins
+import dev.verdant.engine.versions.GameVersions
 import java.io.File
 
 abstract class Renderer {
@@ -96,10 +97,9 @@ object Renderers {
 
     fun available(): List<Renderer> = all.filter { isInstalled(it) }
 
-    fun supports(r: Renderer, mcVersion: String): Boolean {
-        val max = r.maxMc
-        return max == null || McVersions.compare(mcVersion, max) <= 0
-    }
+    /** Compares by Mojang's release times (GameVersions); a version that can't be placed counts as supported. */
+    fun supports(r: Renderer, mcVersion: String): Boolean =
+        GameVersions.notNewerThan(mcVersion, r.maxMc) && GameVersions.notOlderThan(mcVersion, r.minMc)
 
     private fun gpuVendorHint(): String = (Build.HARDWARE + " " + Build.BOARD + " " + (if (Build.VERSION.SDK_INT >= 31) Build.SOC_MODEL else "")).lowercase()
 
@@ -115,39 +115,5 @@ object Renderers {
             add(GL4ES)
         }
         return chain.filter { isInstalled(it) && supports(it, mcVersion) }.ifEmpty { available() }
-    }
-}
-
-/** Minimal Minecraft version comparison (release ids like 1.20.1, 26.2; snapshots sort by prefix). */
-/**
- * Compares Minecraft release-style versions: "1.21" == "1.21.0" < "1.21.4", and a pre-release
- * ("1.20.1-pre1", "1.21-rc1") sorts before its release. Names with no leading number
- * (snapshots such as "24w14a") sort after every release, which keeps max-version checks conservative.
- */
-object McVersions {
-    private data class Parsed(val nums: List<Int>, val preRelease: Boolean)
-
-    private fun parse(v: String): Parsed? {
-        val main = v.trim().substringBefore('-').substringBefore(' ')
-        val nums = main.split('.').map { it.toIntOrNull() ?: return null }
-        return Parsed(nums, main.length < v.trim().length)
-    }
-
-    fun compare(a: String, b: String): Int {
-        val pa = parse(a); val pb = parse(b)
-        if (pa == null || pb == null) return when {
-            pa == null && pb == null -> a.compareTo(b)
-            pa == null -> 1
-            else -> -1
-        }
-        for (i in 0 until maxOf(pa.nums.size, pb.nums.size)) {
-            val c = pa.nums.getOrElse(i) { 0 }.compareTo(pb.nums.getOrElse(i) { 0 })
-            if (c != 0) return c
-        }
-        return when {
-            pa.preRelease == pb.preRelease -> 0
-            pa.preRelease -> -1
-            else -> 1
-        }
     }
 }

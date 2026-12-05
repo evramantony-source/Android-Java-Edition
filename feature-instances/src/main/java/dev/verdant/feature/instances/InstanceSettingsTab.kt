@@ -107,10 +107,10 @@ fun InstanceSettingsTab(i: Instance, vm: InstanceViewModel) {
                 "$useGlobal: ${ui.drivers.firstOrNull { it.id == g.vulkanDriver }?.name ?: ui.drivers.first().name}") {
                 ChoiceRow(stringResource(R.string.vulkan_driver), s.driver ?: g.vulkanDriver, ui.drivers.map { it.id to it.name }, { v -> upd { it.copy(driver = v) } })
             }
-            val apis = listOf("default_opengl" to stringResource(R.string.api_default_opengl), "default" to stringResource(R.string.api_default), "opengl" to "OpenGL", "vulkan" to "Vulkan")
+            val apis = listOf("auto" to stringResource(R.string.api_auto), "vulkan" to stringResource(R.string.api_vulkan), "opengl" to stringResource(R.string.api_opengl))
             OverrideRow(stringResource(R.string.graphics_api), s.graphicsApi != null, { on -> upd { it.copy(graphicsApi = if (on) g.graphicsApi else null) } },
-                "$useGlobal: ${apis.firstOrNull { it.first == g.graphicsApi }?.second ?: g.graphicsApi}") {
-                ChoiceRow(stringResource(R.string.graphics_api), s.graphicsApi ?: g.graphicsApi, apis, { v -> upd { it.copy(graphicsApi = v) } }, summary = stringResource(R.string.graphics_api_summary))
+                "$useGlobal: ${apis.firstOrNull { it.first == apiKey(g.graphicsApi) }?.second ?: g.graphicsApi}") {
+                ChoiceRow(stringResource(R.string.graphics_api), apiKey(s.graphicsApi ?: g.graphicsApi), apis, { v -> upd { it.copy(graphicsApi = v) } }, summary = stringResource(R.string.graphics_api_summary))
             }
             OverrideRow(stringResource(R.string.resolution), s.resolutionScale != null, { on -> upd { it.copy(resolutionScale = if (on) g.resolutionScale else null) } }, "$useGlobal: ${g.resolutionScale}%") {
                 SliderRow(stringResource(R.string.resolution), s.resolutionScale ?: g.resolutionScale, 25..100, { v -> upd { it.copy(resolutionScale = v) } }, step = 5, format = { "$it%" },
@@ -162,3 +162,6 @@ private class TextEdit(val title: Int, val value: String, val save: (String) -> 
 
 @Composable
 private fun Card(content: @Composable () -> Unit) = VerdantCard(Modifier.fillMaxWidth()) { Column { content() } }
+
+/** Older settings files hold "default_opengl" or "default"; both now mean Auto. */
+internal fun apiKey(v: String) = if (v == "vulkan" || v == "opengl") v else "auto"

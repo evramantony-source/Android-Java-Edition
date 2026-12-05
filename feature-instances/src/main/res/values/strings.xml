@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="add_from_file">Add from file</string>
-    <string name="api_default">Game default</string>
-    <string name="api_default_opengl">Game default, OpenGL preferred</string>
+    <string name="api_auto">Auto (Vulkan if this device supports it)</string>
+    <string name="api_vulkan">Prefer Vulkan</string>
+    <string name="api_opengl">Prefer OpenGL</string>
     <string name="auto_join">Join server on launch</string>
     <string name="automatic">Automatic</string>
     <string name="back">Back</string>
@@ -25,7 +26,7 @@
     <string name="folder_path">Folder: %1$s</string>
     <string name="game_args">Extra game arguments</string>
     <string name="graphics_api">Graphics API</string>
-    <string name="graphics_api_summary">Only Minecraft versions with a Vulkan option (26.x and later) use this.</string>
+    <string name="graphics_api_summary">Written to the game\'s options before each launch. Versions without a Vulkan renderer always use OpenGL.</string>
     <string name="group">Group</string>
     <string name="group_group">Group</string>
     <string name="group_loader">Loader</string>

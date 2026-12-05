@@ -28,6 +28,8 @@ import dev.verdant.engine.renderer.Renderer
 import dev.verdant.engine.renderer.Renderers
 import dev.verdant.engine.plugin.PluginRenderer
 import dev.verdant.engine.plugin.Plugins
+import dev.verdant.engine.versions.GameVersions
+import dev.verdant.core.compat.ResolvedCompat
 import dev.verdant.engine.runtime.Runtime
 import dev.verdant.engine.runtime.RuntimesManager
 import org.lwjgl.glfw.CallbackBridge
@@ -75,6 +77,7 @@ class GameLauncher(
     private val pluginRenderer get() = renderer as? PluginRenderer
     private val nativePlugins by lazy { Plugins.natives.filter { it.packageName !in request.global.disabledNativePlugins } }
     private val gameHome = File(request.gameHome)
+    private val compat = request.compat ?: dev.verdant.core.compat.ResolvedCompat()
     private val gameDir = File(request.gameDir)
     private val versionId = request.instance.versionId
     private val versionDir = File(gameHome, "versions/$versionId")
@@ -85,6 +88,7 @@ class GameLauncher(
 
     /** Blocks until the JVM exits; returns its exit code. */
     fun launch(): Int {
+        GameVersions.gameHome = gameHome
         Plugins.load(context)
         manifest = loadMergedManifest(versionId)
         val clientJar = clientJarFor(manifest)
@@ -96,13 +100,17 @@ class GameLauncher(
         lwjglVersion = detectLwjglVersion(manifest)
         lwjglNativesDir = File(
             EnginePaths.components,
-            "lwjgl/${lwjglVersionDir(lwjglVersion)}/natives/${Architecture.archAsStringAndroid(Architecture.getDeviceArchitecture())}"
+            "lwjgl/${lwjglDir()}/natives/${Architecture.archAsStringAndroid(Architecture.getDeviceArchitecture())}"
         ).absolutePath
 
         printLauncherInfo()
         gameDir.mkdirs()
         disableSplash(gameDir)
-        Options.apply(context, gameDir, width, height, request.instance.mcVersion, request.instance.settings.graphicsApi ?: request.global.graphicsApi)
+        val graphicsApi = request.resolvedGraphicsApi ?: request.instance.settings.graphicsApi ?: request.global.graphicsApi
+        Options.apply(context, gameDir, width, height, request.instance.mcVersion, graphicsApi)
+        // NeoForge's early loading window can't hand over to Minecraft's Vulkan renderer (upstream).
+        if (request.instance.loader.name == "NEOFORGE" && graphicsApi != "opengl") disableFmlEarlyWindow(gameDir)
+        compat.applied.forEach { LoggerBridge.appendInfo("Compatibility override: $it") }
 
         val launchArgs = buildGameArgs(clientJar)
         val customArgs = request.instance.settings.jvmArgs?.takeIf { it.isNotBlank() } ?: request.global.jvmArgs
@@ -111,8 +119,38 @@ class GameLauncher(
 
     // ---------------------------------------------------------------- manifest
 
-    private fun readManifest(id: String): GameManifest =
-        gson.fromJson(File(gameHome, "versions/$id/$id.json").readText(), GameManifest::class.java)
+    /**
+     * Reads a version JSON tolerantly: unknown fields are ignored, and a library or argument entry
+     * in a format this launcher doesn't know is skipped with a warning instead of stopping the launch.
+     */
+    private fun readManifest(id: String): GameManifest {
+        val text = File(gameHome, "versions/$id/$id.json").readText()
+        return runCatching { gson.fromJson(text, GameManifest::class.java) }.getOrElse { first ->
+            Logger.warning(TAG, "Version $id: strict read failed (${first.message}); skipping entries it can't read")
+            val root = com.google.gson.JsonParser.parseString(text).asJsonObject
+            root.getAsJsonArray("libraries")?.let { libs ->
+                val kept = com.google.gson.JsonArray()
+                libs.forEach { e ->
+                    runCatching { gson.fromJson(e, GameManifest.Library::class.java); kept.add(e) }
+                        .onFailure { LoggerBridge.appendInfo("WARNING: skipped library entry it can't read: $e") }
+                }
+                root.add("libraries", kept)
+            }
+            listOf("arguments", "logging", "javaVersion", "downloads", "assetIndex").forEach { key ->
+                val el = root.get(key) ?: return@forEach
+                val type = when (key) {
+                    "arguments" -> GameManifest.Arguments::class.java; "logging" -> GameManifest.Logging::class.java
+                    "javaVersion" -> GameManifest.JavaVersion::class.java; "downloads" -> GameManifest.Downloads::class.java
+                    else -> GameManifest.AssetIndex::class.java
+                }
+                if (runCatching { gson.fromJson(el, type) }.isFailure) {
+                    LoggerBridge.appendInfo("WARNING: ignored \"$key\" in version $id: format not understood")
+                    root.remove(key)
+                }
+            }
+            gson.fromJson(root, GameManifest::class.java)
+        }
+    }
 
     /** Resolves inheritsFrom chains (loader profiles on top of vanilla). */
     private fun loadMergedManifest(id: String): GameManifest {
@@ -187,7 +225,7 @@ class GameLauncher(
             Logger.error(TAG, "Failed to load renderer ${renderer.library}")
         }
 
-        val args = javaArgs(userArgs).toMutableList()
+        val args = ResolvedCompat.removeArgs(javaArgs(userArgs), compat.removeJvmArgs, withValue = false).toMutableList()
         nativePlugins.forEach { args.addAll(it.jvmArgs) }
         progressFinalUserArgs(args, ramAllocation())
         if (sfpewEnabled()) args.add("-Dorg.lwjgl.opengl.libname=${sfpewLibrary()}")
@@ -334,6 +372,7 @@ class GameLauncher(
         loaderEnvKey()?.let { env[it] = "1" }
         setRendererEnv(env)
         env["VERDANT_VERSION"] = launcherVersion
+        env.putAll(compat.env)
         if (File(gameDir, "config/lwjgl3ify.cfg").isFile) {
             val xdg = File(gameDir, ".local/share").apply { mkdirs() }
             env["XDG_DATA_HOME"] = xdg.absolutePath
@@ -395,24 +434,29 @@ class GameLauncher(
 
     private fun buildGameArgs(clientJar: File): List<String> {
         val list = mutableListOf<String>()
-        list += launchJavaArgs(clientJar)
-        list += minecraftJvmArgs(clientJar)
+        list += ResolvedCompat.removeArgs(launchJavaArgs(clientJar) + minecraftJvmArgs(clientJar), compat.removeJvmArgs, withValue = false)
+        list += compat.jvmArgs
         if (runtime.javaVersion > 8) {
             val pkg = manifest.mainClass.substringBeforeLast('.')
             list += "--add-exports"; list += "$pkg/$pkg=ALL-UNNAMED"
         }
         list += "mio.Wrapper"
         list += manifest.mainClass
-        list += minecraftClientArgs()
+        list += ResolvedCompat.removeArgs(minecraftClientArgs(), compat.removeGameArgs, withValue = true)
         request.instance.settings.serverIp?.takeIf { it.isNotBlank() }?.let { addr ->
             val host = addr.substringBefore(':'); val port = addr.substringAfter(':', "25565")
-            if (manifest.arguments != null && McCompare.atLeast(request.instance.mcVersion, "1.20")) {
+            if (supportsQuickPlay()) {
                 list += "--quickPlayMultiplayer"; list += "$host:$port"
             } else { list += "--server"; list += host; list += "--port"; list += port }
         }
         request.instance.settings.gameArgs?.let { list += it.splitPreservingQuotes() }
+        list += compat.gameArgs
         return list
     }
+
+    /** The version's own arguments offer --quickPlayMultiplayer (read from the JSON, not the version number). */
+    private fun supportsQuickPlay(): Boolean =
+        manifest.arguments?.game.orEmpty().any { it.toString().contains("--quickPlayMultiplayer") }
 
     private fun launchJavaArgs(clientJar: File): List<String> {
         val args = mutableListOf<String>()
@@ -437,7 +481,7 @@ class GameLauncher(
 
         val log4j = File(versionDir, "log4j2.xml")
         if (!log4j.exists()) runCatching {
-            val legacy = !McCompare.atLeast(request.instance.mcVersion, "1.12")
+            val legacy = GameVersions.releasedBefore(request.instance.mcVersion, "2017-06-02T13:50:27+00:00") // 1.12
             val asset = if (legacy) "components/log4j-1.7.xml" else "components/log4j-1.12.xml"
             log4j.parentFile?.mkdirs()
             context.assets.open(asset).use { i -> log4j.outputStream().use { i.copyTo(it) } }
@@ -477,8 +521,23 @@ class GameLauncher(
         return a
     }
 
+    /** The bundled LWJGL folder: an override's choice when that folder exists, else by the version's LWJGL. */
+    private fun lwjglDir(): String =
+        compat.lwjgl?.takeIf { File(EnginePaths.components, "lwjgl/$it").isDirectory } ?: lwjglVersionDir(lwjglVersion)
+
+    private fun disableFmlEarlyWindow(dir: File) = runCatching {
+        val toml = File(dir, "config/fml.toml").apply { parentFile?.mkdirs() }
+        val off = "earlyWindowControl = false"
+        if (!toml.isFile) { toml.writeText("$off\n"); return@runCatching }
+        val lines = toml.readLines()
+        val key = lines.firstOrNull { it.trim().startsWith("earlyWindowControl") }
+        if (key == null) toml.writeText((listOf(off) + lines).joinToString("\n", postfix = "\n"))
+        else if (key.substringAfter('=').substringBefore('#').trim().trim('"', '\'').equals("true", true))
+            toml.writeText(lines.joinToString("\n", postfix = "\n") { if (it == key) key.replaceFirst(Regex("true", RegexOption.IGNORE_CASE), "false") else it })
+    }.onFailure { Logger.warning(TAG, "Couldn't turn off FML's early window", it) }
+
     private fun lwjglClassPath(): String {
-        val versionDir = lwjglVersionDir(lwjglVersion)
+        val versionDir = lwjglDir()
         val dir = File(EnginePaths.components, "lwjgl/$versionDir")
         val isLwjgl2 = lwjglVersion in 1..299
         return dir.listFiles { f -> f.name.endsWith(".jar") }
@@ -496,7 +555,10 @@ class GameLauncher(
             val name = lib.name ?: continue
             if (!(GameManifest.Rule.checkRules(lib.rules) && !lib.isNative)) continue
             if (Libraries.isFiltered(name)) continue
-            val path = Libraries.replacementFor(name)?.path ?: lib.downloads?.artifact?.path ?: Libraries.pathOf(name)
+            val patch = compat.libraries.firstOrNull { p -> name == p.match || name.startsWith(p.match + ":") }
+            if (patch?.remove == true) { LoggerBridge.appendInfo("Override: removed library $name"); continue }
+            val path = patch?.replace?.let { Libraries.pathOf(it) }?.also { LoggerBridge.appendInfo("Override: $name -> ${patch.replace}") }
+                ?: Libraries.replacementFor(name)?.path ?: lib.downloads?.artifact?.path ?: Libraries.pathOf(name)
             if (name.startsWith("org.ow2.asm:asm:")) libs.keys.filter { it.startsWith("org.ow2.asm:asm-all:") }.forEach { libs.remove(it) }
             libs[name] = "$libRoot/$path"
         }
@@ -582,7 +644,7 @@ class GameLauncher(
         LoggerBridge.appendInfo("Version: ${request.instance.versionId} (MC ${request.instance.mcVersion}, ${request.instance.loader})")
         LoggerBridge.appendInfo("Game dir: ${gameDir.absolutePath}")
         LoggerBridge.appendInfo("Java runtime: ${runtime.name} (${runtime.versionString})")
-        LoggerBridge.appendInfo("LWJGL: ${lwjglVersionDir(lwjglVersion)}")
+        LoggerBridge.appendInfo("LWJGL: ${lwjglDir()}")
         LoggerBridge.appendInfo("Account: ${request.account.username} (${request.account.type})")
         LoggerBridge.appendInfo("RAM: ${ramAllocation()} MB, resolution ${width}x$height")
     }
@@ -633,9 +695,6 @@ fun detectLwjglVersion(m: GameManifest): Int {
 
 fun lwjglVersionDir(v: Int) = if (v >= 341) "3.4.1" else "3.3.3"
 
-internal object McCompare {
-    fun atLeast(version: String, min: String) = dev.verdant.engine.renderer.McVersions.compare(version, min) >= 0
-}
 
 fun String.splitPreservingQuotes(delimiter: Char = ' '): List<String> {
     val result = mutableListOf<String>()

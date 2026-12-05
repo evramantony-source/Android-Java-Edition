@@ -39,7 +39,23 @@ interface RendererCatalog {
 
     /** Plugin apps installed on the device; [rescan] looks again (after installing one). */
     fun plugins(rescan: Boolean = false): List<InstalledPlugin> = emptyList()
+
+    /** What this device offers for Minecraft's OpenGL and Vulkan renderers (Graphics compatibility screen). */
+    fun graphicsReport(): GraphicsReport? = null
 }
+
+data class GraphicsReport(
+    val glesVersion: String,
+    /** Null when the device has no usable Vulkan driver. */
+    val vulkanVersion: String?,
+    val vulkanDriver: String,
+    val minVulkan: String,
+    /** (requirement, kind "extension"/"feature", present) */
+    val requirements: List<Triple<String, String, Boolean>>,
+    val vulkanSupported: Boolean,
+    /** What Graphics API "Auto" picks on this device. */
+    val autoChoice: String,
+)
 
 /** A Vulkan driver choice; [id] "" is the bundled Turnip. */
 data class DriverChoice(val id: String, val name: String)

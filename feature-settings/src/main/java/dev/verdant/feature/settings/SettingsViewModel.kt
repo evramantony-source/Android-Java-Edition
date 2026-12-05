@@ -67,6 +67,15 @@ class SettingsViewModel @Inject constructor(
         _ui.update { it.copy(runtimes = rt.sortedBy { r -> r.name }, renderers = rd, drivers = drivers, plugins = plugins, storage = st) }
     }
 
+    private val _graphics = MutableStateFlow<dev.verdant.engine.api.GraphicsReport?>(null)
+    val graphics: StateFlow<dev.verdant.engine.api.GraphicsReport?> = _graphics.asStateFlow()
+
+    fun checkGraphics() = viewModelScope.launch {
+        _graphics.value = withContext(Dispatchers.IO) { runCatching { rendererCatalog.graphicsReport() }.getOrNull() }
+    }
+
+    fun closeGraphics() { _graphics.value = null }
+
     fun setNativePluginEnabled(packageName: String, enabled: Boolean) = game { g ->
         g.copy(disabledNativePlugins = if (enabled) g.disabledNativePlugins - packageName else (g.disabledNativePlugins + packageName).distinct())
     }

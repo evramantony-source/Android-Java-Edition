@@ -144,11 +144,16 @@ androidComponents {
         afterEvaluate {
             tasks.named("merge${variantName}Assets", MergeSourceSetFolders::class.java).configure {
                 inputs.property("abiFlavor", flavor)
+                val overrides = rootProject.file("compat/overrides.json")
+                inputs.file(overrides)
                 doLast {
                     val assetsDir = outputDir.get().asFile
+                    // Built-in copy of compat/overrides.json, used until the app has downloaded one.
+                    overrides.copyTo(File(assetsDir, "compat/overrides.json"), overwrite = true)
                     if (arch != null) {
-                        listOf("jre-8", "jre-17", "jre-21", "jre-25").forEach { jre ->
-                            File(assetsDir, "runtimes/$jre").listFiles()?.forEach {
+                        // Every bundled JRE folder (jre-8, jre-17, ... and any an engine update adds).
+                        File(assetsDir, "runtimes").listFiles { f -> f.isDirectory && f.name.startsWith("jre-") }.orEmpty().forEach { jreDir ->
+                            jreDir.listFiles()?.forEach {
                                 if (it.name != "version" && !it.name.contains("universal") && it.name != "bin-$arch.tar.xz") it.delete()
                             }
                         }

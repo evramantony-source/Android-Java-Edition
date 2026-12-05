@@ -43,11 +43,24 @@ data class Runtime(
 }
 
 /** Bundled runtimes (upstream assets runtimes/jre-N). 25 is required by the newest Minecraft. */
-enum class Jre(val jreName: String, val jrePath: String, val majorVersion: Int) {
-    JRE_8("Internal-8", "runtimes/jre-8", 8),
-    JRE_17("Internal-17", "runtimes/jre-17", 17),
-    JRE_21("Internal-21", "runtimes/jre-21", 21),
-    JRE_25("Internal-25", "runtimes/jre-25", 25),
+/**
+ * A Java runtime bundled in the APK. The list isn't fixed: every `assets/runtimes/jre-<major>`
+ * folder the build packaged is one (8, 17, 21 and 25 today; an engine update that adds jre-29
+ * brings Java 29 with no code change).
+ */
+data class Jre(val jreName: String, val jrePath: String, val majorVersion: Int) {
+    companion object {
+        private val NAME = Regex("^jre-(\\d+)$")
+        @Volatile private var cached: List<Jre>? = null
+
+        fun bundled(context: Context): List<Jre> = cached ?: runCatching {
+            context.assets.list("runtimes").orEmpty().mapNotNull { dir ->
+                NAME.find(dir)?.groupValues?.get(1)?.toIntOrNull()?.let { Jre("Internal-$it", "runtimes/$dir", it) }
+            }.sortedBy { it.majorVersion }
+        }.getOrDefault(emptyList()).also { cached = it }
+
+        fun isBundledName(context: Context, name: String) = bundled(context).any { it.jreName == name }
+    }
 }
 
 object RuntimesManager {
@@ -80,7 +93,7 @@ object RuntimesManager {
             if (javaVersion != null && osArch != null) {
                 val parts = javaVersion.split('.')
                 val major = if (parts.first() == "1") parts.getOrNull(1)?.toIntOrNull() ?: 0 else parts.first().toIntOrNull() ?: 0
-                Runtime(name, javaVersion, osArch, major, Jre.entries.any { it.jreName == name }, isJDK8(dir.absolutePath))
+                Runtime(name, javaVersion, osArch, major, name.startsWith("Internal-"), isJDK8(dir.absolutePath))
             } else Runtime(name)
         }.getOrElse { Logger.error(TAG, "Failed to load runtime $name", it); Runtime(name) }
         cache[name] = runtime
@@ -210,7 +223,7 @@ object BundledRuntimes {
 
     /** Installs only the runtime needed for [major] (keeps first launch fast). */
     suspend fun ensureFor(context: Context, major: Int, onStatus: (String) -> Unit): String? {
-        val jre = Jre.entries.filter { it.majorVersion >= major }.minByOrNull { it.majorVersion } ?: return null
+        val jre = Jre.bundled(context).filter { it.majorVersion >= major }.minByOrNull { it.majorVersion } ?: return null
         if (needsInstall(context, jre)) {
             onStatus("Unpacking Java ${jre.majorVersion} runtime…")
             install(context, jre)
