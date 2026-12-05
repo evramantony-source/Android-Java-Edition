@@ -36,13 +36,15 @@ class MainActivity : ComponentActivity() {
 
     /** Set when the game process ended with an error and handed us its exit code. */
     private val crash = mutableStateOf<CrashRoute?>(null)
+    /** Instance a home-screen shortcut asked to start. */
+    private val shortcut = mutableStateOf<String?>(null)
 
     override fun attachBaseContext(newBase: Context) = super.attachBaseContext(AppLocale.wrap(newBase))
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        if (savedInstanceState == null) readExit(intent)
+        if (savedInstanceState == null) { readExit(intent); readShortcut(intent) }
         setContent {
             val settings by vm.settings.collectAsStateWithLifecycle()
             val mode = when (settings?.theme ?: ThemeSetting.DARK) {
@@ -60,7 +62,7 @@ class MainActivity : ComponentActivity() {
             VerdantTheme(mode, dynamicColor = settings?.dynamicColor == true, accent = Accent.of(settings?.accent)) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     settings?.backgroundImage?.let { BackgroundImage(it, settings?.backgroundOpacity ?: 35, settings?.backgroundBlur ?: 0) }
-                    VerdantNavHost(vm, crash.value, onCrashShown = { crash.value = null })
+                    VerdantNavHost(vm, crash.value, onCrashShown = { crash.value = null }, shortcut = shortcut.value, onShortcutHandled = { shortcut.value = null })
                 }
             }
         }
@@ -69,11 +71,18 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         readExit(intent)
+        readShortcut(intent)
     }
 
     override fun onResume() {
         super.onResume()
         vm.launcher.refreshRunning()
+    }
+
+    private fun readShortcut(intent: Intent) {
+        val id = dev.verdant.ui.util.InstanceShortcuts.instanceFrom(intent) ?: return
+        intent.action = Intent.ACTION_MAIN
+        shortcut.value = id
     }
 
     private fun readExit(intent: Intent) {

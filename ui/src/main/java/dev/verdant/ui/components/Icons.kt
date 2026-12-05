@@ -14,6 +14,10 @@ import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Photo
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AddHome
+import androidx.compose.material.icons.rounded.Backup
+import androidx.compose.material.icons.rounded.Restore
+import androidx.compose.material.icons.rounded.Update
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Check
@@ -110,6 +114,10 @@ object Icons {
     val Search = M.Rounded.Search
     val Settings = M.Rounded.Settings
     val Share = M.Rounded.Share
+    val Backup = M.Rounded.Backup
+    val Restore = M.Rounded.Restore
+    val Update = M.Rounded.Update
+    val AddHome = M.Rounded.AddHome
     val Game = M.Rounded.SportsEsports
     val Star = M.Rounded.Star
     val Stop = M.Rounded.Stop

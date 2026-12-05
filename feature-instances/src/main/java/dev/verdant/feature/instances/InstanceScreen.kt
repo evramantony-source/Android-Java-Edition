@@ -120,6 +120,8 @@ private fun Header(i: Instance, play: PlayState, onBack: () -> Unit, vm: Instanc
     var dup by remember { mutableStateOf(false) }
     var export by remember { mutableStateOf(false) }
     var files by remember { mutableStateOf(false) }
+    var backups by remember { mutableStateOf(false) }
+    val noPin = stringResource(R.string.add_to_home_failed)
     Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 12.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onBack) { Icon(Icons.Back, stringResource(R.string.back)) }
         InstanceIcon(i.name, i.iconPath, i.loader, 56.dp)
@@ -147,11 +149,18 @@ private fun Header(i: Instance, play: PlayState, onBack: () -> Unit, vm: Instanc
                 DropdownMenuItem({ Text(stringResource(R.string.open_folder)) }, { menu = false; Folders.open(context, vm.gameFolder(), copied) }, leadingIcon = { Icon(Icons.Folder, null) })
                 DropdownMenuItem({ Text(stringResource(R.string.duplicate)) }, { menu = false; dup = true }, leadingIcon = { Icon(Icons.Copy, null) })
                 DropdownMenuItem({ Text(stringResource(R.string.export)) }, { menu = false; export = true }, leadingIcon = { Icon(Icons.Share, null) })
+                DropdownMenuItem({ Text(stringResource(R.string.backups)) }, { menu = false; backups = true }, leadingIcon = { Icon(Icons.Backup, null) })
+                if (dev.verdant.ui.util.InstanceShortcuts.pinSupported(context)) DropdownMenuItem(
+                    { Text(stringResource(R.string.add_to_home)) },
+                    { menu = false; if (!dev.verdant.ui.util.InstanceShortcuts.pin(context, i)) android.widget.Toast.makeText(context, noPin, android.widget.Toast.LENGTH_LONG).show() },
+                    leadingIcon = { Icon(Icons.AddHome, null) },
+                )
                 DropdownMenuItem({ Text(stringResource(R.string.delete)) }, { menu = false; delete = true }, leadingIcon = { Icon(Icons.Delete, null) })
             }
         }
     }
     if (export) ExportDialog(i.name, vm) { export = false }
+    if (backups) BackupsDialog(i.name, vm) { backups = false }
     if (files) FileManagerDialog(vm.gameFolder()) { files = false }
     if (delete) DeleteInstanceDialog(i.name, onConfirm = { delete = false; vm.delete() }, onDismiss = { delete = false })
     if (dup) {
@@ -171,6 +180,9 @@ private fun Header(i: Instance, play: PlayState, onBack: () -> Unit, vm: Instanc
 private fun ContentTab(i: Instance, ui: InstanceUi, vm: InstanceViewModel, onBrowse: (String, String) -> Unit) {
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { if (it.isNotEmpty()) vm.importContent(it) }
     var deleting by remember { mutableStateOf<ContentFile?>(null) }
+    val updatable by vm.updatable.collectAsStateWithLifecycle()
+    val updates by vm.updates.collectAsStateWithLifecycle()
+    LaunchedEffect(i.id) { vm.checkUpdates(open = false) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -187,6 +199,12 @@ private fun ContentTab(i: Instance, ui: InstanceUi, vm: InstanceViewModel, onBro
                 Button(onClick = { onBrowse(i.id, ui.kind.projectType) }) {
                     Icon(Icons.Browse, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.browse_content))
                 }
+            }
+        }
+        if (ui.kind != ContentKind.DATAPACKS && !(ui.kind == ContentKind.MODS && i.loader == LoaderType.VANILLA)) item {
+            TextButton(onClick = { vm.checkUpdates() }) {
+                Icon(Icons.Update, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
+                Text(if (updatable.isEmpty()) stringResource(R.string.updates_check) else stringResource(R.string.updates_available, updatable.size))
             }
         }
         if (ui.manual.isNotEmpty()) item { ManualDownloadsCard(ui.manual, vm::dismissManual) }
@@ -213,12 +231,18 @@ private fun ContentTab(i: Instance, ui: InstanceUi, vm: InstanceViewModel, onBro
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
                     }
+                    updatable[c.file.path]?.let { u ->
+                        IconButton(onClick = { vm.applyUpdates(listOf(u), backupFirst = false) }) {
+                            Icon(Icons.Update, stringResource(R.string.updates_one, u.version.versionNumber), tint = MaterialTheme.colorScheme.primary)
+                        }
+                    }
                     Switch(c.enabled, { vm.toggle(c) })
                     IconButton(onClick = { deleting = c }) { Icon(Icons.Delete, stringResource(R.string.delete)) }
                 }
             }
         }
     }
+    updates?.let { UpdatesDialog(it, vm) }
     ui.optiFineBuilds?.let { builds -> OptiFinePicker(builds, ui.optiFineLoading, vm::addOptiFineMod, vm::closeOptiFine) }
     deleting?.let { c ->
         AlertDialog(

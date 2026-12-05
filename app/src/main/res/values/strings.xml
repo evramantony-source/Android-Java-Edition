@@ -57,6 +57,16 @@
     <string name="g_force_close_text">Forcing the game to close may corrupt your world or lose unsaved settings. Quit from the game\'s own menu when you can.</string>
     <string name="g_fps">%1$d FPS</string>
     <string name="g_memory">RAM %1$d / %2$d MB</string>
+    <string name="g_perf_fps">%1$d FPS · avg %2$d · min %3$d</string>
+    <string name="g_perf_frame">Frame %1$s ms</string>
+    <string name="g_perf_battery">Battery %1$d%% · %2$s °C%3$s</string>
+    <string name="g_perf_charging">" · charging"</string>
+    <string name="g_perf_thermal">Thermal: %1$s</string>
+    <string name="g_thermal_none">normal</string>
+    <string name="g_thermal_light">light</string>
+    <string name="g_thermal_moderate">moderate</string>
+    <string name="g_thermal_severe">severe</string>
+    <string name="g_thermal_critical">critical</string>
     <string name="g_menu_hidden">The menu button is hidden. Use the Back gesture to open the game menu.</string>
     <string name="g_exited">Game exited (code %1$d)</string>
     <string name="g_hide_log">Hide log</string>
@@ -65,4 +75,8 @@
     <string name="g_path_copied">This folder can\'t be opened in the Files app; its path was copied.</string>
     <string name="g_magnifier_show">Show the game</string>
     <string name="g_magnifier_hide">Hide</string>
+    <string name="check_title">Before you play</string>
+    <string name="check_title_blocker">This launch will probably fail</string>
+    <string name="check_play_anyway">Play anyway</string>
+    <string name="shortcut_missing">This instance no longer exists.</string>
 </resources>

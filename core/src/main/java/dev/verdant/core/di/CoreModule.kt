@@ -97,6 +97,9 @@ object CoreModule {
     fun contentInstaller(sources: dev.verdant.core.content.ContentSources) = dev.verdant.core.content.ContentInstaller(sources)
 
     @Provides @Singleton
+    fun updateChecker(sources: dev.verdant.core.content.ContentSources) = dev.verdant.core.content.UpdateChecker(sources)
+
+    @Provides @Singleton
     fun modpackInstaller(
         paths: LauncherPaths, instances: dev.verdant.core.repo.InstanceRepository,
         sources: dev.verdant.core.content.ContentSources, games: dev.verdant.core.install.GameInstaller,

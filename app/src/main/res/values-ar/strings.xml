@@ -57,6 +57,16 @@
     <string name="g_force_close_text">قد يؤدي إغلاق اللعبة إجباريًا إلى تلف عالمك أو فقدان الإعدادات غير المحفوظة. اخرج من قائمة اللعبة نفسها متى أمكن.</string>
     <string name="g_fps">%1$d إطار/ث</string>
     <string name="g_memory">الذاكرة %1$d / %2$d م.ب</string>
+    <string name="g_perf_fps">%1$d إطار · المتوسط %2$d · الأدنى %3$d</string>
+    <string name="g_perf_frame">زمن الإطار %1$s م.ث</string>
+    <string name="g_perf_battery">البطارية %1$d%% · %2$s °م%3$s</string>
+    <string name="g_perf_charging">" · قيد الشحن"</string>
+    <string name="g_perf_thermal">الحرارة: %1$s</string>
+    <string name="g_thermal_none">طبيعية</string>
+    <string name="g_thermal_light">خفيفة</string>
+    <string name="g_thermal_moderate">متوسطة</string>
+    <string name="g_thermal_severe">شديدة</string>
+    <string name="g_thermal_critical">حرجة</string>
     <string name="g_menu_hidden">زر القائمة مخفي. استخدم إيماءة الرجوع لفتح قائمة اللعبة.</string>
     <string name="g_exited">خرجت اللعبة (الرمز %1$d)</string>
     <string name="g_hide_log">إخفاء السجل</string>
@@ -65,4 +75,8 @@
     <string name="g_path_copied">تعذّر فتح هذا المجلد في تطبيق الملفات؛ تم نسخ مساره.</string>
     <string name="g_magnifier_show">عرض اللعبة</string>
     <string name="g_magnifier_hide">إخفاء</string>
+    <string name="check_title">قبل أن تلعب</string>
+    <string name="check_title_blocker">من المرجّح أن يفشل هذا التشغيل</string>
+    <string name="check_play_anyway">العب على أي حال</string>
+    <string name="shortcut_missing">لم تعد هذه النسخة موجودة.</string>
 </resources>

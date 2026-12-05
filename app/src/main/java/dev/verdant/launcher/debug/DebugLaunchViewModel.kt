@@ -81,6 +81,7 @@ class DebugLaunchViewModel @Inject constructor(
                         is LaunchState.Working -> it.copy(busy = true, status = st.step, progress = st.progress, error = null)
                         is LaunchState.Failed -> it.copy(busy = false, error = st.reason + (st.fix?.let { f -> "\n$f" } ?: ""))
                         is LaunchState.Started -> it.copy(busy = false, status = "Game started. " + st.notes.joinToString(" "), progress = null)
+                        is LaunchState.NeedsAttention -> it.copy(busy = false, error = st.issues.joinToString("\n") { i -> "${i.title}: ${i.detail}" })
                     }
                 }
             }

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -19,11 +20,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -32,32 +30,27 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import dev.verdant.core.repo.InstanceFiles
 import dev.verdant.ui.components.Icons
 import dev.verdant.ui.components.VerdantCard
 import dev.verdant.ui.util.Share
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
- * Shown when the game exits with an error (S10). Phase 6 adds the crash-signature card
- * that names the likely cause and offers a one-tap fix.
+ * Shown when the game exits with an error (S10), with the crash-signature mapper's likely causes
+ * and their one-tap fixes above the log.
  */
 @Composable
-fun CrashScreen(exitCode: Int, signal: Boolean, gameDir: String?, onRestart: (() -> Unit)?, onClose: () -> Unit) {
+fun CrashScreen(
+    exitCode: Int, signal: Boolean, gameDir: String?, onRestart: (() -> Unit)?, onClose: () -> Unit,
+    onFindMod: (instanceId: String, query: String) -> Unit = { _, _ -> },
+    onFixed: () -> Unit = {},
+    vm: CrashViewModel = androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel(),
+) {
     val context = LocalContext.current
     val noLogs = stringResource(R.string.no_logs)
-    var tail by remember { mutableStateOf<List<String>>(emptyList()) }
+    val ui by vm.ui.collectAsStateWithLifecycle()
+    val tail = ui.tail
     val dir = gameDir?.let(::File)
-    LaunchedEffect(gameDir) {
-        tail = withContext(Dispatchers.IO) {
-            val latestCrash = dir?.let { File(it, "crash-reports").listFiles()?.maxByOrNull { f -> f.lastModified() } }
-            val source = listOfNotNull(latestCrash?.takeIf { it.lastModified() > System.currentTimeMillis() - 10 * 60_000 }, dir?.let { File(it, "logs/latest.log") }, dir?.let { File(it, "logs/launcher_latest.log") })
-                .firstOrNull { it.isFile && it.length() > 0 }
-            source?.let { runCatching { InstanceFiles.readLog(it, 64 * 1024).lines().takeLast(120) }.getOrNull() }.orEmpty()
-        }
-    }
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Bug, null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.error)
@@ -70,8 +63,32 @@ fun CrashScreen(exitCode: Int, signal: Boolean, gameDir: String?, onRestart: (()
                 )
             }
         }
-        VerdantCard(Modifier.fillMaxWidth()) {
-            Text(stringResource(if (signal) R.string.crash_hint_signal else R.string.crash_hint), Modifier.padding(12.dp), style = MaterialTheme.typography.bodyMedium)
+        val causes = ui.causes
+        if (causes == null || causes.isEmpty()) VerdantCard(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(stringResource(if (signal) R.string.crash_hint_signal else R.string.crash_hint), style = MaterialTheme.typography.bodyMedium)
+                if (causes != null) Text(stringResource(R.string.crash_no_cause), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        } else {
+            Text(stringResource(R.string.crash_causes), style = MaterialTheme.typography.titleSmall)
+            val fixed = stringResource(R.string.crash_fix_applied)
+            causes.take(3).forEach { c ->
+                VerdantCard(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(c.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Text(c.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        c.fix?.let { fix ->
+                            Button(onClick = {
+                                when {
+                                    openSettingsFix(context, fix) -> Unit
+                                    fix is dev.verdant.core.launch.LaunchFix.FindMod -> vm.instance?.let { onFindMod(it, fix.query) }
+                                    vm.apply(fix) -> { android.widget.Toast.makeText(context, fixed, android.widget.Toast.LENGTH_SHORT).show(); onFixed() }
+                                }
+                            }) { Text(fixLabel(fix)) }
+                        }
+                    }
+                }
+            }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = {
@@ -84,7 +101,7 @@ fun CrashScreen(exitCode: Int, signal: Boolean, gameDir: String?, onRestart: (()
             TextButton(onClick = onClose) { Text(stringResource(R.string.close)) }
         }
         Text(stringResource(R.string.log_tail), style = MaterialTheme.typography.titleSmall)
-        VerdantCard(Modifier.fillMaxWidth().weight(1f)) {
+        VerdantCard(Modifier.fillMaxWidth().weight(1f, fill = true).heightIn(min = 160.dp)) {
             SelectionContainer {
                 LazyColumn(Modifier.fillMaxSize().padding(8.dp)) {
                     if (tail.isEmpty()) item { Text(stringResource(R.string.no_logs), style = MaterialTheme.typography.bodySmall) }

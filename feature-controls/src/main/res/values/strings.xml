@@ -42,6 +42,8 @@
     <string name="c_vibrate_ms">Vibration length</string>
     <string name="c_show_fps">Show FPS</string>
     <string name="c_show_memory">Show memory use</string>
+    <string name="c_perf_overlay">Performance overlay</string>
+    <string name="c_perf_overlay_sum">FPS chart, frame time, memory, battery and temperature</string>
     <string name="c_show_menu_ball">Show menu button</string>
     <string name="c_show_menu_ball_sum">When off, the system Back gesture opens the game menu.</string>
     <string name="c_menu_ball_opacity">Menu button opacity</string>

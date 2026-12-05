@@ -8,6 +8,8 @@ sealed interface LaunchState {
     data class Working(val instanceId: String, val step: String, val progress: Float?) : LaunchState
     data class Failed(val instanceId: String, val reason: String, val fix: String?) : LaunchState
     data class Started(val instanceId: String, val notes: List<String>) : LaunchState
+    /** The pre-launch checker found problems; the player fixes them or plays anyway. */
+    data class NeedsAttention(val instanceId: String, val accountId: String?, val issues: List<LaunchIssue>) : LaunchState
 }
 
 /**
@@ -20,8 +22,14 @@ interface LaunchController {
     /** Instance id of the game that is running now, or null. */
     val running: StateFlow<String?>
 
-    /** Starts preparing [instanceId]; the result arrives in [state]. Ignored while another launch is preparing. */
-    fun launch(instanceId: String, accountId: String? = null)
+    /**
+     * Starts preparing [instanceId]; the result arrives in [state]. Ignored while another launch
+     * is preparing. With [skipChecks] the pre-launch checker's findings are not shown ("Play anyway").
+     */
+    fun launch(instanceId: String, accountId: String? = null, skipChecks: Boolean = false)
+
+    /** Applies a pre-launch [fix] to [instanceId], then checks and launches again. */
+    fun applyFix(instanceId: String, accountId: String?, fix: LaunchFix)
 
     /** Cancels a launch that is still preparing. */
     fun cancel()

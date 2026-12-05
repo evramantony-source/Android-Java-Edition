@@ -108,6 +108,34 @@ class VanillaInstaller(
         return version
     }
 
+    private fun localJson(versionId: String): VersionJson? = paths.versionJson(versionId).takeIf { it.isFile }
+        ?.let { f -> runCatching { LenientJson.decodeFromString(VersionJson.serializer(), f.readText()) }.getOrNull() }
+
+    /**
+     * How many files [versionId] (and the version it inherits) still has to download, counted on
+     * disk without network or hashing; null when its version file isn't here yet. For the
+     * pre-launch checker.
+     */
+    fun missingFileCount(versionId: String): Int? {
+        val v = localJson(versionId) ?: return null
+        var missing = libraryTasks(v).count { !it.target.isFile }
+        if (v.downloads?.get("client") != null && !paths.clientJar(versionId).isFile) missing++
+        v.inheritsFrom?.takeIf { it != versionId }?.let { parent -> missing += missingFileCount(parent) ?: return null }
+        v.assetIndex?.let { ai ->
+            val indexFile = File(paths.assets, "indexes/${ai.id}.json")
+            if (!indexFile.isFile) return missing + 1
+            val index = runCatching { LenientJson.decodeFromString(AssetIndex.serializer(), indexFile.readText()) }.getOrNull() ?: return missing + 1
+            missing += index.objects.values.distinctBy { it.hash }.count { !File(paths.assets, "objects/${it.hash.take(2)}/${it.hash}").isFile }
+        }
+        return missing
+    }
+
+    /** The Java major version [versionId] asks for (following inheritsFrom); null if unknown. */
+    fun requiredJava(versionId: String): Int? {
+        val v = localJson(versionId) ?: return null
+        return v.javaVersion?.majorVersion ?: v.inheritsFrom?.takeIf { it != versionId }?.let(::requiredJava)
+    }
+
     fun libraryTasks(version: VersionJson): List<FileTask> = version.libraries.mapNotNull { lib ->
         if (Libraries.isFiltered(lib.name) || !Libraries.rulesAllow(lib.rules)) return@mapNotNull null
         if (lib.natives != null && lib.downloads?.artifact == null) return@mapNotNull null // natives-only entry

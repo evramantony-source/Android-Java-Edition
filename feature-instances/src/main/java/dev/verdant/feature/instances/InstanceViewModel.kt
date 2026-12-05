@@ -1,5 +1,6 @@
 package dev.verdant.feature.instances
 
+import dev.verdant.core.content.modpack.ModpackExporter
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -28,6 +29,7 @@ import dev.verdant.engine.api.RendererCatalog
 import dev.verdant.engine.api.RendererInfo
 import dev.verdant.engine.api.RuntimeInfo
 import dev.verdant.engine.api.RuntimeManager
+import dev.verdant.core.content.contentLoaders
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -74,6 +76,12 @@ data class InstanceUi(
 )
 
 /** What the Content tab shows for a file: from the platform it came from, else from the jar. */
+data class UpdatesUi(
+    val checking: Boolean = false,
+    val list: List<dev.verdant.core.content.ContentUpdate> = emptyList(),
+    val error: String? = null,
+)
+
 data class ItemMeta(val title: String, val version: String?, val icon: ByteArray?, val iconUrl: String?, val description: String?) {
     override fun equals(other: Any?) = other is ItemMeta && other.title == title && other.version == version && other.iconUrl == iconUrl && (other.icon?.size == icon?.size)
     override fun hashCode() = title.hashCode() * 31 + (version?.hashCode() ?: 0)
@@ -94,6 +102,8 @@ class InstanceViewModel @Inject constructor(
     private val gameInstaller: dev.verdant.core.install.GameInstaller,
     private val optiFine: dev.verdant.core.install.loader.OptiFineProvider,
     private val layoutStore: dev.verdant.controls.LayoutStore,
+    private val backupStore: dev.verdant.core.backup.BackupStore,
+    private val updateChecker: dev.verdant.core.content.UpdateChecker,
 ) : ViewModel() {
     /** Control layouts for the per-instance layout choice. */
     private val _layouts = kotlinx.coroutines.flow.MutableStateFlow<List<dev.verdant.controls.LayoutEntry>>(emptyList())
@@ -230,17 +240,22 @@ class InstanceViewModel @Inject constructor(
 
     fun deleteDatapack(item: ContentFile) = io { withContext(Dispatchers.IO) { InstanceFiles.delete(item) }; refreshDatapacksNow() }
 
-    /** Writes the instance to [uri] as a Modrinth pack ([mrpack]) or a launcher zip. Runs as a task. */
-    fun export(uri: Uri, mrpack: Boolean, version: String, includeWorlds: Boolean) {
+    /** Writes the instance to [uri] in [format]. Runs as a task. */
+    fun export(uri: Uri, format: ExportFormat, version: String, includeWorlds: Boolean) {
         val inst = instance.value ?: return
         tasks.run("Exporting ${inst.name}") { h ->
             val dir = repo.gameDirFor(inst, settings.current().game)
             h.update("Packing files")
-            val opt = dev.verdant.core.content.modpack.ModpackExporter.Options(includeWorlds = includeWorlds)
+            val opt = ModpackExporter.Options(includeWorlds = includeWorlds)
+            val v = version.ifBlank { "1.0.0" }
             withContext(Dispatchers.IO) {
                 (context.contentResolver.openOutputStream(uri) ?: error("Couldn't write the file.")).use { out ->
-                    if (mrpack) dev.verdant.core.content.modpack.ModpackExporter.exportMrpack(inst, dir, out, version.ifBlank { "1.0.0" }, null, opt)
-                    else dev.verdant.core.content.modpack.ModpackExporter.exportZip(inst, dir, out, opt)
+                    when (format) {
+                        ExportFormat.MRPACK -> ModpackExporter.exportMrpack(inst, dir, out, v, null, opt)
+                        ExportFormat.CURSEFORGE -> ModpackExporter.exportCurseForge(inst, dir, out, v, "", opt)
+                        ExportFormat.MULTIMC -> ModpackExporter.exportMultiMc(inst, dir, out, opt)
+                        ExportFormat.ZIP -> ModpackExporter.exportZip(inst, dir, out, opt)
+                    }
                 }
             }
             "Exported"
@@ -379,4 +394,103 @@ class InstanceViewModel @Inject constructor(
     fun gameFolder(): File = instance.value?.let { repo.gameDirFor(it, global.value) } ?: repo.folder(id)
 
     fun clearMessage() = _ui.update { it.copy(message = null) }
+
+    // Content updates (enhancement 6) ----------------------------------------------------
+
+    /** null: the updates dialog is closed. */
+    private val _updates = MutableStateFlow<UpdatesUi?>(null)
+    val updates: StateFlow<UpdatesUi?> = _updates.asStateFlow()
+    /** Files with a known update, by path, for the badges on the Content tab. */
+    private val _updatable = MutableStateFlow<Map<String, dev.verdant.core.content.ContentUpdate>>(emptyMap())
+    val updatable: StateFlow<Map<String, dev.verdant.core.content.ContentUpdate>> = _updatable.asStateFlow()
+
+    fun checkUpdates(open: Boolean = true) {
+        val inst = instance.value ?: return
+        if (open) _updates.value = UpdatesUi(checking = true)
+        viewModelScope.launch {
+            try {
+                val dir = repo.gameDirFor(inst, settings.current().game)
+                val list = updateChecker.check(dir, inst.mcVersion, inst.loader.contentLoaders(inst.mcVersion))
+                _updatable.value = list.associateBy { it.current.path }
+                if (_updates.value != null) _updates.value = UpdatesUi(list = list)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val msg = (e as? dev.verdant.core.content.ContentException)?.let { listOfNotNull(it.message, it.fix).joinToString(" ") } ?: e.message ?: e.toString()
+                if (_updates.value != null) _updates.value = UpdatesUi(error = msg)
+            }
+        }
+    }
+
+    fun closeUpdates() { _updates.value = null }
+
+    /** Downloads [selected] updates as a task, after an optional backup of mods and configs. */
+    fun applyUpdates(selected: List<dev.verdant.core.content.ContentUpdate>, backupFirst: Boolean) {
+        val inst = instance.value ?: return
+        if (selected.isEmpty()) return
+        if (launcher.running.value == inst.id) { _ui.update { it.copy(message = "Close the game before updating its content.") }; return }
+        _updates.value = null
+        tasks.run("Updating ${inst.name}") { h ->
+            val global = settings.current().game
+            if (backupFirst) {
+                h.update("Backing up", 0f)
+                backupStore.create(inst, global, note = "Before updating ${selected.size} files", includeWorlds = false)
+            }
+            val dir = repo.gameDirFor(inst, global)
+            updateChecker.apply(dir, selected) { done, total, title -> h.update(title, done.toFloat() / total.coerceAtLeast(1)) }
+            _updatable.update { m -> m - selected.map { it.current.path }.toSet() }
+            refreshContentNow()
+            "Updated ${selected.size}"
+        }
+    }
+
+    // Backups (enhancement 4) -------------------------------------------------------------
+
+    private val _backups = MutableStateFlow<List<dev.verdant.core.backup.Backup>?>(null)
+    val backups: StateFlow<List<dev.verdant.core.backup.Backup>?> = _backups.asStateFlow()
+
+    fun refreshBackups() = io { _backups.value = backupStore.list(id) }
+
+    /** Backs the instance up as a task; [then] runs when the zip is saved. */
+    fun createBackup(note: String, includeWorlds: Boolean, then: () -> Unit = {}) {
+        val inst = instance.value ?: return
+        tasks.run("Backing up ${inst.name}") { h ->
+            h.update("Packing files", 0f)
+            backupStore.create(inst, settings.current().game, note, includeWorlds) { done, total -> h.update("Packing files", done.toFloat() / total) }
+            _backups.value = backupStore.list(id)
+            then()
+            "Backed up"
+        }
+    }
+
+    /** Restores [backup] over this instance, or as a new instance named [newName]. */
+    fun restoreBackup(backup: dev.verdant.core.backup.Backup, replace: Boolean, newName: String?) {
+        val inst = instance.value ?: return
+        if (replace && launcher.running.value == inst.id) { _ui.update { it.copy(message = "Close the game before restoring over it.") }; return }
+        tasks.run("Restoring ${backup.info.name}") { h ->
+            h.update("Unpacking files")
+            val restored = backupStore.restore(backup, replace, newName, settings.current().game)
+            if (replace) refreshAll()
+            "Restored as ${restored.name}"
+        }
+    }
+
+    fun deleteBackup(backup: dev.verdant.core.backup.Backup) = io { backupStore.delete(backup); _backups.value = backupStore.list(id) }
+
+    /** Restores a backup file picked from storage (one shared from another device) as a new instance. */
+    fun importBackup(uri: Uri) {
+        tasks.run("Importing backup") { h ->
+            h.update("Copying file")
+            val tmp = copyToTemp(uri, "backup.zip")
+            try {
+                val b = backupStore.importFile(tmp) ?: error("This file isn't a launcher backup.")
+                h.update("Unpacking files")
+                val restored = backupStore.restore(b, replace = false, newName = null, global = settings.current().game)
+                _backups.value = backupStore.list(id)
+                "Restored as ${restored.name}"
+            } finally {
+                tmp.delete()
+            }
+        }
+    }
 }

@@ -34,4 +34,10 @@ data class LauncherSettings(
     val backgroundBlur: Int = 0,
     /** Hide the status and navigation bars in the launcher (the game is always fullscreen). */
     val launcherFullscreen: Boolean = false,
+    /** Library view: sort and grouping names (feature-instances SortBy / GroupBy) and grid or list. */
+    val librarySort: String = "LAST_PLAYED",
+    val libraryGroup: String = "NONE",
+    val libraryGrid: Boolean = true,
+    /** First-run device auto-tuning has run (it never overrides settings changed by hand). */
+    val autoTuned: Boolean = false,
 )

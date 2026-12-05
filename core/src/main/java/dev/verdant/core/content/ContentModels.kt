@@ -107,6 +107,12 @@ interface ContentSource {
     suspend fun categories(type: ProjectType): List<Category>
     /** Several projects at once, for dependency names. Unknown ids are left out. */
     suspend fun projects(ids: List<String>): List<ProjectSummary>
+
+    /**
+     * For each file SHA-1 the platform knows, the newest version of that project for [loaders]
+     * (empty = any) and [gameVersion]. Sources without hash lookup return nothing.
+     */
+    suspend fun latestByHash(sha1s: List<String>, loaders: List<String>, gameVersion: String): Map<String, ProjectVersion> = emptyMap()
 }
 
 /** Loader names (Modrinth spelling) whose mods run on an instance with this loader. */

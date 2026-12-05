@@ -56,6 +56,20 @@ class ModrinthSource(private val base: String = API) : ContentSource {
         LenientJson.parseToJsonElement(get("/projects?ids=" + jsonList(ids.distinct()))).jsonArray.mapNotNull { it.o?.let { o -> parseProject(o, "").summary } }
     }
 
+    /** POST /version_files/update: the newest version for each file hash. */
+    override suspend fun latestByHash(sha1s: List<String>, loaders: List<String>, gameVersion: String): Map<String, ProjectVersion> = withContext(Dispatchers.IO) {
+        sha1s.distinct().chunked(500).flatMap { chunk ->
+            val body = kotlinx.serialization.json.buildJsonObject {
+                put("hashes", buildJsonArray { chunk.forEach { add(JsonPrimitive(it)) } })
+                put("algorithm", JsonPrimitive("sha1"))
+                if (loaders.isNotEmpty()) put("loaders", buildJsonArray { loaders.forEach { add(JsonPrimitive(it)) } })
+                put("game_versions", buildJsonArray { add(JsonPrimitive(gameVersion)) })
+            }.toString()
+            LenientJson.parseToJsonElement(apiCall(Mirrors.urlsFor("$base/version_files/update"), "Modrinth", postJson = body)).jsonObject
+                .mapNotNull { (hash, v) -> v.o?.let { hash.lowercase() to parseVersion(it) } }
+        }.toMap()
+    }
+
     companion object {
         const val API = "https://api.modrinth.com/v2"
 

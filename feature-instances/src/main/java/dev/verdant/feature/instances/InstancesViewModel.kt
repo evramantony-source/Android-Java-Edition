@@ -41,7 +41,20 @@ class InstancesViewModel @Inject constructor(
     private val _recentWorlds = MutableStateFlow<List<RecentWorld>>(emptyList())
     val recentWorlds: StateFlow<List<RecentWorld>> = _recentWorlds.asStateFlow()
 
-    init { refresh() }
+    init {
+        refresh()
+        // The library remembers its sort, grouping and view (Zalith's *SortBy settings).
+        viewModelScope.launch {
+            val st = settings.current()
+            _library.update {
+                it.copy(
+                    sort = SortBy.entries.firstOrNull { e -> e.name == st.librarySort } ?: it.sort,
+                    group = GroupBy.entries.firstOrNull { e -> e.name == st.libraryGroup } ?: it.group,
+                    grid = st.libraryGrid,
+                )
+            }
+        }
+    }
 
     /** Re-reads instance folders (play time written by the game process) and recent worlds. */
     fun refresh() = viewModelScope.launch {
@@ -56,9 +69,9 @@ class InstancesViewModel @Inject constructor(
     }
 
     fun setQuery(q: String) = _library.update { it.copy(query = q) }
-    fun setSort(s: SortBy) = _library.update { it.copy(sort = s) }
-    fun setGroup(g: GroupBy) = _library.update { it.copy(group = g) }
-    fun setGrid(g: Boolean) = _library.update { it.copy(grid = g) }
+    fun setSort(s: SortBy) { _library.update { it.copy(sort = s) }; viewModelScope.launch { settings.update { it.copy(librarySort = s.name) } } }
+    fun setGroup(g: GroupBy) { _library.update { it.copy(group = g) }; viewModelScope.launch { settings.update { it.copy(libraryGroup = g.name) } } }
+    fun setGrid(g: Boolean) { _library.update { it.copy(grid = g) }; viewModelScope.launch { settings.update { it.copy(libraryGrid = g) } } }
 
     fun play(id: String) = launcher.launch(id)
     fun stop() = launcher.stopGame()

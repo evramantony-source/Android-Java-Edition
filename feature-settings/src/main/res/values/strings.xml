@@ -121,4 +121,16 @@
     <string name="custom_resolution_size">Width × height</string>
     <string name="max_refresh_rate">Highest refresh rate</string>
     <string name="max_refresh_rate_sum">Ask the screen for its fastest refresh rate while playing</string>
+    <string name="auto_tune">Tune for this device</string>
+    <string name="auto_tune_sum">Pick memory and resolution from this device\'s RAM, GPU and processor. Done once on first start</string>
+    <string name="auto_tune_title">A %1$s device</string>
+    <string name="auto_tune_values">Memory %1$d MB · resolution %2$d %%</string>
+    <string name="tier_high">high-end</string>
+    <string name="tier_mid">mid-range</string>
+    <string name="tier_low">entry-level</string>
+    <string name="apply">Apply</string>
+    <string name="clean_assets">Clean up game files</string>
+    <string name="clean_assets_sum">Delete game assets no installed version uses</string>
+    <string name="clean_assets_body">Sounds, textures and languages left behind by versions you deleted are removed. Libraries and your worlds are not touched. If a version\'s files can\'t be read, nothing is deleted.</string>
+    <string name="clean_assets_go">Clean up</string>
 </resources>

@@ -10,4 +10,20 @@
     <string name="close">Close</string>
     <string name="log_tail">End of the log</string>
     <string name="no_logs">No log was written.</string>
+    <string name="fix_memory">Use %1$d MB</string>
+    <string name="fix_java">Pick Java automatically</string>
+    <string name="fix_renderer">Use %1$s</string>
+    <plurals name="fix_disable_mods">
+        <item quantity="one">Disable %1$d mod</item>
+        <item quantity="other">Disable %1$d mods</item>
+    </plurals>
+    <string name="fix_disable_mod_ids">Disable %1$s</string>
+    <string name="fix_storage">Open storage settings</string>
+    <string name="fix_battery">Open battery saver</string>
+    <string name="fix_repair">Repair game files</string>
+    <string name="fix_shaders">Turn shaders off</string>
+    <string name="fix_find_mod">Find %1$s</string>
+    <string name="crash_causes">Likely cause</string>
+    <string name="crash_no_cause">No known cause matched this crash. Share the log with the mod or pack author.</string>
+    <string name="crash_fix_applied">Fixed. Starting the game again…</string>
 </resources>

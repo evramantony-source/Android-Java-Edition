@@ -48,6 +48,7 @@ class SettingsViewModel @Inject constructor(
     private val paths: LauncherPaths,
     private val tasks: TaskQueue,
     private val launcherLog: LauncherLog,
+    private val launcher: dev.verdant.core.launch.LaunchController,
 ) : ViewModel() {
     val settings: StateFlow<LauncherSettings> = repo.settings.stateIn(viewModelScope, SharingStarted.Eagerly, LauncherSettings())
     private val _ui = MutableStateFlow(SettingsUi(currentRoot = paths.root.absolutePath))
@@ -64,6 +65,34 @@ class SettingsViewModel @Inject constructor(
 
     fun update(f: (LauncherSettings) -> LauncherSettings) = viewModelScope.launch { repo.update(f) }
     fun game(f: (GlobalGameSettings) -> GlobalGameSettings) = update { it.copy(game = f(it.game)) }
+
+    private val _tuning = MutableStateFlow<dev.verdant.core.device.Tuning?>(null)
+    /** The device auto-tuner's suggestion, while its dialog is open. */
+    val tuning: StateFlow<dev.verdant.core.device.Tuning?> = _tuning.asStateFlow()
+
+    fun probeTuning() = viewModelScope.launch {
+        _tuning.value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            dev.verdant.core.device.DeviceTuning.recommend(dev.verdant.core.device.DeviceProbe.profile(context))
+        }
+    }
+
+    fun applyTuning() { _tuning.value?.let { t -> game { t.applyTo(it) } }; _tuning.value = null }
+
+    fun closeTuning() { _tuning.value = null }
+
+    /** Zalith's game asset cleaner, as a task. Refused while a game runs or installs. */
+    fun cleanAssets() {
+        tasks.run("Cleaning up game files") { h ->
+            if (launcher.running.value != null) error("Close the game before cleaning up its files.")
+            if (tasks.tasks.value.count { it.active } > 1) error("Wait for downloads and installs to finish first.")
+            h.update("Finding unused files")
+            val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                dev.verdant.core.install.AssetCleaner.clean(paths) { done, total -> h.update("Deleting unused files", done.toFloat() / total.coerceAtLeast(1)) }
+            }
+            val size = android.text.format.Formatter.formatShortFileSize(context, r.bytes)
+            if (r.failed > 0) "Removed ${r.files} files ($size); ${r.failed} couldn't be deleted" else "Removed ${r.files} files ($size)"
+        }
+    }
 
     fun setLanguage(tag: String) {
         AppLocale.set(context, tag)

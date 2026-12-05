@@ -1,5 +1,7 @@
 package dev.verdant.feature.instances
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import android.graphics.BitmapFactory
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -160,37 +162,50 @@ fun DatapacksSheet(world: WorldInfo, packs: List<ContentFile>, vm: InstanceViewM
     }
 }
 
-/** Export as a Modrinth pack or a full launcher zip, then pick where to save it. */
+/** Export formats offered by the export dialog (Zalith's: zip, Modrinth, CurseForge, MultiMC). */
+enum class ExportFormat(val ext: String) { MRPACK("mrpack"), CURSEFORGE("zip"), MULTIMC("zip"), ZIP("zip") }
+
+/** Export as a Modrinth, CurseForge or MultiMC pack or a full launcher zip, then pick where to save it. */
 @Composable
 fun ExportDialog(name: String, vm: InstanceViewModel, onDismiss: () -> Unit) {
-    var mrpack by remember { mutableStateOf(true) }
+    var format by remember { mutableStateOf(ExportFormat.MRPACK) }
     var version by remember { mutableStateOf("1.0.0") }
     var worlds by remember { mutableStateOf(false) }
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
-        if (uri != null) vm.export(uri, mrpack, version, worlds)
+        if (uri != null) vm.export(uri, format, version, worlds)
         onDismiss()
     }
+    val options = listOf(
+        Triple(ExportFormat.MRPACK, R.string.export_mrpack, R.string.export_mrpack_body),
+        Triple(ExportFormat.CURSEFORGE, R.string.export_curseforge, R.string.export_curseforge_body),
+        Triple(ExportFormat.MULTIMC, R.string.export_multimc, R.string.export_multimc_body),
+        Triple(ExportFormat.ZIP, R.string.export_zip, R.string.export_zip_body),
+    )
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.export_title, name)) },
         text = {
-            Column {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable { mrpack = true }) {
-                    RadioButton(mrpack, { mrpack = true })
-                    Column { Text(stringResource(R.string.export_mrpack), fontWeight = FontWeight.SemiBold); Text(stringResource(R.string.export_mrpack_body), style = MaterialTheme.typography.bodySmall) }
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                options.forEach { (f, title, body) ->
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable { format = f }) {
+                        RadioButton(format == f, { format = f })
+                        Column { Text(stringResource(title), fontWeight = FontWeight.SemiBold); Text(stringResource(body), style = MaterialTheme.typography.bodySmall) }
+                    }
                 }
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable { mrpack = false }) {
-                    RadioButton(!mrpack, { mrpack = false })
-                    Column { Text(stringResource(R.string.export_zip), fontWeight = FontWeight.SemiBold); Text(stringResource(R.string.export_zip_body), style = MaterialTheme.typography.bodySmall) }
-                }
-                if (mrpack) OutlinedTextField(version, { version = it }, label = { Text(stringResource(R.string.pack_version)) }, singleLine = true, modifier = Modifier.padding(top = 8.dp))
+                if (format == ExportFormat.MRPACK || format == ExportFormat.CURSEFORGE)
+                    OutlinedTextField(version, { version = it }, label = { Text(stringResource(R.string.pack_version)) }, singleLine = true, modifier = Modifier.padding(top = 8.dp))
                 SwitchRow(stringResource(R.string.include_worlds), worlds, { worlds = it })
             }
         },
         confirmButton = {
             TextButton(onClick = {
                 val base = name.replace(Regex("[^A-Za-z0-9 ._-]"), "_").trim().ifEmpty { "instance" }
-                save.launch(if (mrpack) "$base-$version.mrpack" else "$base.zip")
+                save.launch(when (format) {
+                    ExportFormat.MRPACK -> "$base-$version.mrpack"
+                    ExportFormat.CURSEFORGE -> "$base-$version-curseforge.zip"
+                    ExportFormat.MULTIMC -> "$base-multimc.zip"
+                    ExportFormat.ZIP -> "$base.zip"
+                })
             }) { Text(stringResource(R.string.export)) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },

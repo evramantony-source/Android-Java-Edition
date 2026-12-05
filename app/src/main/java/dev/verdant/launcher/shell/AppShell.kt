@@ -1,5 +1,6 @@
 package dev.verdant.launcher.shell
 
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -89,7 +90,7 @@ fun AppShell(
     var tasksOpen by remember { mutableStateOf(false) }
     val launch by vm.launcher.state.collectAsStateWithLifecycle()
 
-    if (!showChrome) { Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) { content(Modifier.fillMaxSize()) }; LaunchErrorDialog(launch, vm); return }
+    if (!showChrome) { Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) { content(Modifier.fillMaxSize()) }; LaunchErrorDialog(launch, vm); LaunchIssuesDialog(launch, vm); return }
 
     Row(Modifier.fillMaxSize()) {
         if (wide) NavigationRail(Modifier.statusBarsPadding()) {
@@ -117,6 +118,7 @@ fun AppShell(
     }
     if (tasksOpen) ModalBottomSheet(onDismissRequest = { tasksOpen = false }, sheetState = rememberModalBottomSheetState()) { TaskPanel(vm) }
     LaunchErrorDialog(launch, vm)
+    LaunchIssuesDialog(launch, vm)
 }
 
 @Composable
@@ -235,3 +237,37 @@ private fun LaunchErrorDialog(launch: LaunchState, vm: MainViewModel) {
         confirmButton = { TextButton(onClick = vm.launcher::dismiss) { Text(stringResource(R.string.close)) } },
     )
 }
+
+/** The pre-launch checker's findings, each with its one-tap fix, plus Play anyway. */
+@Composable
+private fun LaunchIssuesDialog(launch: LaunchState, vm: MainViewModel) {
+    val a = launch as? LaunchState.NeedsAttention ?: return
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val blockers = a.issues.any { it.level == dev.verdant.core.launch.IssueLevel.BLOCKER }
+    AlertDialog(
+        onDismissRequest = vm.launcher::dismiss,
+        icon = { Icon(Icons.Warning, null, tint = if (blockers) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary) },
+        title = { Text(stringResource(if (blockers) R.string.check_title_blocker else R.string.check_title)) },
+        text = {
+            Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                a.issues.forEach { issue ->
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            issue.title, style = MaterialTheme.typography.titleSmall,
+                            color = if (issue.level == dev.verdant.core.launch.IssueLevel.BLOCKER) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(issue.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        issue.fix?.let { fix ->
+                            androidx.compose.material3.FilledTonalButton(onClick = {
+                                if (!dev.verdant.feature.diagnostics.openSettingsFix(context, fix)) vm.launcher.applyFix(a.instanceId, a.accountId, fix)
+                            }) { Text(dev.verdant.feature.diagnostics.fixLabel(fix)) }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { vm.launcher.dismiss(); vm.launcher.launch(a.instanceId, a.accountId, skipChecks = true) }) { Text(stringResource(R.string.check_play_anyway)) } },
+        dismissButton = { TextButton(onClick = vm.launcher::dismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+

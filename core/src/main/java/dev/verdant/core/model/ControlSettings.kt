@@ -100,6 +100,8 @@ data class ControlSettings(
 
     val showFps: Boolean = true,
     val showMemory: Boolean = false,
+    /** Performance overlay: FPS chart, frame time, RAM, battery and thermal status. */
+    val perfOverlay: Boolean = false,
     val showMenuBall: Boolean = true,
     /** 20–100 %. */
     val menuBallOpacity: Int = 100,

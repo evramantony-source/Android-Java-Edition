@@ -9,6 +9,11 @@ import dev.verdant.core.auth.LoginException
 import dev.verdant.core.install.VanillaInstaller
 import dev.verdant.core.launch.LaunchController
 import dev.verdant.core.launch.LaunchState
+import dev.verdant.core.launch.CheckInput
+import dev.verdant.core.launch.LaunchFix
+import dev.verdant.core.launch.ModJar
+import dev.verdant.core.launch.PreLaunchChecker
+import kotlinx.coroutines.withContext
 import dev.verdant.core.model.Account
 import dev.verdant.core.net.Mirrors
 import dev.verdant.core.net.NetworkException
@@ -53,6 +58,8 @@ class LaunchCoordinator @Inject constructor(
     private val engine: LaunchEngine,
     private val paths: LauncherPaths,
     private val tasks: TaskQueue,
+    private val runtimes: dev.verdant.engine.api.RuntimeManager,
+    private val renderers: dev.verdant.engine.api.RendererCatalog,
 ) : LaunchController {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val _state = MutableStateFlow<LaunchState>(LaunchState.Idle)
@@ -60,9 +67,11 @@ class LaunchCoordinator @Inject constructor(
     private val _running = MutableStateFlow<String?>(null)
     override val running: StateFlow<String?> = _running.asStateFlow()
     private var job: Job? = null
+    /** Set by the Repair fix: the next launch hashes every file even if integrity checks are skipped. */
+    @Volatile private var verifyNext = false
     private var watcher: Job? = null
 
-    override fun launch(instanceId: String, accountId: String?) {
+    override fun launch(instanceId: String, accountId: String?, skipChecks: Boolean) {
         if (_state.value is LaunchState.Working) return
         refreshRunning()
         if (_running.value != null) {
@@ -72,12 +81,44 @@ class LaunchCoordinator @Inject constructor(
         val name = instances.get(instanceId)?.name ?: instanceId
         val task = tasks.start("Launching $name") { cancel() }
         job = scope.launch {
-            runLaunch(instanceId, accountId, task)
+            runLaunch(instanceId, accountId, task, skipChecks)
             when (val s = _state.value) {
                 is LaunchState.Started -> task.done("Game started")
                 is LaunchState.Failed -> task.fail(s.reason)
+                is LaunchState.NeedsAttention -> task.done("Waiting for you: ${s.issues.size} thing(s) to check")
                 else -> task.cancelled()
             }
+        }
+    }
+
+    override fun applyFix(instanceId: String, accountId: String?, fix: LaunchFix) {
+        if (_state.value is LaunchState.Working) return
+        _state.value = LaunchState.Idle
+        scope.launch {
+            val inst = instances.get(instanceId) ?: return@launch
+            when (fix) {
+                is LaunchFix.SetMemory -> instances.update(instanceId) { it.copy(settings = it.settings.copy(ramMb = fix.mb)) }
+                LaunchFix.AutomaticJava -> instances.update(instanceId) { it.copy(settings = it.settings.copy(javaRuntime = "")) }
+                is LaunchFix.UseRenderer -> instances.update(instanceId) { it.copy(settings = it.settings.copy(renderer = fix.id)) }
+                is LaunchFix.DisableMods -> {
+                    val mods = File(instances.gameDirFor(inst, settings.current().game), "mods")
+                    fix.files.forEach { name ->
+                        val f = File(mods, name)
+                        // Only plain names inside mods/ (they come from the checker, but stay careful).
+                        if (!name.contains('/') && !name.contains('\\') && f.isFile) f.renameTo(File(mods, name + dev.verdant.core.repo.DISABLED))
+                    }
+                }
+                is LaunchFix.DisableModIds -> {
+                    val mods = File(instances.gameDirFor(inst, settings.current().game), "mods")
+                    mods.listFiles { f -> f.isFile && f.name.endsWith(".jar") }.orEmpty()
+                        .filter { f -> dev.verdant.core.repo.ModMetadata.read(f)?.id in fix.ids }
+                        .forEach { f -> f.renameTo(File(mods, f.name + dev.verdant.core.repo.DISABLED)) }
+                }
+                LaunchFix.DisableShaders -> ShaderSwitch.off(instances.gameDirFor(inst, settings.current().game))
+                LaunchFix.Repair -> verifyNext = true
+                LaunchFix.OpenStorageSettings, LaunchFix.OpenBatterySaver, is LaunchFix.FindMod -> Unit // handled by the screen
+            }
+            launch(instanceId, accountId)
         }
     }
 
@@ -112,7 +153,7 @@ class LaunchCoordinator @Inject constructor(
         return am.runningAppProcesses?.firstOrNull { it.processName == name }?.pid
     }
 
-    private suspend fun runLaunch(id: String, accountId: String?, task: TaskQueue.Handle) {
+    private suspend fun runLaunch(id: String, accountId: String?, task: TaskQueue.Handle, skipChecks: Boolean) {
         fun step(text: String, p: Float? = null) { _state.value = LaunchState.Working(id, text, p); task.update(text, p) }
         try {
             step("Checking account")
@@ -125,8 +166,17 @@ class LaunchCoordinator @Inject constructor(
                 ?: return fail(id, "No account selected.", "Add an offline or Microsoft account on the Accounts page first.")
             val account = accounts.ensureFresh(chosen)
 
+            if (!skipChecks) {
+                step("Checking for problems")
+                val issues = PreLaunchChecker.check(checkInput(instance, s.game))
+                if (issues.isNotEmpty()) {
+                    _state.value = LaunchState.NeedsAttention(id, accountId, issues)
+                    return
+                }
+            }
+
             step("Checking game files", 0f)
-            val skip = instance.settings.skipIntegrityCheck ?: s.game.skipIntegrityCheck
+            val skip = if (verifyNext) false.also { verifyNext = false } else instance.settings.skipIntegrityCheck ?: s.game.skipIntegrityCheck
             instance = gameInstaller.ensureInstalled(instance, skip) { p -> step(p.stage + if (p.total > 0) " ${p.done}/${p.total}" else "", if (p.total > 0) p.fraction else null) }
 
             step("Preparing Java and renderer")
@@ -168,6 +218,43 @@ class LaunchCoordinator @Inject constructor(
         }
     }
 
+    /** Gathers what the pre-launch checker looks at. Each probe that fails is left out rather than guessed. */
+    private suspend fun checkInput(inst: dev.verdant.core.model.Instance, g: dev.verdant.core.model.GlobalGameSettings): CheckInput = withContext(Dispatchers.IO) {
+        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        val mem = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
+        val gameDir = instances.gameDirFor(inst, g)
+        val explicitJava = (inst.settings.javaRuntime ?: g.javaRuntime.takeIf { !g.autoPickJava })?.takeIf { it.isNotBlank() }
+        val rendererId = (inst.settings.renderer ?: g.renderer).takeIf { it.isNotBlank() }
+        val recommended = runCatching { renderers.recommendedRenderers(inst.mcVersion) }.getOrDefault(emptyList())
+        val chosenRenderer = rendererId?.let { rid -> runCatching { renderers.renderers() }.getOrDefault(emptyList()).firstOrNull { it.id == rid } }
+        val mods = File(gameDir, "mods").listFiles { f -> f.isFile && f.name.endsWith(".jar") }.orEmpty().map { f ->
+            val meta = dev.verdant.core.repo.ModMetadata.read(f)
+            ModJar(f.name, meta?.id, meta?.loader, f.lastModified())
+        }
+        CheckInput(
+            mcVersion = inst.mcVersion,
+            loader = inst.loader,
+            freeStorageBytes = runCatching { android.os.StatFs(paths.gameHome.apply { mkdirs() }.path).availableBytes }.getOrNull(),
+            missingFiles = runCatching { installer.missingFileCount(inst.versionId) }.getOrNull(),
+            online = isOnline(),
+            totalRamMb = (mem.totalMem / 1_048_576).toInt(),
+            availableRamMb = (mem.availMem / 1_048_576).toInt(),
+            allocatedRamMb = inst.settings.ramMb ?: g.ramMb,
+            requiredJava = runCatching { installer.requiredJava(inst.versionId) }.getOrNull(),
+            chosenJava = explicitJava?.let { n -> runCatching { runtimes.runtimes() }.getOrDefault(emptyList()).firstOrNull { it.name == n }?.javaVersion?.takeIf { it > 0 } },
+            chosenRenderer = chosenRenderer?.let { r -> Triple(r.id, r.name, recommended.any { it.id == r.id }) },
+            bestRenderer = recommended.firstOrNull()?.let { it.id to it.name },
+            mods = mods,
+            powerSaveMode = (context.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isPowerSaveMode,
+        )
+    }
+
+    private fun isOnline(): Boolean = runCatching {
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+        val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
+        caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) && caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+    }.getOrDefault(true)
+
     /** Clears [running] once the game process is gone. */
     private fun watchGame() {
         watcher?.cancel()
@@ -186,4 +273,20 @@ internal object RunningGame {
     private fun file(paths: LauncherPaths) = File(paths.root, ".running")
     fun write(paths: LauncherPaths, id: String) = runCatching { file(paths).writeText(id) }
     fun read(paths: LauncherPaths): String? = runCatching { file(paths).readText().trim().ifEmpty { null } }.getOrNull()
+}
+
+/** Turns shaders off for Iris (`config/iris.properties`) and OptiFine (`optionsshaders.txt`). */
+internal object ShaderSwitch {
+    fun off(gameDir: File) {
+        setKey(File(gameDir, "config/iris.properties"), "enableShaders", "false")
+        File(gameDir, "optionsshaders.txt").takeIf { it.isFile }?.let { setKey(it, "shaderPack", "OFF") }
+    }
+
+    /** Sets `key=value` in a properties-style file, keeping every other line. */
+    fun setKey(f: File, key: String, value: String) {
+        val lines = if (f.isFile) f.readLines() else emptyList()
+        val out = lines.filterNot { it.substringBefore('=').trim() == key } + "$key=$value"
+        f.parentFile?.mkdirs()
+        f.writeText(out.joinToString("\n", postfix = "\n"))
+    }
 }

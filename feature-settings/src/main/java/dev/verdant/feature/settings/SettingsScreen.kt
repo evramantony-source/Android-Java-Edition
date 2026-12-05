@@ -207,6 +207,26 @@ private fun GameDefaults(vm: SettingsViewModel) {
             onClick = { editing = R.string.custom_resolution_size to "${g.customWidth}x${g.customHeight}" })
         else SliderRow(stringResource(R.string.resolution), g.resolutionScale, 25..100, { v -> vm.game { it.copy(resolutionScale = v) } }, step = 5, format = { "$it%" })
         SwitchRow(stringResource(R.string.max_refresh_rate), g.maxRefreshRate, { v -> vm.game { it.copy(maxRefreshRate = v) } }, summary = stringResource(R.string.max_refresh_rate_sum))
+        SettingRow(stringResource(R.string.auto_tune), stringResource(R.string.auto_tune_sum), onClick = vm::probeTuning)
+    }
+    val tuning by vm.tuning.collectAsStateWithLifecycle()
+    tuning?.let { t ->
+        AlertDialog(
+            onDismissRequest = vm::closeTuning,
+            title = { Text(stringResource(R.string.auto_tune_title, stringResource(when (t.tier) {
+                dev.verdant.core.device.Tuning.Tier.HIGH -> R.string.tier_high
+                dev.verdant.core.device.Tuning.Tier.MID -> R.string.tier_mid
+                dev.verdant.core.device.Tuning.Tier.LOW -> R.string.tier_low
+            }))) },
+            text = {
+                Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.auto_tune_values, t.ramMb, t.resolutionScale), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                    t.reasons.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
+                }
+            },
+            confirmButton = { TextButton(onClick = vm::applyTuning) { Text(stringResource(R.string.apply)) } },
+            dismissButton = { TextButton(onClick = vm::closeTuning) { Text(stringResource(R.string.cancel)) } },
+        )
     }
     SectionTitle(stringResource(R.string.renderer_advanced))
     Card {
@@ -312,6 +332,15 @@ private fun Downloads(vm: SettingsViewModel) {
     val context = LocalContext.current
     val copied = stringResource(R.string.path_copied)
     Card { SettingRow(stringResource(R.string.open_folder), ui.currentRoot, onClick = { Folders.open(context, java.io.File(ui.currentRoot), copied) }, leading = Icons.Folder) }
+    var cleaning by remember { mutableStateOf(false) }
+    Card { SettingRow(stringResource(R.string.clean_assets), stringResource(R.string.clean_assets_sum), onClick = { cleaning = true }, leading = Icons.Delete) }
+    if (cleaning) AlertDialog(
+        onDismissRequest = { cleaning = false },
+        title = { Text(stringResource(R.string.clean_assets)) },
+        text = { Text(stringResource(R.string.clean_assets_body)) },
+        confirmButton = { TextButton(onClick = { cleaning = false; vm.cleanAssets() }) { Text(stringResource(R.string.clean_assets_go)) } },
+        dismissButton = { TextButton(onClick = { cleaning = false }) { Text(stringResource(android.R.string.cancel)) } },
+    )
     Text(stringResource(R.string.storage_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (restartNote) AlertDialog(
         onDismissRequest = { restartNote = false },

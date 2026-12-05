@@ -17,17 +17,17 @@ Status: `Planned (Pn)` → `Implemented` (code in the build; launch-related item
 | Renderer: Freedreno (Adreno) / Panfrost (Mali) | `FreedrenoRenderer.kt`, `PanfrostRenderer.kt` | engine | Implemented (P1) | M |
 | Renderer config (per-renderer options DSL) | `game/renderer/config/*` | engine/settings | Partly (P3): global renderer options, D-030. Per-renderer option pages come with plugins in P5 | U+M |
 | SimpleFPEWrapper layer, relaxed context | `RendererSettings.sfpew*` | engine | Implemented (P3): automatic, on or off | M |
-| Renderer / driver / native-lib / FFmpeg APK plugins | `game/plugin/**` | engine | Planned (P5) | M |
+| Renderer / driver / native-lib / FFmpeg APK plugins | `game/plugin/**` | engine | Waiting for your approval (D-060) | M |
 | Vulkan driver selection (Turnip etc.), prefer system driver for Zink | `RendererSettings.vulkanDriver`, `zinkPreferSystemDriver` | engine | Zink system driver implemented (P3). Driver selection comes with driver plugins (P5) | M |
 | Graphics API choice (OpenGL / Vulkan for Vulkan-capable MC) | `RendererSettings.graphicsApi` | engine | Implemented (P2 engine, P3 global and per-instance setting) | M |
 | Vulkan capability checker | `utils/device/VulkanCapabilities.kt`, `jni/vulkan_checker.c` | engine | Implemented (P1) | M |
-| Caciocavallo AWT (Forge/OptiFine installer GUIs, mod AWT windows) | `jni/awt_bridge.c`, `components/caciocavallo*` | engine | Planned (P4) | M |
+| Caciocavallo AWT (Forge/OptiFine installer GUIs, mod AWT windows) | `jni/awt_bridge.c`, `components/caciocavallo*` | engine | Implemented in the engine (P1): Caciocavallo is on every game's classpath, so mods can open AWT windows. Loader installers run headless instead of showing their GUI (D-032) | M |
 | javax.sound via OpenAL | `jni/jsound` | engine | Implemented (P1) | M |
-| Narrator (flite TTS) | `bridge/FliteTts.kt` | engine | Planned (P5) | M |
-| Run arbitrary JAR (installers) | `ui/activities/runJar`, `JvmLauncher.kt` | engine | Planned (P4) | M |
+| Narrator (flite TTS) | `bridge/FliteTts.kt` | engine | Implemented (P5), D-057 | M |
+| Run arbitrary JAR (installers) | `ui/activities/runJar`, `JvmLauncher.kt` | engine | Headless only (P4): loader installers run in the `:jvm` process. Running any JAR with a window is not in v1.0 (D-064) | M |
 | DNS config for JVM, big-core affinity, sustained performance mode | `Launcher.kt#ensureDNSConfig`, `jni/bigcoreaffinity.c`, `sustainedPerformance` | engine | Implemented (P1: DNS, affinity; P3: sustained mode) | M |
-| Max refresh-rate request | `requestMaxRefreshRate` | app | Planned (P5) | M |
-| lwjgl3ify support (Java 21 for 1.7.10 GTNH) | `game/support/lwjgl3ify` | engine | Planned (P4) | M |
+| Max refresh-rate request | `requestMaxRefreshRate` | app | Implemented (P5), D-063 | M |
+| lwjgl3ify support (Java 21 for 1.7.10 GTNH) | `game/support/lwjgl3ify` | engine | Partial: the data folder lwjgl3ify needs is set. Upstream's patching of the version from the mod's own manifest is not in v1.0 (D-064) | M |
 | Arch mismatch screen | `ArchMismatchScreen.kt` | app | Implemented (P3) as a banner, D-027 | M |
 
 ## B. Versions & instances
@@ -42,8 +42,8 @@ Status: `Planned (Pn)` → `Implemented` (code in the build; launch-related item
 | Per-instance: Java runtime, JVM args, game args, renderer, driver, graphics API, control layout, custom path, custom info, summary, auto-join server IP, RAM, touch vibration | `VersionConfig.kt` | core/instances | Implemented (P3 editor: Java, RAM, JVM and game args, renderer, graphics API, resolution, auto-join server, custom info, isolation, integrity check, Minecraft version). Control layout and touch vibration come in P5, the driver with plugins in P5 | U |
 | Pin instance, rename, copy, delete, open folder | `VersionsManageScreen.kt` | instances | Implemented (P3), plus icon, group and repair | M |
 | Version custom info string (`[zl_version]`-style placeholder) | `versionCustomInfo` | core | Implemented (P2) | U |
-| Game asset cleaner (unused assets/libraries) | `game/version/installed/cleanup` | core | Planned (P6) | U |
-| Export instance (zip / mrpack / CurseForge / MultiMC) | `ui/screens/content/versions/export` | instances | Planned (P4) | U+M |
+| Game asset cleaner (unused assets/libraries) | `game/version/installed/cleanup` | core | Implemented (P6): **Settings → Clean up game files** removes unused assets; libraries are kept, as upstream does (D-073) | U |
+| Export instance (zip / mrpack / CurseForge / MultiMC) | `ui/screens/content/versions/export` | instances | Implemented: zip and .mrpack (P4), CurseForge and MultiMC/Prism (P5) | U+M |
 
 ## C. Loaders
 | Feature | Zalith reference | Module | Status | Test method |
@@ -125,7 +125,7 @@ Status: `Planned (Pn)` → `Implemented` (code in the build; launch-related item
 |---|---|---|---|---|
 | Live log box, text size, flush interval, auto-show | `LogBox.kt`, `showLogAutomatic`, `logTextSize`, `logBufferFlushInterval` | feature-diagnostics | Implemented: in-game log box (P1), live Logs tab on the instance page (P3). In-game log options in P5 | M |
 | Log parser (colour levels) | `ui/screens/game/elements/log_parser` | feature-diagnostics | Implemented (P3): errors, stack traces and warnings are coloured | U |
-| Crash screen with cause analysis | `ErrorScreen.kt`, `crashlogs/*` | feature-diagnostics | Crash screen implemented (P3): exit code, hint, log tail, Share and Play again. Cause analysis is the P6 crash-signature mapper | U+M |
+| Crash screen with cause analysis | `ErrorScreen.kt`, `crashlogs/*` | feature-diagnostics | Crash screen (P3): exit code, hint, log tail, Share and Play again. Cause analysis with one-tap fixes (P6, D-068) | U+M |
 | Share logs | `utils/file/shareFile` | feature-diagnostics | Implemented (P3) | M |
 | Launcher log retention days | `launcherLogRetentionDays` | core | Implemented (P3), D-026 | U |
 | Shader dump option | `dumpShaders` | engine | Implemented (P3) | M |
@@ -133,7 +133,7 @@ Status: `Planned (Pn)` → `Implemented` (code in the build; launch-related item
 ## J. Multiplayer
 | Feature | Zalith reference | Module | Status | Test method |
 |---|---|---|---|---|
-| Terracotta / EasyTier LAN tunnelling (host + guest, custom nodes) | `:Terracotta`, `terracotta/*`, `MultiplayerDialog.kt` | feature-multiplayer (engine-side native) | Planned (P5) | M (two devices) |
+| Terracotta / EasyTier LAN tunnelling (host + guest, custom nodes) | `:Terracotta`, `terracotta/*`, `MultiplayerDialog.kt` | feature-multiplayer (engine-side native) | Waiting for your approval (D-060) | M (two devices) |
 
 ## K. Launcher settings
 | Feature | Zalith reference | Module | Status | Test method |
@@ -146,18 +146,18 @@ Status: `Planned (Pn)` → `Implemented` (code in the build; launch-related item
 | Download source (official / BMCLAPI / auto) and addon platform source | `gameDownloadSource`, `addonPlatformSource` | core | Game download source implemented (P2, P3 screen). Addon platform source in P4 | U |
 | Concurrent download count | `game/download/engine` | core | Implemented (P2, P3 screen) | U |
 | Storage location (game directories) | `GamePathManager` | core | Implemented (P2, P3 screen and Open folder) | M |
-| Sort preferences per manager | `*SortBy`, `*SortAscending` | feature-instances | Planned (P4) | M |
+| Sort preferences per manager | `*SortBy`, `*SortAscending` | feature-instances | Library sort, grouping and grid/list view are remembered (P5). Content lists are sorted by name, without a sort choice | M |
 | Welcome / guide flow | `WelcomeScreen.kt`, `:Guide` | app | Implemented (P3, one screen), D-031 | M |
 | Launcher self-update | `upgrade/*` | — | Replaced by GitHub Releases (D-007) | — |
 
 ## L. Enhancements (beyond Zalith)
 | Feature | Module | Status | Test method |
 |---|---|---|---|
-| Pre-launch checker (storage, free RAM vs allocation, runtime/renderer compatibility, missing libraries) with plain-language fixes | core + feature-diagnostics | Planned (P6) | U+M |
-| First-run device auto-tuning (SoC/GPU/RAM → renderer, RAM, resolution) | core | Planned (P6) | U+M |
-| Performance overlay: FPS, frame time, RAM, CPU/GPU temp, battery | app | Planned (P6) | M |
-| Instance backup / restore, share via share sheet | feature-instances | Planned (P6) | U+M |
-| Crash-signature mapper with one-tap fixes | feature-diagnostics | Planned (P6) | U |
-| Mod / modpack update checker + "Update all" | feature-instances | Planned (P6) | U+M |
-| Home-screen quick-launch shortcuts per instance | app | Planned (P6) | M |
-| Cleanroom loader | core | Planned (P4) | M |
+| Pre-launch checker (storage, connection, memory, Java, renderer, mods for another loader, duplicate mods, battery saver) with plain-language fixes and **Play anyway** | core + app | Implemented (P6), D-066 | U+M |
+| First-run device auto-tuning (GPU, CPU clock and RAM → memory and resolution; renderer stays automatic) and **Tune for this device** | core + feature-settings | Implemented (P6), D-067 | U+M |
+| Performance overlay: FPS chart, average and minimum, frame time, RAM, battery level and temperature, thermal status | app | Implemented (P6), D-069. CPU/GPU temperatures need root, so not shown | U+M |
+| Instance backup / restore (replace or as new), share, import on another device | core + feature-instances | Implemented (P6), D-070 | U+M |
+| Crash-signature mapper with one-tap fixes | core + feature-diagnostics | Implemented (P6), D-068 | U+M |
+| Mod, resource pack and shader pack update checker, per-file update and **Update all** with backup first | core + feature-instances | Implemented (P6), D-071. Whole-modpack updates not in v1.0 | U+M |
+| Home-screen shortcuts: pinned per instance and recent instances in the long-press menu | ui + app | Implemented (P6), D-072 | M |
+| Cleanroom loader | core | Not in v1.0 (D-048) | — |

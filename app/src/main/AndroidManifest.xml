@@ -41,6 +41,11 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Home-screen instance shortcuts (InstanceShortcuts). -->
+            <intent-filter>
+                <action android:name="dev.verdant.launcher.action.LAUNCH_INSTANCE" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
         </activity>
 
         <!-- The game runs in its own process: a JVM cannot be unloaded, so exiting the

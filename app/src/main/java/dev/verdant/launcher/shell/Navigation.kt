@@ -39,7 +39,7 @@ import kotlinx.serialization.Serializable
 @Serializable object SettingsRoute
 @Serializable object EngineTestRoute
 @Serializable data class InstanceRoute(val id: String)
-@Serializable data class InstanceBrowseRoute(val instanceId: String, val type: String)
+@Serializable data class InstanceBrowseRoute(val instanceId: String, val type: String, val query: String = "")
 @Serializable data class ProjectRoute(val platform: String, val id: String, val instanceId: String? = null)
 @Serializable data class CrashRoute(val code: Int, val signal: Boolean, val gameDir: String? = null, val instanceId: String? = null)
 
@@ -52,7 +52,7 @@ private val TOP = listOf(
 )
 
 @Composable
-fun VerdantNavHost(vm: MainViewModel, crash: CrashRoute?, onCrashShown: () -> Unit) {
+fun VerdantNavHost(vm: MainViewModel, crash: CrashRoute?, onCrashShown: () -> Unit, shortcut: String? = null, onShortcutHandled: () -> Unit = {}) {
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val dest = entry?.destination
@@ -68,6 +68,17 @@ fun VerdantNavHost(vm: MainViewModel, crash: CrashRoute?, onCrashShown: () -> Un
         restoreState = true
     }
     fun open(id: String) = nav.navigate(InstanceRoute(id)) { launchSingleTop = true }
+
+    // A home-screen shortcut: open the instance and start it, unless a game is already running.
+    val missing = androidx.compose.ui.res.stringResource(dev.verdant.launcher.R.string.shortcut_missing)
+    val context = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(shortcut) {
+        val id = shortcut ?: return@LaunchedEffect
+        onShortcutHandled()
+        if (!vm.instanceExists(id)) { android.widget.Toast.makeText(context, missing, android.widget.Toast.LENGTH_LONG).show(); return@LaunchedEffect }
+        open(id)
+        if (vm.launcher.running.value == null) vm.launcher.launch(id)
+    }
     fun project(platform: String, id: String, instanceId: String?) = nav.navigate(ProjectRoute(platform, id, instanceId))
 
     AppShell(vm, TOP, selected, ::top, ::open, onManageAccounts = { top(AccountsRoute) }, showChrome = chrome) { modifier ->
@@ -93,6 +104,8 @@ fun VerdantNavHost(vm: MainViewModel, crash: CrashRoute?, onCrashShown: () -> Un
                     r.code, r.signal, r.gameDir,
                     onRestart = r.instanceId?.let { id -> { nav.popBackStack(); vm.launcher.launch(id); open(id) } },
                     onClose = { if (!nav.popBackStack()) top(HomeRoute) },
+                    onFindMod = { id, q -> nav.navigate(InstanceBrowseRoute(id, "MOD", q)) },
+                    onFixed = { r.instanceId?.let { id -> nav.popBackStack(); open(id) } },
                 )
             }
         }

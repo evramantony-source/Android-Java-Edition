@@ -125,4 +125,16 @@
     <string name="custom_resolution_size">العرض × الارتفاع</string>
     <string name="max_refresh_rate">أعلى معدّل تحديث</string>
     <string name="max_refresh_rate_sum">اطلب من الشاشة أسرع معدّل تحديث أثناء اللعب</string>
+    <string name="auto_tune">ضبط لهذا الجهاز</string>
+    <string name="auto_tune_sum">اختر الذاكرة والدقة حسب ذاكرة هذا الجهاز ومعالج الرسوميات والمعالج. يتم مرة واحدة عند أول تشغيل</string>
+    <string name="auto_tune_title">جهاز %1$s</string>
+    <string name="auto_tune_values">الذاكرة %1$d ميغابايت · الدقة %2$d %%</string>
+    <string name="tier_high">عالي الأداء</string>
+    <string name="tier_mid">متوسط الأداء</string>
+    <string name="tier_low">محدود الأداء</string>
+    <string name="apply">تطبيق</string>
+    <string name="clean_assets">تنظيف ملفات اللعبة</string>
+    <string name="clean_assets_sum">حذف ملفات اللعبة التي لا يستخدمها أي إصدار مثبت</string>
+    <string name="clean_assets_body">تُحذف الأصوات والصور واللغات المتبقية من الإصدارات المحذوفة. لا تُمس المكتبات ولا عوالمك. إذا تعذرت قراءة ملفات إصدار ما، فلن يُحذف شيء.</string>
+    <string name="clean_assets_go">تنظيف</string>
 </resources>

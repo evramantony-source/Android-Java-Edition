@@ -8,15 +8,16 @@ Legend: ✅ verified working · ❌ verified failing · ⚠️ works with issues
 
 ## Automated (CI)
 
-| Check | Phase 1 | Phase 2 | Phase 3 | Phase 4 | Phase 5 |
-|---|---|---|---|---|---|
-| `./gradlew lint test assembleRelease` | Passed locally and on GitHub Actions (run 47381694548) | Passed locally and on GitHub Actions (run 47386546001) | Passed locally and on GitHub Actions (run 47395506431) | Passed locally. The Build workflow run for the Phase 4 commit is the record | Passed locally. The Build workflow run for the Phase 5 commit is the record |
-| Unit tests: offline UUID/name rules, Maven paths, library rules and replacements, official-only URLs, download retry/fallback/SHA-1 verification, version ordering, argument splitting | 22 tests, all passing | Still passing | Still passing | Still passing | Still passing |
-| Unit tests: Microsoft device-code flow (pending, slow_down, XBL→XSTS→Minecraft chain, XErr messages, game not owned, client ID not approved, expired refresh token, no client ID), authlib-injector (ALI header, character choice and binding, wrong password, validate), nide8auth IDs, instances (create, unique ids, fixed id, rename, pin order, duplicate, delete, play time, isolation, corrupt JSON), settings (defaults, persistence, corrupt data), PNG skin size, offline skin server (signed textures verify with the served key, slim/classic metadata, name lookup, unknown players) | — | 54 tests, all passing | Still passing | Still passing | Still passing |
-| Unit tests: NBT reader (level.dat, servers.dat, gzip), instance files (enable/disable, import naming, worlds, servers, logs), task queue (progress, failure, cancel before start), library sort and grouping, launcher log (writing, retention), cape sizes | — | — | All passing | Still passing | Still passing |
-| APK contains every native library and engine asset upstream ships (39 `.so` for arm64, 4 JREs, LWJGL 3.3.3/3.4.1, components with SHA-1 manifests) | Checked by listing the APK | Unchanged | Unchanged | Unchanged | Unchanged |
-| Unit tests: loader version lists (Fabric, Quilt, Forge, NeoForge Maven metadata, stable/recommended, NeoForge for 1.20.1, version order), Maven `.sha1` checks (download, offline cache, mismatch refused), Modrinth and CurseForge request building and parsing (facets, loader ids, sort, paging limits, dependencies, SHA-1), install plans (required dependencies, already installed, SHA-1 refused), modpack formats (`.mrpack`, CurseForge, MultiMC, MCBBS, format detection, zip-slip paths), mod metadata (fabric.mod.json, quilt.mod.json, mods.toml, mcmod.info), OptiFine download page parsing, world zip import, data packs, favourites, open-by-ID parsing, Markdown rendering | — | — | — | All passing | Still passing |
-| Unit tests: control layouts (Zalith default layout loads, import naming, broken and newer-editor files refused, default restored, safe names), Minecraft options and GUI scale, hotbar size and slots, gamepad mapping, gyroscope direction in both landscapes, modifier keys, touch-block halves, control settings shared between processes, file manager (paths kept inside the instance, trash and restore, name clashes, size limit), Microsoft profile API (skins, multipart upload, capes, errors), game resolution, input magnifier area, resolution parsing | — | — | — | — | All passing |
+| Check | Phase 1 | Phase 2 | Phase 3 | Phase 4 | Phase 5 | Phase 6 |
+|---|---|---|---|---|---|---|
+| `./gradlew lint test assembleRelease` | Passed locally and on GitHub Actions (run 47381694548) | Passed locally and on GitHub Actions (run 47386546001) | Passed locally and on GitHub Actions (run 47395506431) | Passed locally. The Build workflow run for the Phase 4 commit is the record | Passed locally and on GitHub Actions (run 47491678848) | Passed locally. The Build workflow run for the Phase 6 commit is the record |
+| Unit tests: offline UUID/name rules, Maven paths, library rules and replacements, official-only URLs, download retry/fallback/SHA-1 verification, version ordering, argument splitting | 22 tests, all passing | Still passing | Still passing | Still passing | Still passing | Still passing |
+| Unit tests: Microsoft device-code flow (pending, slow_down, XBL→XSTS→Minecraft chain, XErr messages, game not owned, client ID not approved, expired refresh token, no client ID), authlib-injector (ALI header, character choice and binding, wrong password, validate), nide8auth IDs, instances (create, unique ids, fixed id, rename, pin order, duplicate, delete, play time, isolation, corrupt JSON), settings (defaults, persistence, corrupt data), PNG skin size, offline skin server (signed textures verify with the served key, slim/classic metadata, name lookup, unknown players) | — | 54 tests, all passing | Still passing | Still passing | Still passing | Still passing |
+| Unit tests: NBT reader (level.dat, servers.dat, gzip), instance files (enable/disable, import naming, worlds, servers, logs), task queue (progress, failure, cancel before start), library sort and grouping, launcher log (writing, retention), cape sizes | — | — | All passing | Still passing | Still passing | Still passing |
+| APK contains every native library and engine asset upstream ships (39 `.so` for arm64, 4 JREs, LWJGL 3.3.3/3.4.1, components with SHA-1 manifests) | Checked by listing the APK | Unchanged | Unchanged | Unchanged | Unchanged | Unchanged |
+| Unit tests: loader version lists (Fabric, Quilt, Forge, NeoForge Maven metadata, stable/recommended, NeoForge for 1.20.1, version order), Maven `.sha1` checks (download, offline cache, mismatch refused), Modrinth and CurseForge request building and parsing (facets, loader ids, sort, paging limits, dependencies, SHA-1), install plans (required dependencies, already installed, SHA-1 refused), modpack formats (`.mrpack`, CurseForge, MultiMC, MCBBS, format detection, zip-slip paths), mod metadata (fabric.mod.json, quilt.mod.json, mods.toml, mcmod.info), OptiFine download page parsing, world zip import, data packs, favourites, open-by-ID parsing, Markdown rendering | — | — | — | All passing | Still passing | Still passing |
+| Unit tests: control layouts (Zalith default layout loads, import naming, broken and newer-editor files refused, default restored, safe names), Minecraft options and GUI scale, hotbar size and slots, gamepad mapping, gyroscope direction in both landscapes, modifier keys, touch-block halves, control settings shared between processes, file manager (paths kept inside the instance, trash and restore, name clashes, size limit), Microsoft profile API (skins, multipart upload, capes, errors), game resolution, input magnifier area, resolution parsing | — | — | — | — | All passing | Still passing |
+| Unit tests: pre-launch checker (storage, offline, memory, Java, renderer, mods for another loader, duplicates, order), device tiers and recommended memory, crash signatures (missing dependency, wrong game version, duplicates, Mixin, Java class version, out of memory, shaders, renderer, killed by Android), backups (replace, restore as new, shared game folder, zip-slip refused with nothing changed, foreign zips refused), update checker (Modrinth hash lookup, titles, disabled files stay disabled, tampered download refused, old file kept), asset clean-up (inherited indexes, only unused objects, refuses when an index is missing), FPS history, export formats | — | — | — | — | — | All passing |
 
 ## Launch matrix (device)
 
@@ -658,4 +659,83 @@ under **Settings → Controls → Settings**, and the same pages are in the game
    **Expected:** the mod's own touch controls appear and respond; the mod's vibration works.
 
 Reply with pass or fail for each P5 test. Launch rows in the matrix stay **Not verified** until you
+report them.
+
+## Phase 6 manual test steps
+
+Install the `apk-arm64-v8a` APK from the Phase 6 Build run over the Phase 5 one. Most steps use a
+Fabric instance with a few mods (for example the one from P4-1).
+
+### P6-1: Pre-launch checker
+1. In the instance's settings set memory to more than the device has (for example 12 GB on an
+   8 GB phone), then press **Play**.
+   **Expected:** before anything downloads, a **Before you play** dialog lists the memory
+   problem first with a **Use <n> MB** button. Pressing it fixes the setting; **Play anyway**
+   starts the game without the fix.
+2. Copy a Forge mod jar into the Fabric instance's `mods/` (Content → Add from file), press **Play**.
+   **Expected:** the dialog names the mod as made for another loader, with **Disable 1 mod**.
+   After pressing it the mod shows as disabled on the Content tab.
+3. Turn on battery saver, press **Play**.
+   **Expected:** a warning with **Open battery saver**, which opens Android's battery saver settings.
+
+### P6-2: Device auto-tuning
+1. Clear the app's data (or install fresh), open the app.
+   **Expected:** **Settings → Game** shows memory and resolution already set for this device
+   (not 2048 MB / 100 % on a high-end phone).
+2. **Settings → Tune for this device**.
+   **Expected:** a dialog shows the device tier, the memory and resolution it suggests and why.
+   **Apply** sets them.
+
+### P6-3: Performance overlay
+1. **Settings → Controls → Settings → Overlay → Performance overlay** on. Start a game.
+   **Expected:** a panel in the top right shows FPS with average and minimum, a moving chart,
+   frame time, memory, battery level and temperature, and the thermal status. It updates every
+   second and doesn't block touches beneath it.
+
+### P6-4: Crash causes and fixes
+1. In a Fabric instance, add a mod that needs another mod (for example Sodium Extra without
+   Sodium) and play.
+   **Expected:** the game stops; the crash screen shows **Likely cause** with a missing-mod card
+   for sodium and **Find sodium**, which opens Browse for that instance searching "sodium".
+2. Set memory to 512 MB in a modded instance and play until it crashes.
+   **Expected:** the crash screen names out of memory with **Use <n> MB**; pressing it changes
+   the setting, opens the instance and starts the game again.
+
+### P6-5: Backups
+1. Instance menu (⋮) → **Backups** → **Back up now** with a note.
+   **Expected:** a task runs with a progress bar; the backup is listed with date, size and note.
+2. Delete a world, then **Restore** the backup → **Replace this instance**.
+   **Expected:** the world is back; files added after the backup are gone.
+3. **Restore** again → **Restore as a new instance**, name it.
+   **Expected:** a second instance appears with the same mods and worlds.
+4. **Share** a backup to Files, then on another device (or after deleting the instance)
+   **Backups → Import a backup file…**.
+   **Expected:** the instance is restored as a new instance.
+
+### P6-6: Update checker
+1. Install an old version of a mod from its project page (pick an older version), open the
+   instance's Content tab.
+   **Expected:** after a moment **Check for updates** reads "1 updates available" and the mod's
+   row has an update button.
+2. Press **Check for updates**.
+   **Expected:** the dialog lists the mod with "old → new" version and Modrinth; **Update all**
+   with **Back up first** on runs a task, a backup appears in Backups, and the new version replaces
+   the old jar. A disabled mod stays disabled after updating.
+
+### P6-7: Home-screen shortcuts
+1. Instance menu → **Add to home screen**, accept the home screen's prompt.
+   **Expected:** an icon with the instance's picture or letter appears. Tapping it with the app
+   closed opens the instance page and starts the game with the selected account.
+2. Long-press the app icon.
+   **Expected:** the most recently played instances are listed; each starts that instance.
+3. Delete the instance, tap its pinned shortcut.
+   **Expected:** the shortcut is greyed out with "This instance no longer exists."
+
+### P6-8: Clean up game files
+1. Install a version, start it once, delete its instance and the version folder, then
+   **Settings → Storage → Clean up game files → Clean up**.
+   **Expected:** a task reports how many files and how much space it removed. Every remaining
+   instance still starts without re-downloading assets.
+
+Reply with pass or fail for each P6 test. Launch rows in the matrix stay **Not verified** until you
 report them.

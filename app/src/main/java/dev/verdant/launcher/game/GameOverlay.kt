@@ -98,6 +98,7 @@ internal fun GameOverlay(host: GameActivity) {
         if (host.showLog.value) LogPanel(host, settings.logTextSize)
         if (editing == null) InputMagnifier(host, settings.imeMagnifier)
         if (editing == null) Stats(host, settings)
+        if (editing == null && settings.perfOverlay) PerformanceOverlay(host)
         if (editing == null && settings.showMenuBall) MenuBall(host, settings, screenW, screenH)
         if (host.menuOpen.value && editing == null) GameMenu(host, settings)
 

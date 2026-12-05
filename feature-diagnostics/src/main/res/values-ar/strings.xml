@@ -10,4 +10,24 @@
     <string name="close">إغلاق</string>
     <string name="log_tail">نهاية السجل</string>
     <string name="no_logs">لم يُكتب أي سجل.</string>
+    <string name="fix_memory">استخدم %1$d ميغابايت</string>
+    <string name="fix_java">اختر Java تلقائيًا</string>
+    <string name="fix_renderer">استخدم %1$s</string>
+    <plurals name="fix_disable_mods">
+        <item quantity="zero">عطّل %1$d تعديل</item>
+        <item quantity="one">عطّل تعديلًا واحدًا</item>
+        <item quantity="two">عطّل تعديلين</item>
+        <item quantity="few">عطّل %1$d تعديلات</item>
+        <item quantity="many">عطّل %1$d تعديلًا</item>
+        <item quantity="other">عطّل %1$d تعديل</item>
+    </plurals>
+    <string name="fix_disable_mod_ids">عطّل %1$s</string>
+    <string name="fix_storage">افتح إعدادات التخزين</string>
+    <string name="fix_battery">افتح موفّر البطارية</string>
+    <string name="fix_repair">أصلح ملفات اللعبة</string>
+    <string name="fix_shaders">أوقف المظلِّلات</string>
+    <string name="fix_find_mod">ابحث عن %1$s</string>
+    <string name="crash_causes">السبب المرجّح</string>
+    <string name="crash_no_cause">لم يطابق أي سبب معروف هذا الانهيار. شارك السجل مع مؤلف التعديل أو الحزمة.</string>
+    <string name="crash_fix_applied">تم الإصلاح. جارٍ تشغيل اللعبة مجددًا…</string>
 </resources>

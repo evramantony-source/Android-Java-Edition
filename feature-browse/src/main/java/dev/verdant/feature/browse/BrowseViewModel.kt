@@ -108,7 +108,9 @@ class BrowseViewModel @Inject constructor(
         val target = actions.instance(saved.get<String>("instanceId"))
         val type = saved.get<String>("type")?.let { t -> ProjectType.entries.firstOrNull { it.name == t } }
             ?: if (target?.loader == LoaderType.VANILLA) ProjectType.RESOURCE_PACK else ProjectType.MOD
-        _ui.update { it.copy(target = target, type = type) }
+        // A crash fix can open Browse already searching for a missing mod.
+        val query = saved.get<String>("query").orEmpty()
+        _ui.update { it.copy(target = target, type = type, query = query) }
         viewModelScope.launch { actions.busy.collect { b -> _ui.update { it.copy(busy = b) } } }
         viewModelScope.launch { actions.changes.drop(1).collect { refreshInstalled() } }
         viewModelScope.launch {

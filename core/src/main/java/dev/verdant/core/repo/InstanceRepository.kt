@@ -97,8 +97,44 @@ class InstanceRepository @Inject constructor(private val paths: LauncherPaths) {
     fun gameDirFor(instance: Instance, global: GlobalGameSettings): File =
         if (instance.settings.versionIsolation ?: global.versionIsolation) paths.instanceDir(instance.id).also { it.mkdirs() } else paths.gameHome
 
+    /**
+     * Restores an instance folder that [fill] writes into an empty staging folder (which must end
+     * up holding an instance.json). With [targetId] the existing instance's folder is swapped for
+     * it, keeping the id; otherwise it becomes a new instance named [newName]. [adjust] changes the
+     * restored instance before it is saved. Nothing changes if [fill] throws.
+     */
+    suspend fun restoreFolder(targetId: String?, newName: String?, adjust: (Instance) -> Instance = { it }, fill: (File) -> Unit): Instance = mutex.withLock {
+        withContext(Dispatchers.IO) {
+            val staging = File(paths.instances, ".restore-${System.currentTimeMillis()}")
+            staging.deleteRecursively(); staging.mkdirs()
+            try {
+                fill(staging)
+                val restored = read(File(staging, FILE)) ?: error("The backup has no instance.json.")
+                val inst = if (targetId != null) {
+                    val dir = paths.instanceDir(targetId)
+                    val old = File(paths.instances, ".old-${System.currentTimeMillis()}")
+                    if (dir.exists() && !dir.renameTo(old)) error("Couldn't move the current folder aside.")
+                    if (!staging.renameTo(dir)) { old.renameTo(dir); error("Couldn't move the restored folder into place.") }
+                    old.deleteRecursively()
+                    val current = _instances.value.firstOrNull { it.id == targetId }
+                    restored.copy(id = targetId, pinned = current?.pinned ?: restored.pinned)
+                } else {
+                    val name = newName?.trim()?.ifEmpty { null } ?: restored.name
+                    val newId = uniqueId(slug(name))
+                    if (!staging.renameTo(paths.instanceDir(newId))) error("Couldn't move the restored folder into place.")
+                    restored.copy(id = newId, name = name, pinned = false, createdAt = System.currentTimeMillis())
+                }.let(adjust)
+                write(inst)
+                _instances.value = sort(_instances.value.filterNot { it.id == inst.id } + inst)
+                inst
+            } finally {
+                staging.deleteRecursively()
+            }
+        }
+    }
+
     private fun scan(): List<Instance> =
-        sort(paths.instances.listFiles()?.filter { it.isDirectory }?.mapNotNull { read(File(it, FILE)) }.orEmpty())
+        sort(paths.instances.listFiles()?.filter { it.isDirectory && !it.name.startsWith(".") }?.mapNotNull { read(File(it, FILE)) }.orEmpty())
 
     private fun write(inst: Instance) {
         val dir = paths.instanceDir(inst.id).also { it.mkdirs() }
