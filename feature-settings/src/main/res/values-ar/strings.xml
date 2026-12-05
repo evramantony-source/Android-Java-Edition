@@ -137,4 +137,14 @@
     <string name="clean_assets_sum">حذف ملفات اللعبة التي لا يستخدمها أي إصدار مثبت</string>
     <string name="clean_assets_body">تُحذف الأصوات والصور واللغات المتبقية من الإصدارات المحذوفة. لا تُمس المكتبات ولا عوالمك. إذا تعذرت قراءة ملفات إصدار ما، فلن يُحذف شيء.</string>
     <string name="clean_assets_go">تنظيف</string>
+    <string name="vulkan_driver">برنامج تشغيل Vulkan</string>
+    <string name="vulkan_driver_sum">يستخدمه Zink وغيره من أدوات العرض المبنية على Vulkan. تضيف إضافات برامج التشغيل خيارات أخرى.</string>
+    <string name="plugins">الإضافات</string>
+    <string name="plugins_none">لا توجد إضافات مثبّتة</string>
+    <string name="plugins_sum">يتم العثور تلقائيًا على تطبيقات إضافات أدوات العرض وبرامج التشغيل والمكتبات الأصلية وFFmpeg المصممة لـ Zalith Launcher أو FCL أو PojavLauncher.</string>
+    <string name="plugins_rescan">البحث عن الإضافات مرة أخرى</string>
+    <string name="plugin_renderer">أداة العرض</string>
+    <string name="plugin_driver">برنامج تشغيل Vulkan</string>
+    <string name="plugin_native">مكتبات أصلية</string>
+    <string name="plugin_ffmpeg">FFmpeg (الفيديو في التعديلات)</string>
 </resources>

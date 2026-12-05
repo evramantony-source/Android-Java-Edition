@@ -26,6 +26,8 @@ import dev.verdant.engine.api.LaunchRequest
 import dev.verdant.engine.internal.EnginePaths
 import dev.verdant.engine.renderer.Renderer
 import dev.verdant.engine.renderer.Renderers
+import dev.verdant.engine.plugin.PluginRenderer
+import dev.verdant.engine.plugin.Plugins
 import dev.verdant.engine.runtime.Runtime
 import dev.verdant.engine.runtime.RuntimesManager
 import org.lwjgl.glfw.CallbackBridge
@@ -66,7 +68,12 @@ class GameLauncher(
     private lateinit var lwjglNativesDir: String
     private var lwjglVersion = 0
     private var jnaDir: File? = null
-    private val renderer: Renderer = Renderers.byId(request.resolvedRenderer) ?: Renderers.all.first()
+    private val renderer: Renderer by lazy {
+        Plugins.load(context)
+        Renderers.byId(request.resolvedRenderer) ?: Renderers.all.first()
+    }
+    private val pluginRenderer get() = renderer as? PluginRenderer
+    private val nativePlugins by lazy { Plugins.natives.filter { it.packageName !in request.global.disabledNativePlugins } }
     private val gameHome = File(request.gameHome)
     private val gameDir = File(request.gameDir)
     private val versionId = request.instance.versionId
@@ -78,6 +85,7 @@ class GameLauncher(
 
     /** Blocks until the JVM exits; returns its exit code. */
     fun launch(): Int {
+        Plugins.load(context)
         manifest = loadMergedManifest(versionId)
         val clientJar = clientJarFor(manifest)
 
@@ -174,11 +182,13 @@ class GameLauncher(
         dlopenJavaRuntime()
         ZLBridge.dlopen("${EnginePaths.nativeLib}/libopenal.so")
         LoggerBridge.appendTitle("DLOPEN Renderer")
+        pluginRenderer?.dlopen?.forEach { lib -> if (!ZLBridge.dlopen(lib)) Logger.warning(TAG, "Plugin library $lib didn't load") }
         if (!ZLBridge.dlopen(renderer.library) && !ZLBridge.dlopen(findInLdLibPath(renderer.library))) {
             Logger.error(TAG, "Failed to load renderer ${renderer.library}")
         }
 
         val args = javaArgs(userArgs).toMutableList()
+        nativePlugins.forEach { args.addAll(it.jvmArgs) }
         progressFinalUserArgs(args, ramAllocation())
         if (sfpewEnabled()) args.add("-Dorg.lwjgl.opengl.libname=${sfpewLibrary()}")
         else args.add("-Dorg.lwjgl.opengl.libname=${renderer.library}")
@@ -277,13 +287,16 @@ class GameLauncher(
     private val env by lazy { RuntimeEnv(runtime) }
 
     private fun runtimeLibraryPath(): String =
-        env.runtimeLibraryPath(beforeNative = listOf(lwjglNativesDir), afterNative = listOfNotNull(jnaDir?.absolutePath))
+        env.runtimeLibraryPath(
+            beforeNative = listOf(lwjglNativesDir),
+            afterNative = listOfNotNull(jnaDir?.absolutePath, pluginRenderer?.path, Plugins.ffmpegLibraryDir) + nativePlugins.map { it.path },
+        )
 
     private fun libraryPath(): String {
         val libName = if (is64) "lib64" else "lib"
         return listOfNotNull(
             lwjglNativesDir, "/system/$libName", "/vendor/$libName", "/vendor/$libName/hw", "/system_ext/$libName",
-            EnginePaths.runtimeMod?.absolutePath, EnginePaths.nativeLib
+            EnginePaths.runtimeMod?.absolutePath, EnginePaths.nativeLib, pluginRenderer?.path, Plugins.ffmpegLibraryDir
         ).joinToString(":")
     }
 
@@ -299,14 +312,16 @@ class GameLauncher(
         env["HOME"] = EnginePaths.filesExternal.absolutePath
         env["TMPDIR"] = EnginePaths.cache.absolutePath
         env["LD_LIBRARY_PATH"] = libraryPath()
-        env["PATH"] = listOfNotNull("$runtimeHome/bin", Os.getenv("PATH")).joinToString(":")
+        env["PATH"] = listOfNotNull("$runtimeHome/bin", Plugins.ffmpegBinDir, Os.getenv("PATH")).joinToString(":")
+        Plugins.ffmpegExecutable()?.let { env["POJAV_FFMPEG_PATH"] = it }
         env["AWTSTUB_WIDTH"] = width.toString()
         env["AWTSTUB_HEIGHT"] = height.toString()
         env["MOD_ANDROID_RUNTIME"] = EnginePaths.runtimeMod?.absolutePath ?: ""
         env["DALVIK_JAVAVM"] = ZLBridge.getJavaVMPointer().toString()
         env["DALVIK_APPLICATION"] = ZLBridge.jObjectToString(context.applicationContext)
         env["ALSOFT_DRIVERS"] = "opensl"
-        env["DRIVER_PATH"] = EnginePaths.nativeLib // default system/turnip resolution like upstream's default driver
+        val driver = Plugins.driver(request.instance.settings.driver ?: request.global.vulkanDriver.ifBlank { null })
+        env["DRIVER_PATH"] = driver.path // bundled Turnip (the app's own library folder) or a driver plugin's
         env["POJAV_ZINK_PREFER_SYSTEM_DRIVER"] = if (request.global.zinkPreferSystemDriver) "1" else "0"
         if (request.global.dumpShaders) env["LIBGL_VGPU_DUMP"] = "1"
 

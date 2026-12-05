@@ -133,4 +133,14 @@
     <string name="clean_assets_sum">Delete game assets no installed version uses</string>
     <string name="clean_assets_body">Sounds, textures and languages left behind by versions you deleted are removed. Libraries and your worlds are not touched. If a version\'s files can\'t be read, nothing is deleted.</string>
     <string name="clean_assets_go">Clean up</string>
+    <string name="vulkan_driver">Vulkan driver</string>
+    <string name="vulkan_driver_sum">Used by Zink and other Vulkan-based renderers. Driver plugins add more choices.</string>
+    <string name="plugins">Plugins</string>
+    <string name="plugins_none">No plugins installed</string>
+    <string name="plugins_sum">Renderer, driver, native-library and FFmpeg plugin apps made for Zalith Launcher, FCL or PojavLauncher are found automatically.</string>
+    <string name="plugins_rescan">Look for plugins again</string>
+    <string name="plugin_renderer">Renderer</string>
+    <string name="plugin_driver">Vulkan driver</string>
+    <string name="plugin_native">Native libraries</string>
+    <string name="plugin_ffmpeg">FFmpeg (video in mods)</string>
 </resources>

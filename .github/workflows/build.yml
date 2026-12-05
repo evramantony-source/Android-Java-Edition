@@ -58,13 +58,22 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;${NDK_VERSION}" "platforms;android-37.2" "platform-tools" > /dev/null
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
 
-      # Without release secrets, APKs are signed with the debug key. Keeping one debug key in the
-      # Actions cache (never in the repository) lets each new branch build install over the last.
-      - name: Reuse the CI debug key
-        uses: actions/cache@v4
-        with:
-          path: ~/.android/debug.keystore
-          key: ci-debug-keystore-v1
+      # Builds on main are the ones you install, so they must carry the permanent release key:
+      # an APK signed with any other key can't update the installed app (docs/BUILD.md, D-079).
+      - name: Require the release key on main
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          missing=""
+          [ -n "$KEYSTORE_BASE64" ] || missing="$missing KEYSTORE_BASE64"
+          [ -n "$KEYSTORE_PASSWORD" ] || missing="$missing KEYSTORE_PASSWORD"
+          [ -n "$KEY_ALIAS" ] || missing="$missing KEY_ALIAS"
+          [ -n "$KEY_PASSWORD" ] || missing="$missing KEY_PASSWORD"
+          if [ -n "$missing" ]; then
+            echo "::error title=Signing secrets missing::Builds on main must be signed with the release key, but these repository secrets are not set:$missing. Add them under Settings > Secrets and variables > Actions (docs/MAINTENANCE.md, 'Signing secrets'), then re-run this workflow."
+            exit 1
+          fi
 
       - name: Decode signing keystore
         env:
@@ -80,6 +89,20 @@ jobs:
 
       - name: Lint, unit tests, release build
         run: ./gradlew --stacktrace lint test assembleRelease
+
+      - name: Check main builds carry the release certificate
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: |
+          expected=$(tr -d ' :\n' < .github/release-cert-sha256.txt | tr 'a-f' 'A-F')
+          apksigner="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner"
+          for apk in app/build/outputs/apk/*/release/*.apk; do
+            got=$("$apksigner" verify --print-certs "$apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | tr 'a-f' 'A-F')
+            if [ "$got" != "$expected" ]; then
+              echo "::error title=Wrong signing key::$apk is signed with certificate $got, not the release certificate $expected in .github/release-cert-sha256.txt. Check the KEYSTORE_BASE64 secret holds the permanent keystore."
+              exit 1
+            fi
+            echo "$apk: release certificate OK"
+          done
 
       - name: Check JNI-bound classes survived R8
         run: scripts/check-jni-classes.sh app/build/outputs/apk/arm64/release/*.apk
@@ -111,3 +134,32 @@ jobs:
       - name: Remove keystore
         if: always()
         run: rm -f "$RUNNER_TEMP/release.jks"
+
+  # Every build of main replaces the files of one release, "Latest build", so the newest APK is
+  # always at the same link: https://github.com/<owner>/<repo>/releases/tag/latest-build
+  latest:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: latest-build
+      cancel-in-progress: false
+    steps:
+      - name: Download APKs
+        uses: actions/download-artifact@v4
+        with:
+          pattern: apk-*
+          path: dist
+          merge-multiple: true
+
+      - name: Replace the "Latest build" release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd dist && sha256sum *.apk > SHA256SUMS.txt && cd ..
+          gh release delete latest-build --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes || true
+          gh release create latest-build dist/*.apk dist/SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --title "Latest build (${GITHUB_SHA:0:7})" --latest \
+            --notes "Built from main at commit $GITHUB_SHA. Install the arm64-v8a APK on a phone; the universal APK also runs on x86/x86_64 and 32-bit devices. Signed with the permanent release key, so it installs over any earlier build from main."

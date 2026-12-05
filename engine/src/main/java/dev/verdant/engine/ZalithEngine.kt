@@ -1,5 +1,9 @@
 package dev.verdant.engine
 
+import dev.verdant.engine.api.DriverChoice
+import dev.verdant.engine.api.InstalledPlugin
+import dev.verdant.engine.plugin.Plugins
+
 import android.content.Context
 import android.view.Surface
 import com.movtery.zalithlauncher.BuildKeys
@@ -52,7 +56,15 @@ class ZalithEngine(
         BuildKeys.LAUNCHER_NAME = launcherName
     }
 
-    override fun renderers(): List<RendererInfo> = Renderers.available().map { it.info() }
+    override fun renderers(): List<RendererInfo> { Plugins.load(context); return Renderers.available().map { it.info() } }
+    override fun drivers(): List<DriverChoice> {
+        Plugins.load(context)
+        return Plugins.drivers.map { DriverChoice(if (it.bundled) "" else it.id, it.name) }
+    }
+    override fun plugins(rescan: Boolean): List<InstalledPlugin> {
+        Plugins.load(context, force = rescan)
+        return Plugins.installed.map { InstalledPlugin(it.packageName, it.appName, it.version, it.kind.name, it.description) }
+    }
     override fun recommendedRenderers(mcVersion: String): List<RendererInfo> = Renderers.recommend(mcVersion).map { it.info() }
     fun installedRuntimes() = RuntimesManager.getRuntimes()
 

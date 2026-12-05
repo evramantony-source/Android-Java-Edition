@@ -33,6 +33,8 @@ import javax.inject.Inject
 data class SettingsUi(
     val runtimes: List<RuntimeInfo> = emptyList(),
     val renderers: List<RendererInfo> = emptyList(),
+    val drivers: List<dev.verdant.engine.api.DriverChoice> = emptyList(),
+    val plugins: List<dev.verdant.engine.api.InstalledPlugin> = emptyList(),
     val storage: List<LauncherPaths.StorageOption> = emptyList(),
     val currentRoot: String = "",
     val busy: String? = null,
@@ -56,11 +58,17 @@ class SettingsViewModel @Inject constructor(
 
     init { refresh() }
 
-    fun refresh() = viewModelScope.launch {
+    fun refresh(rescanPlugins: Boolean = false) = viewModelScope.launch {
         val (rt, rd, st) = withContext(Dispatchers.IO) {
+            rendererCatalog.plugins(rescan = rescanPlugins)
             Triple(runCatching { runtimeManager.runtimes() }.getOrDefault(emptyList()), rendererCatalog.renderers(), LauncherPaths.storageOptions(context))
         }
-        _ui.update { it.copy(runtimes = rt.sortedBy { r -> r.name }, renderers = rd, storage = st) }
+        val (drivers, plugins) = withContext(Dispatchers.IO) { rendererCatalog.drivers() to rendererCatalog.plugins() }
+        _ui.update { it.copy(runtimes = rt.sortedBy { r -> r.name }, renderers = rd, drivers = drivers, plugins = plugins, storage = st) }
+    }
+
+    fun setNativePluginEnabled(packageName: String, enabled: Boolean) = game { g ->
+        g.copy(disabledNativePlugins = if (enabled) g.disabledNativePlugins - packageName else (g.disabledNativePlugins + packageName).distinct())
     }
 
     fun update(f: (LauncherSettings) -> LauncherSettings) = viewModelScope.launch { repo.update(f) }

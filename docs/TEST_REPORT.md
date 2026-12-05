@@ -2,7 +2,12 @@
 
 **Rule:** a launch is marked ✅ only after it has been run on a real device and the result was
 reported back. CI can show that the APK builds and the unit tests pass. It can't show that Minecraft
-launches. Until a row has a device result it reads **Not verified**.
+launches. Until a row has a device result it reads **Not verified**, or **Deferred — no device** while there is no device to test on.
+
+**Status (2026-12-05): every device test is Deferred — no device.** There's no Android phone or
+tablet to test on yet. The emulator launch tests (below, and `.github/workflows/launch-test.yml`)
+replace them where they can, but an emulator pass is not a device result (see "What the emulator
+does not prove").
 
 Legend: ✅ verified working · ❌ verified failing · ⚠️ works with issues (see notes) · — not applicable · **Not verified**
 
@@ -29,31 +34,33 @@ L1–L10 are testable from Phase 4 (steps P4-1 to P4-6).
 
 | # | Minecraft | Java (auto) | Loader / content | MobileGlues | Krypton Wrapper | GL4ES | Kopper Zink | VirGL | Freedreno | Panfrost |
 |---|---|---|---|---|---|---|---|---|---|---|
-| M1 | 1.21.x (latest 1.21) | 21 | vanilla | Not verified | Not verified | Not verified | Not verified | Not verified | Not verified (Adreno only) | Not verified (Mali only) |
-| M2 | 1.20.1 | 17 | vanilla | Not verified | Not verified | Not verified | Not verified | Not verified | Not verified | Not verified |
-| M3 | 1.16.5 | 8 | vanilla | Not verified | Not verified | Not verified | Not verified | Not verified | Not verified | Not verified |
-| M4 | 1.12.2 | 8 | vanilla | Not verified | Not verified | Not verified | Not verified | Not verified | Not verified | Not verified |
-| M5 | latest release | 21+ | vanilla | Not verified | Not verified | — (max 1.21.4) | Not verified | Not verified | Not verified | — (max 1.21.4) |
-| L1 | 1.21.x | 21 | Fabric + Sodium | Not verified | Not verified | Not verified | Not verified | Not verified | Not verified | Not verified |
-| L2 | 1.20.1 | 17 | Forge, 50+ mods (modpack) | Not verified | Not verified | Not verified | Not verified | Not verified | Not verified | Not verified |
-| L3 | 1.21.1 | 21 | NeoForge | Not verified | Not verified | Not verified | Not verified | Not verified | Not verified | Not verified |
-| L4 | 1.21.x | 21 | Fabric + Iris + a shader pack | Not verified | Not verified | Not verified | Not verified | Not verified | Not verified | Not verified |
-| L5 | 1.20.1 | 17 | Quilt + Fabric API | Not verified | Not verified | Not verified | Not verified | Not verified | Not verified | Not verified |
-| L6 | 1.8.9 | 8 | Legacy Fabric | Not verified | Not verified | Not verified | Not verified | Not verified | Not verified | Not verified |
-| L7 | 1.12.2 | 8 | Forge | Not verified | Not verified | Not verified | Not verified | Not verified | Not verified | Not verified |
-| L8 | 1.16.5 | 8 | Forge | Not verified | Not verified | Not verified | Not verified | Not verified | Not verified | Not verified |
-| L9 | 1.20.1 | 17 | OptiFine on its own | Not verified | Not verified | Not verified | Not verified | Not verified | Not verified | Not verified |
-| L10 | 1.20.1 | 17 | Forge + OptiFine as a mod | Not verified | Not verified | Not verified | Not verified | Not verified | Not verified | Not verified |
+| M1 | 1.21.x (latest 1.21) | 21 | vanilla | Deferred — no device | Deferred — no device | Deferred — no device | Deferred — no device | Deferred — no device | Deferred — no device (Adreno only) | Deferred — no device (Mali only) |
+| M2 | 1.20.1 | 17 | vanilla | Deferred — no device | Deferred — no device | Deferred — no device | Deferred — no device | Deferred — no device | Deferred — no device | Deferred — no device |
+| M3 | 1.16.5 | 8 | vanilla | Deferred — no device | Deferred — no device | Deferred — no device | Deferred — no device | Deferred — no device | Deferred — no device | Deferred — no device |
+| M4 | 1.12.2 | 8 | vanilla | Deferred — no device | Deferred — no device | Deferred — no device | Deferred — no device | Deferred — no device | Deferred — no device | Deferred — no device |
+| M5 | latest release | 21+ | vanilla | Deferred — no device | Deferred — no device | — (max 1.21.4) | Deferred — no device | Deferred — no device | Deferred — no device | — (max 1.21.4) |
+| L1 | 1.21.x | 21 | Fabric + Sodium | Deferred — no device | Deferred — no device | Deferred — no device | Deferred — no device | Deferred — no device | Deferred — no device | Deferred — no device |
+| L2 | 1.20.1 | 17 | Forge, 50+ mods (modpack) | Deferred — no device | Deferred — no device | Deferred — no device | Deferred — no device | Deferred — no device | Deferred — no device | Deferred — no device |
+| L3 | 1.21.1 | 21 | NeoForge | Deferred — no device | Deferred — no device | Deferred — no device | Deferred — no device | Deferred — no device | Deferred — no device | Deferred — no device |
+| L4 | 1.21.x | 21 | Fabric + Iris + a shader pack | Deferred — no device | Deferred — no device | Deferred — no device | Deferred — no device | Deferred — no device | Deferred — no device | Deferred — no device |
+| L5 | 1.20.1 | 17 | Quilt + Fabric API | Deferred — no device | Deferred — no device | Deferred — no device | Deferred — no device | Deferred — no device | Deferred — no device | Deferred — no device |
+| L6 | 1.8.9 | 8 | Legacy Fabric | Deferred — no device | Deferred — no device | Deferred — no device | Deferred — no device | Deferred — no device | Deferred — no device | Deferred — no device |
+| L7 | 1.12.2 | 8 | Forge | Deferred — no device | Deferred — no device | Deferred — no device | Deferred — no device | Deferred — no device | Deferred — no device | Deferred — no device |
+| L8 | 1.16.5 | 8 | Forge | Deferred — no device | Deferred — no device | Deferred — no device | Deferred — no device | Deferred — no device | Deferred — no device | Deferred — no device |
+| L9 | 1.20.1 | 17 | OptiFine on its own | Deferred — no device | Deferred — no device | Deferred — no device | Deferred — no device | Deferred — no device | Deferred — no device | Deferred — no device |
+| L10 | 1.20.1 | 17 | Forge + OptiFine as a mod | Deferred — no device | Deferred — no device | Deferred — no device | Deferred — no device | Deferred — no device | Deferred — no device | Deferred — no device |
 
 Device results:
 
 | Date | Device | SoC / GPU | Android | APK (name) | Tests run | Result |
 |---|---|---|---|---|---|---|
-| | | | | | | |
+| — | Deferred — no device | — | — | — | — | No device available yet |
 
 ---
 
 ## Phase 1 manual test steps
+
+**Status: Deferred — no device.**
 
 Use the **arm64-v8a** APK from the latest green Build run (see `docs/BUILD.md` §3). Use Wi-Fi: the
 first launch of a version downloads 400–700 MB.
@@ -124,6 +131,8 @@ Set memory to the maximum, then launch 1.21.x and open F3.
 ---
 
 ## Phase 2 manual test steps
+
+**Status: Deferred — no device.**
 
 Phase 2 is the core layer: accounts, settings, instances, Java runtimes and installer options. The
 Modrinth-style UI is Phase 3, so these tests still use the **Engine test** screen, which now has an
@@ -196,6 +205,8 @@ the Phase 3 steps.
 ---
 
 ## Phase 3 manual test steps
+
+**Status: Deferred — no device.**
 
 Phase 3 replaces the debug screen with the full launcher UI. Install the APK from the Phase 3 Build
 run **over** the Phase 2 app. Accounts, settings and downloaded game files are kept.
@@ -382,6 +393,8 @@ Launch rows in the matrix stay **Not verified** until you report them.
 
 ## Phase 4 manual test steps
 
+**Status: Deferred — no device.**
+
 Install the `apk-arm64-v8a` APK from the Phase 4 Build run over the Phase 3 one; your accounts and
 instances stay. A loader (Fabric, Forge and the rest) downloads the first time you press **Play** or
 **Repair**, so the first start of a modded instance takes longer. Forge and NeoForge then run their
@@ -548,6 +561,8 @@ Results are recorded in the tables above. A launch stays **Not verified** until 
 
 ## Phase 5 manual test steps
 
+**Status: Deferred — no device.**
+
 Install the `apk-arm64-v8a` APK from the Phase 5 Build run over the Phase 4 one. Use any instance
 that already starts (for example vanilla 1.20.1 from T6 or Fabric from P4-1). Control settings are
 under **Settings → Controls → Settings**, and the same pages are in the game's menu.
@@ -665,6 +680,8 @@ report them.
 
 ## Phase 6 manual test steps
 
+**Status: Deferred — no device.**
+
 **Installing:** the repository has no signing secrets, so every build up to Phase 6 was signed with a
 different throw-away key. Android refuses to install such a build over another one ("App not
 installed" or "package conflicts"). Uninstall the old app first; this deletes its instances and
@@ -749,6 +766,8 @@ Reply with pass or fail for each P6 test. Launch rows in the matrix stay **Not v
 report them.
 
 ## Phase 7 manual test steps
+
+**Status: Deferred — no device.**
 
 Phase 7 is hardening: no new screens. These steps check the changes that only show on a device.
 

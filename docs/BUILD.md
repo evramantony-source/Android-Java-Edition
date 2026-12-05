@@ -5,7 +5,7 @@ are described at the end for contributors.
 
 | Workflow | Runs on | Produces |
 |---|---|---|
-| `.github/workflows/build.yml` | push to `main` or `claude/**`, every pull request, manual "Run workflow" | `apk-arm64-v8a` and `apk-universal` artifacts, plus lint and test reports |
+| `.github/workflows/build.yml` | push to `main` or `claude/**`, every pull request, manual "Run workflow" | `apk-arm64-v8a` and `apk-universal` artifacts, plus lint and test reports; on `main` also the **Latest build** release |
 | `.github/workflows/release.yml` | push of a tag that starts with `v` (for example `v1.0.0`) | a GitHub Release with both APKs and `SHA256SUMS.txt` attached |
 
 APK names follow `VerdantLauncher-<version>-<shortSHA>-<abi>.apk`, for example
@@ -14,51 +14,42 @@ APK names follow `VerdantLauncher-<version>-<shortSHA>-<abi>.apk`, for example
 - `versionCode` is the number of commits on the built branch, so it only grows and is the same in
   every workflow (D-074).
 
-If the signing secrets are missing, branch builds still go green. The APK is then signed with the
-CI's debug key and its name ends in `-unsigned-release.apk`. That debug key is kept in the Actions
-cache (not in the repository), so one branch build installs over the previous one. A debug-signed
-APK can't be installed as an update over a release-signed one, or the other way round: switching
-means uninstalling, which deletes the launcher's instances (see D-009 and D-075 in `DECISIONS.md`).
-**Releases refuse to build without the signing secrets** for that reason.
+**Builds on `main` must be signed with the permanent release key** (D-079). If any of the four signing
+secrets is missing, the Build workflow on `main` stops with the error "Signing secrets missing" and
+names them. After signing, CI also checks that every `main` APK carries the release certificate
+recorded in `.github/release-cert-sha256.txt`, so a wrong keystore in the secret is caught too.
+Every green `main` build replaces the files of the **Latest build** release, so the newest APK is
+always at the same link (section 3).
+
+Builds of other branches and pull requests may still use a throw-away debug key; their names end in
+`-unsigned-release.apk`. A debug-signed APK can't be installed as an update over a release-signed
+one, so install only `main` builds on your phone.
 
 ---
 
-## 1. Create the release keystore (once, on your own computer)
+## 1. The release keystore
 
-You need a JDK for `keytool`. Any JDK 17+ works, for example Temurin from adoptium.net.
+The permanent keystore was generated once, outside the repository, and handed over privately on
+2026-12-05 (PKCS12 file `verdant-release.p12`, alias `verdant`, certificate SHA-256 in
+`.github/release-cert-sha256.txt`). It is never committed and is not kept in the Actions cache.
 
-```bash
-keytool -genkeypair -v \
-  -keystore verdant-release.jks \
-  -storetype PKCS12 \
-  -alias verdant \
-  -keyalg RSA -keysize 4096 \
-  -validity 10000
-```
-
-`keytool` asks for:
-- **a keystore password**: use a long random password and save it in a password manager.
-- your name and organisation: any values work. They show up in the certificate only.
-
-PKCS12 keystores use the keystore password as the key password too, so **`KEY_PASSWORD` is the same
-value as `KEYSTORE_PASSWORD`**.
-
-Then convert the keystore to base64 so it fits in a GitHub secret:
-
-```bash
-# Linux
-base64 -w0 verdant-release.jks > verdant-release.jks.b64
-# macOS
-base64 -i verdant-release.jks -o verdant-release.jks.b64
-```
-```powershell
-# Windows PowerShell
-[Convert]::ToBase64String([IO.File]::ReadAllBytes("verdant-release.jks")) | Out-File -NoNewline -Encoding ascii verdant-release.jks.b64
-```
-
-> **Keep `verdant-release.jks` and its password safe and private, and never commit them.** If you lose
-> them you can't ship updates that install over existing installs. `.gitignore` already ignores
+> **Keep `verdant-release.p12` and its password backed up privately** (for example in a password
+> manager and a cloud drive). If both the file and the `KEYSTORE_BASE64` secret are lost, new builds
+> can't update the installed app: you'd have to uninstall it, which deletes the instances. GitHub
+> never shows a secret's value again, so the secret is not a backup. `.gitignore` already ignores
 > `*.jks`, `*.keystore` and `*.p12`.
+
+To make a new keystore (only if you start over with a new app install):
+
+```bash
+keytool -genkeypair -keystore verdant-release.p12 -storetype PKCS12 -alias verdant \
+  -keyalg RSA -keysize 4096 -validity 36500
+base64 -w0 verdant-release.p12 > verdant-release.p12.b64
+```
+
+Then update the four secrets and put the new certificate's SHA-256 (`keytool -list -v`) in
+`.github/release-cert-sha256.txt`. PKCS12 keystores use the keystore password as the key password,
+so `KEY_PASSWORD` is the same value as `KEYSTORE_PASSWORD`.
 
 ## 2. Add the secrets to the repository
 
@@ -67,17 +58,18 @@ Add each of these:
 
 | Secret | Value |
 |---|---|
-| `KEYSTORE_BASE64` | the entire contents of `verdant-release.jks.b64` |
+| `KEYSTORE_BASE64` | the base64 text of the keystore (one long line) |
 | `KEYSTORE_PASSWORD` | the keystore password |
 | `KEY_ALIAS` | `verdant` (or the alias you chose) |
 | `KEY_PASSWORD` | the same password again |
 | `MS_CLIENT_ID` | *optional*: an Azure application (client) ID for Microsoft login (see below) |
 | `CURSEFORGE_API_KEY` | *optional*: a CurseForge API key, which turns on CurseForge in Browse (see below) |
 
-Or, with the GitHub CLI from the folder that holds the files:
+Step-by-step instructions for doing this on a phone are in `docs/MAINTENANCE.md` ("Signing
+secrets"). Or, with the GitHub CLI from the folder that holds the files:
 
 ```bash
-gh secret set KEYSTORE_BASE64 < verdant-release.jks.b64
+gh secret set KEYSTORE_BASE64 < verdant-release.p12.b64
 gh secret set KEYSTORE_PASSWORD      # prompts for the value
 gh secret set KEY_ALIAS --body verdant
 gh secret set KEY_PASSWORD           # prompts for the value
@@ -85,7 +77,7 @@ gh secret set MS_CLIENT_ID           # optional
 gh secret set CURSEFORGE_API_KEY     # optional
 ```
 
-You can delete `verdant-release.jks.b64` afterwards. Keep the `.jks` file backed up somewhere private.
+You can delete the `.b64` file afterwards. Keep the `.p12` file backed up somewhere private.
 
 ### Microsoft login client ID (optional)
 
@@ -111,7 +103,11 @@ Builds from forks and pull requests don't get repository secrets, so they have n
 
 ## 3. Download an APK
 
-**From a build:**
+**Newest build (easiest, works from a phone):** open
+`https://github.com/evramantony-source/Android-Java-Edition/releases/tag/latest-build` and tap the
+`…-arm64.apk` file under **Assets**. This release is replaced by every green build of `main`.
+
+**From a build run:**
 1. Open the repository's **Actions** tab and choose the **Build** workflow.
 2. Open the newest run with a green check.
 3. Scroll to **Artifacts** and download **`apk-arm64-v8a`**, which suits almost every phone from 2017

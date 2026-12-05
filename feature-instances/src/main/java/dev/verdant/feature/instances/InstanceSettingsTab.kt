@@ -103,6 +103,10 @@ fun InstanceSettingsTab(i: Instance, vm: InstanceViewModel) {
                 "$useGlobal: ${ui.renderers.firstOrNull { it.id == g.renderer }?.name ?: auto}") {
                 ChoiceRow(stringResource(R.string.renderer), s.renderer, ui.renderers.map { r -> r.id to (r.name + if (r.id in ui.recommended) " · $recommended" else "") }, { v -> upd { it.copy(renderer = v) } })
             }
+            if (ui.drivers.size > 1) OverrideRow(stringResource(R.string.vulkan_driver), s.driver != null, { on -> upd { it.copy(driver = if (on) g.vulkanDriver else null) } },
+                "$useGlobal: ${ui.drivers.firstOrNull { it.id == g.vulkanDriver }?.name ?: ui.drivers.first().name}") {
+                ChoiceRow(stringResource(R.string.vulkan_driver), s.driver ?: g.vulkanDriver, ui.drivers.map { it.id to it.name }, { v -> upd { it.copy(driver = v) } })
+            }
             val apis = listOf("default_opengl" to stringResource(R.string.api_default_opengl), "default" to stringResource(R.string.api_default), "opengl" to "OpenGL", "vulkan" to "Vulkan")
             OverrideRow(stringResource(R.string.graphics_api), s.graphicsApi != null, { on -> upd { it.copy(graphicsApi = if (on) g.graphicsApi else null) } },
                 "$useGlobal: ${apis.firstOrNull { it.first == g.graphicsApi }?.second ?: g.graphicsApi}") {

@@ -33,6 +33,8 @@ data class InstanceSettings(
     val graphicsApi: String? = null,
     /** Pass touches to the TouchController mod (Zalith's enableTouchProxy); null = off. */
     val touchController: Boolean? = null,
+    /** Vulkan driver id (bundled Turnip or a driver plugin's package); null = global. */
+    val driver: String? = null,
 )
 
 @Serializable
@@ -69,6 +71,10 @@ data class GlobalGameSettings(
     /** Title-screen version suffix; see GameLauncher.versionType for placeholders. */
     val customInfo: String = "[launcher] [launcher_version]",
     val graphicsApi: String = "default_opengl",
+    /** Vulkan driver id: "" = bundled Turnip, otherwise a driver plugin's package name. */
+    val vulkanDriver: String = "",
+    /** Package names of native-library plugins the player switched off. */
+    val disabledNativePlugins: List<String> = emptyList(),
     /** Zink on Adreno: use the phone's own Vulkan driver instead of the bundled Turnip. */
     val zinkPreferSystemDriver: Boolean = false,
     /** SimpleFPEWrapper fixed-function layer: null = the renderer's default. */

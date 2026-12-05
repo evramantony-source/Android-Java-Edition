@@ -1,0 +1,219 @@
+name: Launch test
+
+# Starts Minecraft in an Android emulator (x86_64, SwiftShader graphics) and checks that it gets
+# to the title screen. Uses the debug APK, whose CI hook (app/src/debug) creates the offline
+# account "CITest" and the instance, then presses Play. An emulator pass does NOT prove the game
+# works on a real phone's GPU (docs/TEST_REPORT.md).
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 4 * * 1" # Mondays 04:17 UTC
+  workflow_call:
+    inputs:
+      ref:
+        description: Commit or branch to test
+        type: string
+        required: false
+  push:
+    branches: ["claude/**"]
+    paths:
+      - ".github/workflows/launch-test.yml"
+      - "scripts/ci/**"
+      - "app/src/debug/**"
+
+concurrency:
+  group: launch-test-${{ inputs.ref || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  versions:
+    name: Pick versions from Mojang's manifest
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.pick.outputs.matrix }}
+    steps:
+      - id: pick
+        run: |
+          m=$(curl -fsSL --retry 5 https://piston-meta.mojang.com/mc/game/version_manifest_v2.json)
+          release=$(jq -r .latest.release <<<"$m")
+          snapshot=$(jq -r .latest.snapshot <<<"$m")
+          # Newest 1.21.x release (the manifest lists newest first).
+          v121=$(jq -r '[.versions[] | select(.type=="release" and (.id|test("^1\\.21(\\.|$)")))][0].id' <<<"$m")
+          echo "release=$release snapshot=$snapshot 1.21.x=$v121"
+          matrix=$(jq -nc --arg r "$release" --arg s "$snapshot" --arg v "$v121" '{include: [
+            {name: "1.20.1 (Java 17)",          version: "1.20.1", loader: "vanilla", api: "opengl"},
+            {name: ($v + " (Java 21)"),          version: $v,       loader: "vanilla", api: "opengl"},
+            {name: ($r + " release, OpenGL"),    version: $r,       loader: "vanilla", api: "opengl"},
+            {name: ($r + " release, Vulkan"),    version: $r,       loader: "vanilla", api: "vulkan"},
+            {name: ($s + " snapshot, OpenGL"),   version: $s,       loader: "vanilla", api: "opengl"},
+            {name: ($s + " snapshot, Vulkan"),   version: $s,       loader: "vanilla", api: "vulkan"},
+            {name: ("Fabric " + $r),             version: $r,       loader: "fabric",  api: "opengl"}
+          ]}')
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
+  apk:
+    name: Build debug APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      NDK_VERSION: "25.2.9519653"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+          submodules: recursive
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: |
+            17
+            21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install Android SDK platform and NDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;${NDK_VERSION}" "platforms;android-37.2" "platform-tools" > /dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
+      - run: ./gradlew --stacktrace assembleUniversalDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: debug-apk
+          path: app/build/outputs/apk/universal/debug/*.apk
+          if-no-files-found: error
+          retention-days: 7
+
+  launch:
+    name: ${{ matrix.name }}
+    needs: [versions, apk]
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.versions.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: debug-apk
+          path: apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Cache the emulator snapshot
+        uses: actions/cache@v4
+        id: avd
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-api34-google_apis-x86_64-v1
+      - name: Create the emulator snapshot
+        if: steps.avd.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          ram-size: 4096M
+          disk-size: 14G
+          cores: 4
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: echo "Emulator snapshot created."
+      - name: Launch ${{ matrix.version }} (${{ matrix.loader }}, ${{ matrix.api }})
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          ram-size: 4096M
+          disk-size: 14G
+          cores: 4
+          force-avd-creation: false
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -no-boot-anim -camera-back none
+          disable-animations: true
+          script: scripts/ci/emulator-run.sh "$(ls apk/*.apk | head -1)" out 45 launch --es version "${{ matrix.version }}" --es loader "${{ matrix.loader }}" --es api "${{ matrix.api }}"
+      - name: Upload artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: launch-${{ matrix.version }}-${{ matrix.loader }}-${{ matrix.api }}
+          path: out
+          if-no-files-found: warn
+          retention-days: 14
+
+  p6:
+    name: P6 checks (${{ matrix.scenario }})
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [precheck, backup, updates, shortcuts]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: debug-apk
+          path: apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Cache the emulator snapshot
+        uses: actions/cache@v4
+        id: avd
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-api34-google_apis-x86_64-v1
+      - name: Create the emulator snapshot
+        if: steps.avd.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          ram-size: 4096M
+          disk-size: 14G
+          cores: 4
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: echo "Emulator snapshot created."
+      - name: Run ${{ matrix.scenario }}
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          ram-size: 4096M
+          disk-size: 14G
+          cores: 4
+          force-avd-creation: false
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: scripts/ci/emulator-run.sh "$(ls apk/*.apk | head -1)" out 20 ${{ matrix.scenario }}
+      - name: Upload artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: p6-${{ matrix.scenario }}
+          path: out
+          if-no-files-found: warn
+          retention-days: 14

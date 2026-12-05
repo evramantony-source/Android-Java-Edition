@@ -230,12 +230,28 @@ private fun GameDefaults(vm: SettingsViewModel) {
     }
     SectionTitle(stringResource(R.string.renderer_advanced))
     Card {
+        if (ui.drivers.size > 1) ChoiceRow(stringResource(R.string.vulkan_driver), g.vulkanDriver, ui.drivers.map { it.id to it.name },
+            { v -> vm.game { it.copy(vulkanDriver = v) } }, summary = stringResource(R.string.vulkan_driver_sum))
         SwitchRow(stringResource(R.string.zink_system_driver), g.zinkPreferSystemDriver, { v -> vm.game { it.copy(zinkPreferSystemDriver = v) } }, summary = stringResource(R.string.zink_system_driver_sum))
         ChoiceRow(stringResource(R.string.sfpew), when (g.sfpewLayer) { null -> "auto"; true -> "on"; false -> "off" }, listOf(
             "auto" to auto, "on" to stringResource(R.string.on), "off" to stringResource(R.string.off),
         ), { v -> vm.game { it.copy(sfpewLayer = when (v) { "on" -> true; "off" -> false; else -> null }) } }, summary = stringResource(R.string.sfpew_sum))
         SwitchRow(stringResource(R.string.dump_shaders), g.dumpShaders, { v -> vm.game { it.copy(dumpShaders = v) } }, summary = stringResource(R.string.dump_shaders_sum))
         SwitchRow(stringResource(R.string.sustained_performance), g.sustainedPerformance, { v -> vm.game { it.copy(sustainedPerformance = v) } }, summary = stringResource(R.string.sustained_performance_sum))
+    }
+    SectionTitle(stringResource(R.string.plugins))
+    Card {
+        if (ui.plugins.isEmpty()) SettingRow(stringResource(R.string.plugins_none), stringResource(R.string.plugins_sum))
+        ui.plugins.forEach { p ->
+            val kind = stringResource(when (p.kind) {
+                "RENDERER" -> R.string.plugin_renderer; "DRIVER" -> R.string.plugin_driver
+                "NATIVE_LIBRARY" -> R.string.plugin_native; else -> R.string.plugin_ffmpeg
+            })
+            val summary = listOf(kind, p.description, p.version).filter { it.isNotBlank() }.joinToString(" · ")
+            if (p.kind == "NATIVE_LIBRARY") SwitchRow(p.appName, p.packageName !in g.disabledNativePlugins, { v -> vm.setNativePluginEnabled(p.packageName, v) }, summary = summary)
+            else SettingRow(p.appName, summary)
+        }
+        SettingRow(stringResource(R.string.plugins_rescan), onClick = { vm.refresh(rescanPlugins = true) })
     }
     Card {
         SwitchRow(stringResource(R.string.isolation), g.versionIsolation, { v -> vm.game { it.copy(versionIsolation = v) } }, summary = stringResource(R.string.isolation_sum))

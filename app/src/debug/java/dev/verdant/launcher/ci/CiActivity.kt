@@ -1,0 +1,287 @@
+package dev.verdant.launcher.ci
+
+import androidx.activity.ComponentActivity
+import android.app.ActivityManager
+import android.content.Context
+import android.os.Bundle
+import android.util.Log
+import androidx.core.content.pm.ShortcutManagerCompat
+import dagger.hilt.android.AndroidEntryPoint
+import dev.verdant.core.backup.BackupStore
+import dev.verdant.core.content.ContentInstaller
+import dev.verdant.core.repo.ContentKind
+import dev.verdant.core.content.ContentSources
+import dev.verdant.core.content.InstallTarget
+import dev.verdant.core.content.ProjectType
+import dev.verdant.core.content.UpdateChecker
+import dev.verdant.core.install.GameInstaller
+import dev.verdant.core.launch.LaunchFix
+import dev.verdant.core.launch.LaunchState
+import dev.verdant.core.model.Instance
+import dev.verdant.core.model.LoaderType
+import dev.verdant.core.repo.AccountRepository
+import dev.verdant.core.repo.InstanceRepository
+import dev.verdant.core.settings.SettingsRepository
+import dev.verdant.launcher.launch.LaunchCoordinator
+import dev.verdant.ui.util.InstanceShortcuts
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
+import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+import javax.inject.Inject
+
+/**
+ * Test hook for `.github/workflows/launch-test.yml`. Exists only in debug builds
+ * (`app/src/debug`), so release APKs never contain it.
+ *
+ * `adb shell am start -n <pkg>/dev.verdant.launcher.ci.CiActivity --es scenario launch --es version 1.20.1`
+ *
+ * Every result is a logcat line under tag `VerdantCI` (`RESULT <scenario> PASS|FAIL <detail>`), and
+ * is appended to `files/ci/results.txt`.
+ */
+@AndroidEntryPoint
+class CiActivity : ComponentActivity() {
+    @Inject lateinit var accounts: AccountRepository
+    @Inject lateinit var instances: InstanceRepository
+    @Inject lateinit var settings: SettingsRepository
+    @Inject lateinit var launcher: LaunchCoordinator
+    @Inject lateinit var games: GameInstaller
+    @Inject lateinit var backups: BackupStore
+    @Inject lateinit var sources: ContentSources
+    @Inject lateinit var contentInstaller: ContentInstaller
+    @Inject lateinit var updates: UpdateChecker
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val extras = intent.extras ?: Bundle()
+        val scenario = extras.getString("scenario") ?: "launch"
+        val runner = Runner(applicationContext, this)
+        scope.launch {
+            runCatching { runner.run(scenario, extras) }
+                .onFailure { runner.result(scenario, false, "${it::class.java.simpleName}: ${it.message}") ; Log.e(TAG, "scenario failed", it) }
+        }
+        // Stay out of the way: the game or the main screen comes to the front.
+        if (scenario != "launch") finish()
+    }
+
+    private class Runner(val context: Context, val a: CiActivity) {
+        fun log(msg: String) {
+            Log.i(TAG, msg)
+            runCatching { File(context.filesDir, "ci").apply { mkdirs() }.resolve("results.txt").appendText("$msg\n") }
+        }
+        fun result(name: String, pass: Boolean, detail: String) = log("RESULT $name ${if (pass) "PASS" else "FAIL"} $detail")
+        fun check(name: String, cond: Boolean, detail: String) { result(name, cond, detail); if (!cond) error("$name: $detail") }
+
+        suspend fun account(): String {
+            val acc = a.accounts.addOffline("CITest")
+            a.accounts.setDefault(acc.id)
+            log("ACCOUNT ${acc.id}")
+            return acc.id
+        }
+
+        suspend fun instance(id: String, version: String, loader: LoaderType = LoaderType.VANILLA): Instance {
+            a.instances.reload()
+            a.instances.get(id)?.let { a.instances.delete(id) }
+            val loaderVersion = if (loader == LoaderType.VANILLA) null else
+                a.games.loaderVersions(loader, version).let { l -> (l.firstOrNull { it.stable } ?: l.first()).version }
+            return a.instances.create("CI $version", version, loader = loader, loaderVersion = loaderVersion, id = id)
+        }
+
+        /** applyFix starts the launch again; stop it so the next check starts clean. */
+        suspend fun settle() { repeat(3) { kotlinx.coroutines.delay(1500); a.launcher.cancel() } }
+
+        suspend fun gameDir(inst: Instance): File = a.instances.gameDirFor(inst, a.settings.current().game)
+
+        suspend fun run(scenario: String, e: Bundle) {
+            log("SCENARIO $scenario")
+            when (scenario) {
+                "launch" -> launch(e)
+                "precheck" -> precheck()
+                "backup" -> backup()
+                "updates" -> updates()
+                "shortcuts" -> shortcuts()
+                else -> result(scenario, false, "unknown scenario")
+            }
+        }
+
+        // --------------------------------------------------------------- launch (matrix rows)
+
+        suspend fun launch(e: Bundle) {
+            val version = e.getString("version") ?: error("version extra missing")
+            val loader = when (e.getString("loader")) { "fabric" -> LoaderType.FABRIC; else -> LoaderType.VANILLA }
+            val api = e.getString("api") ?: "opengl"
+            val acc = account()
+            var inst = instance("ci-" + InstanceRepository.slug("$version-${loader.name}-$api"), version, loader)
+            inst = a.instances.update(inst.id) {
+                it.copy(settings = it.settings.copy(
+                    graphicsApi = api, ramMb = e.getString("ram")?.toIntOrNull() ?: 2048,
+                    renderer = e.getString("renderer")?.ifBlank { null },
+                ))
+            } ?: inst
+            log("GAMEDIR ${gameDir(inst).absolutePath}")
+            log("INSTANCE ${inst.id} ${inst.mcVersion} ${inst.loader} ${inst.loaderVersion ?: ""} api=$api")
+            var last = ""
+            val job = scope.launch {
+                a.launcher.state.collect { s ->
+                    val line = when (s) {
+                        is LaunchState.Working -> "STEP ${s.step}"
+                        is LaunchState.Started -> "STARTED ${s.notes.joinToString("; ")}"
+                        is LaunchState.Failed -> "FAILED ${s.reason} ${s.fix ?: ""}"
+                        is LaunchState.NeedsAttention -> "ATTENTION ${s.issues.joinToString { it.id }}"
+                        LaunchState.Idle -> "IDLE"
+                    }
+                    if (line != last) { last = line; log(line) }
+                }
+            }
+            a.launcher.launch(inst.id, acc, skipChecks = true)
+            val end = a.launcher.state.first { it is LaunchState.Started || it is LaunchState.Failed }
+            when (end) {
+                is LaunchState.Started -> result("launch", true, "game process started (title screen is checked from latest.log)")
+                is LaunchState.Failed -> result("launch", false, "${end.reason} ${end.fix ?: ""}")
+                else -> Unit
+            }
+            job.cancel()
+        }
+
+        // --------------------------------------------------------------- P6-1 pre-launch checker
+
+        suspend fun precheck() {
+            val acc = account()
+            val totalMb = ActivityManager.MemoryInfo().also { (context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(it) }.totalMem / (1 shl 20)
+            var inst = instance("ci-precheck", e2eVersion())
+            inst = a.instances.update(inst.id) { it.copy(settings = it.settings.copy(ramMb = (totalMb + 4096).toInt())) }!!
+            a.launcher.launch(inst.id, acc)
+            val s = withTimeout(120_000) { a.launcher.state.first { it is LaunchState.NeedsAttention || it is LaunchState.Failed || it is LaunchState.Started } }
+            a.launcher.cancel()
+            check("precheck-memory-listed", s is LaunchState.NeedsAttention && s.issues.any { it.id == "memory-high" },
+                "first issue: ${(s as? LaunchState.NeedsAttention)?.issues?.joinToString { it.id } ?: s.toString()}")
+            val fix = (s as LaunchState.NeedsAttention).issues.first { it.id == "memory-high" }.fix as LaunchFix.SetMemory
+            a.launcher.applyFix(inst.id, acc, fix)
+            withTimeout(30_000) { while (a.instances.get(inst.id)?.settings?.ramMb != fix.mb) kotlinx.coroutines.delay(200) }
+            settle()
+            check("precheck-memory-fix", a.instances.get(inst.id)?.settings?.ramMb == fix.mb, "memory set to ${fix.mb} MB")
+
+            // A Forge mod in a Fabric instance.
+            var fab = instance("ci-precheck-fabric", e2eVersion(), LoaderType.FABRIC)
+            val mods = File(gameDir(fab), "mods").apply { mkdirs() }
+            ZipOutputStream(File(mods, "forge-only.jar").outputStream()).use { z ->
+                z.putNextEntry(ZipEntry("META-INF/mods.toml"))
+                z.write("modLoader=\"javafml\"\nloaderVersion=\"[47,)\"\n[[mods]]\nmodId=\"ciforgeonly\"\nversion=\"1.0\"\n".toByteArray())
+                z.closeEntry()
+            }
+            fab = a.instances.update(fab.id) { it.copy(settings = it.settings.copy(ramMb = 1024)) }!!
+            a.launcher.launch(fab.id, acc)
+            val s2 = withTimeout(120_000) { a.launcher.state.first { it is LaunchState.NeedsAttention || it is LaunchState.Failed || it is LaunchState.Started } }
+            a.launcher.cancel()
+            val issue = (s2 as? LaunchState.NeedsAttention)?.issues?.firstOrNull { it.id == "mods-loader" }
+            check("precheck-other-loader", issue != null, "issues: ${(s2 as? LaunchState.NeedsAttention)?.issues?.joinToString { it.id } ?: s2.toString()}")
+            a.launcher.applyFix(fab.id, acc, issue!!.fix!!)
+            withTimeout(30_000) { while (!File(mods, "forge-only.jar.disabled").isFile) kotlinx.coroutines.delay(200) }
+            settle()
+            check("precheck-disable-mod", File(mods, "forge-only.jar.disabled").isFile && !File(mods, "forge-only.jar").exists(), "mod renamed to .disabled")
+            result("precheck", true, "all checks passed")
+        }
+
+        // --------------------------------------------------------------- P6-5 backups
+
+        suspend fun backup() {
+            val global = a.settings.current().game
+            var inst = instance("ci-backup", e2eVersion())
+            inst = a.instances.update(inst.id) { it.copy(settings = it.settings.copy(versionIsolation = true)) }!!
+            val dir = gameDir(inst)
+            val world = File(dir, "saves/World1").apply { mkdirs() }
+            File(world, "level.dat").writeText("world-data")
+            File(dir, "mods").mkdirs(); File(dir, "mods/keep.jar").writeText("jar")
+            val b = a.backups.create(inst, global, note = "ci note")
+            check("backup-create", a.backups.list(inst.id).any { it.file == b.file && it.info.note == "ci note" }, "backup listed with note, ${b.size} bytes")
+
+            world.deleteRecursively(); File(dir, "mods/new-after-backup.jar").writeText("x")
+            val replaced = a.backups.restore(b, replace = true, newName = null, global = global)
+            val rdir = gameDir(replaced)
+            check("backup-restore-replace", replaced.id == inst.id && File(rdir, "saves/World1/level.dat").readText() == "world-data" && !File(rdir, "mods/new-after-backup.jar").exists(),
+                "world back, later file gone")
+
+            val copy = a.backups.restore(b, replace = false, newName = "CI restored", global = global)
+            check("backup-restore-new", copy.id != inst.id && File(gameDir(copy), "saves/World1/level.dat").isFile && File(gameDir(copy), "mods/keep.jar").isFile,
+                "new instance ${copy.id}")
+
+            val shared = File(context.cacheDir, "shared-backup.zip").also { b.file.copyTo(it, overwrite = true) }
+            a.instances.delete(inst.id)
+            val imported = a.backups.importFile(shared)
+            check("backup-import", imported != null, "imported ${imported?.file?.name}")
+            val back = a.backups.restore(imported!!, replace = true, newName = null, global = global)
+            check("backup-import-restore", File(gameDir(back), "saves/World1/level.dat").isFile, "instance ${back.id} restored from shared file")
+            a.instances.delete(copy.id)
+            result("backup", true, "all checks passed")
+        }
+
+        // --------------------------------------------------------------- P6-6 update checker
+
+        suspend fun updates() {
+            val version = e2eVersion()
+            val inst = instance("ci-updates", version, LoaderType.FABRIC)
+            val dir = gameDir(inst)
+            val target = InstallTarget(dir, version, listOf("fabric"), ProjectType.MOD)
+            val installed = mutableListOf<String>()
+            for (slug in listOf("lithium", "ferrite-core")) {
+                val project = a.sources.modrinth.project(slug)
+                val versions = a.sources.modrinth.versions(project.summary.id, version, listOf("fabric"))
+                check("updates-$slug-versions", versions.size >= 2, "${versions.size} versions for $version")
+                val oldest = versions.minBy { it.published }
+                a.contentInstaller.install(a.contentInstaller.plan(target, project.summary, oldest))
+                installed += oldest.files.first { it.primary }.fileName
+            }
+            // The second mod is disabled: it must stay disabled after updating.
+            val disabledName = installed[1]
+            File(dir, "mods/$disabledName").renameTo(File(dir, "mods/$disabledName.disabled"))
+            val found = a.updates.check(dir, version, listOf("fabric"), listOf(ContentKind.MODS))
+            check("updates-found", found.size >= 2, "found ${found.joinToString { "${it.title} ${it.currentVersion} -> ${it.version.versionNumber}" }}")
+            a.updates.apply(dir, found)
+            val mods = File(dir, "mods").list().orEmpty().toSet()
+            check("updates-replaced", installed[0] !in mods && "$disabledName.disabled" !in mods, "old files gone: $mods")
+            check("updates-disabled-kept", mods.count { it.endsWith(".jar.disabled") } == 1 && mods.count { it.endsWith(".jar") } == 1, "files: $mods")
+            result("updates", true, "all checks passed")
+        }
+
+        // --------------------------------------------------------------- P6-7 shortcuts
+
+        suspend fun shortcuts() {
+            val acc = account()
+            var inst = instance("ci-shortcut", e2eVersion())
+            a.instances.markLaunched(inst.id)
+            inst = a.instances.get(inst.id)!!
+            InstanceShortcuts.sync(context, a.instances.reload(), "gone")
+            val dynamic = ShortcutManagerCompat.getDynamicShortcuts(context).map { it.id }
+            check("shortcuts-recent", InstanceShortcuts.id(inst.id) in dynamic, "dynamic shortcuts: $dynamic")
+            log("PIN_SUPPORTED ${InstanceShortcuts.pinSupported(context)}")
+
+            // Opening the shortcut's intent starts that instance.
+            a.launcher.cancel()
+            context.startActivity(InstanceShortcuts.launchIntent(context, inst.id))
+            val s = withTimeout(60_000) {
+                a.launcher.state.first { it is LaunchState.Working && it.instanceId == inst.id || it is LaunchState.NeedsAttention && it.instanceId == inst.id || it is LaunchState.Failed && it.instanceId == inst.id }
+            }
+            settle()
+            check("shortcuts-launch", s !is LaunchState.Failed, "shortcut started a launch of ${inst.id}: ${s::class.simpleName}")
+
+            a.instances.delete(inst.id)
+            InstanceShortcuts.sync(context, a.instances.reload(), "gone")
+            val after = ShortcutManagerCompat.getDynamicShortcuts(context).map { it.id }
+            check("shortcuts-deleted", InstanceShortcuts.id(inst.id) !in after, "dynamic shortcuts after delete: $after")
+            result("shortcuts", true, "all checks passed (pinning needs the home screen's prompt; see TEST_REPORT)")
+        }
+
+        /** A light vanilla version that the P6 scenarios use; downloads are not needed for them. */
+        fun e2eVersion() = "1.20.1"
+    }
+
+    companion object {
+        const val TAG = "VerdantCI"
+        private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    }
+}

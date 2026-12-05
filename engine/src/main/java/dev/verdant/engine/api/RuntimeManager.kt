@@ -33,4 +33,16 @@ interface RendererCatalog {
 
     /** Renderers that support [mcVersion], best first for this GPU. */
     fun recommendedRenderers(mcVersion: String): List<RendererInfo>
+
+    /** Vulkan drivers: the bundled Turnip first, then those from driver plugins. */
+    fun drivers(): List<DriverChoice> = emptyList()
+
+    /** Plugin apps installed on the device; [rescan] looks again (after installing one). */
+    fun plugins(rescan: Boolean = false): List<InstalledPlugin> = emptyList()
 }
+
+/** A Vulkan driver choice; [id] "" is the bundled Turnip. */
+data class DriverChoice(val id: String, val name: String)
+
+/** [kind] is RENDERER, DRIVER, NATIVE_LIBRARY or FFMPEG. */
+data class InstalledPlugin(val packageName: String, val appName: String, val version: String, val kind: String, val description: String)

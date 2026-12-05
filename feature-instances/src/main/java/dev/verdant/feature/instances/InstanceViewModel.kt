@@ -58,6 +58,7 @@ data class InstanceUi(
     val runtimes: List<RuntimeInfo> = emptyList(),
     val renderers: List<RendererInfo> = emptyList(),
     val recommended: Set<String> = emptySet(),
+    val drivers: List<dev.verdant.engine.api.DriverChoice> = emptyList(),
     val releases: List<String> = emptyList(),
     val loaderVersions: List<dev.verdant.core.install.loader.LoaderVersion> = emptyList(),
     val message: String? = null,
@@ -128,7 +129,8 @@ class InstanceViewModel @Inject constructor(
             val mc = instance.value?.mcVersion ?: return@launch
             val (all, rec) = withContext(Dispatchers.IO) { rendererCatalog.renderers() to rendererCatalog.recommendedRenderers(mc) }
             val runtimes = withContext(Dispatchers.IO) { runCatching { runtimeManager.runtimes() }.getOrDefault(emptyList()) }
-            _ui.update { it.copy(renderers = rec + all.filter { r -> rec.none { x -> x.id == r.id } }, recommended = rec.map { r -> r.id }.toSet(), runtimes = runtimes) }
+            val drivers = withContext(Dispatchers.IO) { rendererCatalog.drivers() }
+            _ui.update { it.copy(renderers = rec + all.filter { r -> rec.none { x -> x.id == r.id } }, recommended = rec.map { r -> r.id }.toSet(), runtimes = runtimes, drivers = drivers) }
         }
     }
 

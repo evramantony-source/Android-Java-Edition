@@ -11,6 +11,8 @@ package dev.verdant.engine.renderer
 import android.os.Build
 import dev.verdant.engine.api.RendererInfo
 import dev.verdant.engine.internal.EnginePaths
+import dev.verdant.engine.plugin.PluginRenderer
+import dev.verdant.engine.plugin.Plugins
 import java.io.File
 
 abstract class Renderer {
@@ -81,12 +83,16 @@ object Panfrost : Renderer() {
 
 object Renderers {
     /** Same order as upstream (first entry is the fallback). */
-    val all: List<Renderer> = listOf(KryptonWrapper, GL4ES, KopperZink, MobileGlues, VirGL, Freedreno, Panfrost)
+    val builtIn: List<Renderer> = listOf(KryptonWrapper, GL4ES, KopperZink, MobileGlues, VirGL, Freedreno, Panfrost)
+
+    /** Built-in renderers followed by those from installed renderer plugins (see [Plugins]). */
+    val all: List<Renderer> get() = builtIn + Plugins.renderers
 
     fun byId(uniqueId: String?): Renderer? = all.firstOrNull { it.uniqueId == uniqueId }
 
     /** True if the renderer library is actually present in this APK. */
-    fun isInstalled(r: Renderer): Boolean = File(EnginePaths.nativeLib, r.library).exists()
+    fun isInstalled(r: Renderer): Boolean =
+        if (r is PluginRenderer) File(r.library).isFile else File(EnginePaths.nativeLib, r.library).exists()
 
     fun available(): List<Renderer> = all.filter { isInstalled(it) }
 

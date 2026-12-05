@@ -23,7 +23,7 @@ val versionCodeValue: Int = runCatching {
     providers.exec { commandLine("git", "rev-list", "--count", "HEAD") }.standardOutput.asText.get().trim().toInt()
 }.getOrNull() ?: System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
 val gitTag: String = runCatching {
-    providers.exec { commandLine("git", "describe", "--tags", "--abbrev=0") }.standardOutput.asText.get().trim()
+    providers.exec { commandLine("git", "describe", "--tags", "--abbrev=0", "--match", "v[0-9]*") }.standardOutput.asText.get().trim()
 }.getOrNull()?.takeIf { it.isNotBlank() } ?: "v0.1.0"
 val shortSha: String = (System.getenv("GITHUB_SHA")?.take(7)) ?: runCatching {
     providers.exec { commandLine("git", "rev-parse", "--short=7", "HEAD") }.standardOutput.asText.get().trim()
