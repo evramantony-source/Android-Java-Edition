@@ -148,14 +148,14 @@ def verify(parts, major, arch):
                 return False, f"{os.path.basename(url)} is not a readable .tar.xz: {e}"
     if rel is None:
         return False, "no `release` file at the top of the archive (the app can't read its version)"
-        fields = dict((k, v.strip().strip('"')) for k, _, v in (l.partition("=") for l in rel.splitlines()) if k)
-        ver, osarch = fields.get("JAVA_VERSION", "?"), fields.get("OS_ARCH", "?")
-        vmajor = ver.split(".")[1] if ver.startswith("1.") else re.split(r"[.+_-]", ver)[0]
-        if vmajor != str(major):
-            return False, f"archive is Java {ver}, not {major}"
-        if osarch not in RELEASE_ARCH[arch]:
-            return False, f"archive is for {osarch}, not {arch}"
-        return True, f"Java {ver}, {osarch}, {total // (1 << 20)} MB, checksum{'s' if len(parts) > 1 else ''} OK"
+    fields = dict((k, v.strip().strip('"')) for k, _, v in (l.partition("=") for l in rel.splitlines()) if k)
+    ver, osarch = fields.get("JAVA_VERSION", "?"), fields.get("OS_ARCH", "?")
+    vmajor = ver.split(".")[1] if ver.startswith("1.") else re.split(r"[.+_-]", ver)[0]
+    if vmajor != str(major):
+        return False, f"archive is Java {ver}, not {major}"
+    if osarch not in RELEASE_ARCH[arch]:
+        return False, f"archive is for {osarch}, not {arch}"
+    return True, f"Java {ver}, {osarch}, {total // (1 << 20)} MB, checksum{'s' if len(parts) > 1 else ''} OK"
 
 
 def inventory(repos):

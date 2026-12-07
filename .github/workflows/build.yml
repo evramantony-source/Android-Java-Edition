@@ -102,6 +102,23 @@ jobs:
             echo "::warning::Signing secrets not set: release APKs are signed with the debug key and named *-unsigned-release.apk (docs/BUILD.md)."
           fi
 
+      # Says which signing secret is wrong before the build fails on it (values are never printed).
+      - name: Check the signing secrets open the keystore
+        if: env.KEYSTORE_FILE != ''
+        run: |
+          pw=$(printf '%s' "$KEYSTORE_PASSWORD" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+          alias=$(printf '%s' "$KEY_ALIAS" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+          if ! keytool -list -keystore "$KEYSTORE_FILE" -storepass "$pw" >/dev/null 2>&1; then
+            echo "::error title=Signing secrets::KEYSTORE_PASSWORD doesn't open the keystore in KEYSTORE_BASE64. Re-enter KEYSTORE_PASSWORD, or check KEYSTORE_BASE64 is the whole text (docs/MAINTENANCE.md section 4)."
+            exit 1
+          fi
+          if ! keytool -list -keystore "$KEYSTORE_FILE" -storepass "$pw" -alias "$alias" >/dev/null 2>&1; then
+            n=$(keytool -list -keystore "$KEYSTORE_FILE" -storepass "$pw" 2>/dev/null | grep -c PrivateKeyEntry || true)
+            echo "::error title=Signing secrets::KEY_ALIAS doesn't name a key in the keystore ($n key(s) in it). Its value should be exactly: verdant (docs/MAINTENANCE.md section 4)."
+            exit 1
+          fi
+          echo "Signing secrets OK: the keystore opens and holds the key KEY_ALIAS names."
+
       - name: Lint, unit tests, release build
         run: ./gradlew --stacktrace lint test assembleRelease
 
