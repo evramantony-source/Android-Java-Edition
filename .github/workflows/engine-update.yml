@@ -195,7 +195,13 @@ jobs:
             echo
             echo "Logs, screenshots and the APK of this run: $run_url"
             echo
-            if [ "$BUILD" = success ] && [ "$LAUNCH" = success ]; then
+            if [ "$TEST" = true ]; then
+              if [ "$BUILD" = success ] && [ "$LAUNCH" = success ]; then
+                echo "**Everything passed.** The workflow works end to end. This is a test run: close this pull request without merging, then delete its branch."
+              else
+                echo "**Something failed.** This is a test run: see docs/MAINTENANCE.md, \"When a build or test fails\", then close this pull request without merging."
+              fi
+            elif [ "$BUILD" = success ] && [ "$LAUNCH" = success ]; then
               echo "**Everything passed.** You can merge this pull request. The emulator can't test real phone GPUs, so check the first game launch after updating."
             else
               echo "**Something failed. Don't merge yet.** See docs/MAINTENANCE.md, \"When a build or test fails\"."

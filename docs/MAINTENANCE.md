@@ -52,7 +52,9 @@ To check that the whole process still works when there is no new release: **Acti
 update → Run workflow**, tick **Test run**, then **Run workflow**. About an hour later a pull request
 titled **"[Test, don't merge] Engine update ..."** appears, with the test results and changelog
 filled in as for a real update. Read it, then **Close pull request** (don't merge) and delete its
-`engine-update/test-...` branch.
+`engine-update/test-...` branch (the branch's page has a delete button: **Code → branches**).
+Last proven on 2026-12-07: pull request #1 from run 47885434748, build and all 12 launch-test rows
+passed and the results table filled in.
 
 ## 2. Read a failed check and download its files
 
