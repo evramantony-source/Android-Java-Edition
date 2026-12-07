@@ -48,6 +48,12 @@ You get a GitHub notification titled **"Engine update: Zalith Launcher 2 <versio
 
 To check for an engine update by hand: **Actions → Engine update → Run workflow**.
 
+To check that the whole process still works when there is no new release: **Actions → Engine
+update → Run workflow**, tick **Test run**, then **Run workflow**. About an hour later a pull request
+titled **"[Test, don't merge] Engine update ..."** appears, with the test results and changelog
+filled in as for a real update. Read it, then **Close pull request** (don't merge) and delete its
+`engine-update/test-...` branch.
+
 ## 2. Read a failed check and download its files
 
 1. Open the repository's **Actions** tab (in the GitHub app: the repository → **Actions**; on a phone
@@ -76,9 +82,12 @@ To check for an engine update by hand: **Actions → Engine update → Run workf
 
 ## 3. Install the newest APK
 
-1. Open `https://github.com/evramantony-source/Android-Java-Edition/releases/tag/latest-build`.
-   (Bookmark it. It always holds the newest build of `main`.)
-2. Under **Assets**, tap the file ending in **`-arm64.apk`**. It suits almost every phone.
+1. Open this link on the phone; it always downloads the newest signed build of `main` (bookmark it):
+   `https://github.com/evramantony-source/Android-Java-Edition/releases/download/latest-build/Verdant-arm64.apk`
+   The release page, with the commit it was built from and `SHA256SUMS.txt`, is
+   `https://github.com/evramantony-source/Android-Java-Edition/releases/tag/latest-build`.
+2. `Verdant-arm64.apk` suits almost every phone. `Verdant-universal.apk` also runs on 32-bit and
+   x86 devices.
 3. Open the downloaded file and tap **Install** (or **Update**). The first time, Android asks you to
    allow "Install unknown apps" for your browser or Files app: allow it.
 4. Your instances, worlds and accounts are kept. Every `main` build is signed with the same permanent
@@ -108,7 +117,9 @@ base64 text and its password). Until these four secrets exist, every Build run o
    turn green, and the step "Check main builds carry the release certificate" confirms the right key
    was used.
 
-Names must be typed exactly as shown, in capitals. GitHub never shows a secret again, so **keep
+Names must be typed exactly as shown, in capitals. A space or line break that the keyboard adds
+before or after a value is ignored. If a value is still wrong, the Build says which secret, in the
+step "Check the signing secrets open the keystore". GitHub never shows a secret again, so **keep
 `verdant-release.p12` and the password in a password manager and a private cloud drive**. If the key
 is lost, new builds can't update the installed app.
 
@@ -284,6 +295,9 @@ tries these sources in order. Each entry is either:
   file whose name matches `asset` (exact name) or `assetPattern` (a pattern). In both, `{major}` is
   the Java version and `{arch}` the phone's CPU (arm64 also matches "aarch64"). GitHub publishes a
   SHA-256 for every release file; files without one are refused.
+- `"type": "github-files"`: a folder in a GitHub repository (`repo`, branch `ref`, default
+  `main`) holding Zalith's split runtime: `universal.tar.xz`, `bin-<cpu>.tar.xz` and `version`.
+  `path` names the folder, with `{major}`. GitHub publishes a checksum (git SHA-1) for every file.
 - `"type": "url"`: one file for one Java version: `major`, `arch` (`arm64`, `x86_64`, `arm` or
   `x86`; leave it out for all CPUs), `url` and `sha256` (required).
 
@@ -296,10 +310,22 @@ for a Java 29 build published somewhere:
   "sha256": "64 hexadecimal characters" }
 ```
 
-The two sources in the file now are the repositories Zalith and PojavLauncher build their Android
-Java from. Their file names couldn't be checked when this was written (DECISIONS D-085). If a
-version ever reports "no download source has Java N", look at those repositories' **Releases** pages
-for a file with that Java version and your CPU, and add a `url` entry like the one above.
+The file now has two sources, both checked against the real files on 2026-12-07 (DECISIONS D-088):
+1. **AngelAuraMC/angelauramc-openjdk-build** releases: `jre{major}-android-{arch}.tar.xz`, Java 8,
+   17, 21 and 25 for arm64 and x86_64.
+2. **ZalithLauncher/ZalithLauncher2** (the engine's own repository), folder
+   `ZalithLauncher/src/main/assets/runtimes/jre-{major}` on `main`: the runtimes Zalith bundles,
+   updated with every Zalith release. When Zalith adds a new Java (for example `jre-29`), the app
+   can download it from here before any engine update.
+
+The **Java sources** workflow checks both every Tuesday: for each Java version and CPU it downloads
+the file the app would pick, checks its checksum and that it really is that Java for that CPU, and
+fails if a link stops working or a Java version is left with fewer than two working sources. Its
+summary page shows a table of every file.
+
+To find the right file name for a new source, run **Actions → Java sources → Run workflow** and
+type the repository (`owner/name`) in **inventory**: the summary lists every Java file in its
+releases and whether GitHub publishes a checksum for it.
 
 ### `vulkan`: what Minecraft's Vulkan renderer needs
 
@@ -323,6 +349,10 @@ name here. docs/VULKAN.md has more.
 | **Engine update**: the build or tests fail | Don't merge. The current app keeps working. Close the pull request; the next upstream release brings a new one. To be asked again about the same release, delete its `engine-update/...` branch (repository → **Branches**). |
 | **Engine update**: "Couldn't open the pull request" | Turn on the setting in section 7, then **Re-run failed jobs**. |
 | The app says "no download source has Java N" | Section 5, `javaSources`. |
+| **Java sources** fails: "can't resolve" or "download failed" for one source | That source moved or removed a file. If the other source still works for the same Java and CPU, nothing breaks yet. Use **inventory** (section 5, `javaSources`) on the repository to find the new file name, and update `asset` or `path`. |
+| **Java sources** fails: "only 1 working source" or "no source has a working file" | Fix as above, or add another source; until then a new Minecraft that needs a Java the APK doesn't bundle may fail to start. |
+| **Build**: "KEY_ALIAS doesn't name a key" or "KEYSTORE_PASSWORD doesn't open the keystore" | Re-enter that secret (section 4): **Settings → Secrets and variables → Actions → the secret → Update**. Type the value exactly; capitals don't matter for the alias. |
+| **Build**: "arm64 APK" check fails | A native library, a Java runtime or an R8 class went missing from the APK phones install, usually after an engine update. Don't merge or install it; the summary page names what is missing. |
 
 Nothing that fails on GitHub changes the app on your phone. Only an APK you install does that.
 

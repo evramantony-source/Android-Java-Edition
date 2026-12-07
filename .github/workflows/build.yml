@@ -103,21 +103,37 @@ jobs:
           fi
 
       # Says which signing secret is wrong before the build fails on it (values are never printed).
+      # The alias isn't secret (docs/MAINTENANCE.md): when KEY_ALIAS doesn't match but the keystore
+      # holds exactly one key, that key is used. "Check main builds carry the release certificate"
+      # still proves it is the release key.
       - name: Check the signing secrets open the keystore
         if: env.KEYSTORE_FILE != ''
         run: |
           pw=$(printf '%s' "$KEYSTORE_PASSWORD" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
           alias=$(printf '%s' "$KEY_ALIAS" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
-          if ! keytool -list -keystore "$KEYSTORE_FILE" -storepass "$pw" >/dev/null 2>&1; then
+          if ! list=$(keytool -list -keystore "$KEYSTORE_FILE" -storepass "$pw" 2>/dev/null); then
             echo "::error title=Signing secrets::KEYSTORE_PASSWORD doesn't open the keystore in KEYSTORE_BASE64. Re-enter KEYSTORE_PASSWORD, or check KEYSTORE_BASE64 is the whole text (docs/MAINTENANCE.md section 4)."
             exit 1
           fi
-          if ! keytool -list -keystore "$KEYSTORE_FILE" -storepass "$pw" -alias "$alias" >/dev/null 2>&1; then
-            n=$(keytool -list -keystore "$KEYSTORE_FILE" -storepass "$pw" 2>/dev/null | grep -c PrivateKeyEntry || true)
-            echo "::error title=Signing secrets::KEY_ALIAS doesn't name a key in the keystore ($n key(s) in it). Its value should be exactly: verdant (docs/MAINTENANCE.md section 4)."
-            exit 1
+          # In a PKCS12 keystore (as generated) the key's password is the keystore's password.
+          kp=$(printf '%s' "$KEY_PASSWORD" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+          if [ "$kp" != "$pw" ]; then
+            echo "SIGNING_KEY_PASSWORD_FROM_STORE=true" >> "$GITHUB_ENV"
+            echo "::warning title=Signing secrets::KEY_PASSWORD differs from KEYSTORE_PASSWORD; the keystore password is used for the key, as this keystore requires (docs/MAINTENANCE.md section 4)."
           fi
-          echo "Signing secrets OK: the keystore opens and holds the key KEY_ALIAS names."
+          if keytool -list -keystore "$KEYSTORE_FILE" -storepass "$pw" -alias "$alias" >/dev/null 2>&1; then
+            echo "SIGNING_KEY_ALIAS=$alias" >> "$GITHUB_ENV"
+            echo "Signing secrets OK: the keystore opens and holds the key KEY_ALIAS names."
+            exit 0
+          fi
+          keys=$(printf '%s\n' "$list" | grep 'PrivateKeyEntry' | cut -d, -f1)
+          if [ "$(printf '%s\n' "$keys" | grep -c .)" = 1 ]; then
+            echo "SIGNING_KEY_ALIAS=$keys" >> "$GITHUB_ENV"
+            echo "::warning title=Signing secrets::KEY_ALIAS doesn't name the key in the keystore; its only key ($keys) is used instead. To silence this, set KEY_ALIAS to exactly: $keys (docs/MAINTENANCE.md section 4)."
+            exit 0
+          fi
+          echo "::error title=Signing secrets::KEY_ALIAS doesn't name a key in the keystore. Its value should be exactly: verdant (docs/MAINTENANCE.md section 4)."
+          exit 1
 
       - name: Lint, unit tests, release build
         run: ./gradlew --stacktrace lint test assembleRelease
@@ -136,8 +152,10 @@ jobs:
             echo "$apk: release certificate OK"
           done
 
-      - name: Check JNI-bound classes survived R8
-        run: scripts/check-jni-classes.sh app/build/outputs/apk/arm64/release/*.apk
+      # No arm64 phone runs in CI: check the APK phones install has every native library (JVM,
+      # LWJGL, renderers, Vulkan), every bundled Java runtime for aarch64, and R8's kept classes.
+      - name: Check the arm64 APK (natives, Java runtimes, R8)
+        run: python3 scripts/ci/check-arm64-apk.py app/build/outputs/apk/arm64/release/*.apk
 
       - name: Upload arm64-v8a APK
         uses: actions/upload-artifact@v4
@@ -190,8 +208,13 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          cd dist && sha256sum *.apk > SHA256SUMS.txt && cd ..
+          # Fixed names, so one link always downloads the newest build (docs/MAINTENANCE.md section 3).
+          cd dist
+          mv -- *arm64*.apk Verdant-arm64.apk
+          mv -- *universal*.apk Verdant-universal.apk
+          sha256sum *.apk > SHA256SUMS.txt
+          cd ..
           gh release delete latest-build --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes || true
           gh release create latest-build dist/*.apk dist/SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" --title "Latest build (${GITHUB_SHA:0:7})" --latest \
-            --notes "Built from main at commit $GITHUB_SHA. Install the arm64-v8a APK on a phone; the universal APK also runs on x86/x86_64 and 32-bit devices. Signed with the permanent release key, so it installs over any earlier build from main."
+            --notes "Built from main at commit $GITHUB_SHA. Install Verdant-arm64.apk on a phone; the universal APK also runs on x86/x86_64 and 32-bit devices. Signed with the permanent release key, so it installs over any earlier build from main."

@@ -61,8 +61,9 @@ android {
                 storeFile = keystoreFile
                 // Trimmed: a phone keyboard easily adds a space or line break when the secrets are typed.
                 storePassword = System.getenv("KEYSTORE_PASSWORD")?.trim()
-                keyAlias = System.getenv("KEY_ALIAS")?.trim()
-                keyPassword = System.getenv("KEY_PASSWORD")?.trim()
+                // SIGNING_KEY_ALIAS: the alias CI found in the keystore (build.yml); KEY_ALIAS otherwise.
+                keyAlias = (System.getenv("SIGNING_KEY_ALIAS") ?: System.getenv("KEY_ALIAS"))?.trim()
+                keyPassword = System.getenv(if (System.getenv("SIGNING_KEY_PASSWORD_FROM_STORE") == "true") "KEYSTORE_PASSWORD" else "KEY_PASSWORD")?.trim()
             }
         }
     }
