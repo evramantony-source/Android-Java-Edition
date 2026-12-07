@@ -312,6 +312,13 @@ class CiActivity : ComponentActivity() {
             runCatching { dev.verdant.core.auth.MojangPlayerApi().lookup("Notch") }
                 .onSuccess { p -> log(if (p?.skinUrl != null) "INFO skins-mojang-lookup ok ${p.name} ${p.uuid}" else "WARN skins-mojang-lookup no skin: $p") }
                 .onFailure { log("WARN skins-mojang-lookup ${it.message}") }
+            // Skin & Cape Search: the MineSkin gallery and a texture download, both outside services.
+            runCatching {
+                val page = dev.verdant.core.skins.MineSkinApi().list("")
+                val first = page.skins.first()
+                val img = dev.verdant.studio.Png.decode(dev.verdant.core.auth.MojangPlayerApi().texture(first.imageUrl))?.let { dev.verdant.studio.SkinTools.normalize(it) }
+                "${page.skins.size} skins, first ${first.uuid} decodes=${img != null}"
+            }.onSuccess { log("INFO skin-search-gallery $it") }.onFailure { log("WARN skin-search-gallery ${it.message}") }
             result("studio", true, "all checks passed")
         }
 

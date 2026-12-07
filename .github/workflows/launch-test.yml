@@ -125,6 +125,9 @@ jobs:
     timeout-minutes: 80
     strategy:
       fail-fast: false
+      # The coverage run leaves runners free for other CI (an account gets 20 at a time), and
+      # spreads its downloads so Maven Central doesn't rate-limit them.
+      max-parallel: ${{ needs.versions.outputs.coverage == 'true' && 12 || 20 }}
       matrix: ${{ fromJSON(needs.versions.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v4

@@ -31,3 +31,17 @@ turns each one on or off, and none of them is needed to start the game.
 - **Library tab.** Search by name or tag, filter by tag or **Favourites**, star a skin, and use
   the ⋮ menu to open, apply, rename, tag or delete it. **Recently applied** lists which skin went to
   which account, and when.
+
+## Skin & Cape Search
+
+**Studio tab → Skin & Cape Search.**
+
+- **Player.** Type a Java Edition username (or UUID) and tap search. You see the player's skin on a
+  walking 3D model with their cape if they wear one, the arm model, and the UUID (tap the copy
+  button). Name history isn't shown: Mojang removed it from its services in 2022.
+- **Gallery.** Browse public skins from MineSkin; type a word and search, and **Load more** at the
+  bottom pages on. Tap a skin to see it in 3D.
+- **Use this skin.** **Open in Skin Studio** saves a copy to your skin library and opens it in the
+  editor. **Apply to account** wears it straight away (offline: on this device only; Microsoft and
+  authlib-injector: uploaded to the account's service).
+

@@ -152,6 +152,14 @@ class StudioKitTest {
     }
 
     private fun l(@Suppress("UNUSED_PARAMETER") parts: List<PlayerModel.Part>) = TextureLayout.skin(false)
+
+    @Test fun normalizeAcceptsLegacyAndHdSkins() {
+        assertEquals(64, SkinTools.normalize(PixelImage(64, 32))!!.height)
+        val hd = PixelImage(128, 128).also { it[2, 2] = 0xFF112233.toInt() }
+        val n = SkinTools.normalize(hd)!!
+        assertEquals(64, n.width); assertEquals(0xFF112233.toInt(), n[1, 1])
+        assertNull(SkinTools.normalize(PixelImage(50, 50)))
+    }
 }
 
 class SkinLibraryTest {

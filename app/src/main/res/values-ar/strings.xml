@@ -36,6 +36,8 @@
     <string name="feature_off">هذه الميزة متوقفة. شغّلها من الإعدادات ← الميزات.</string>
     <string name="hub_skins">استوديو السكنات</string>
     <string name="hub_skins_sum">ارسم سكنًا بشكل مسطّح أو على المجسّم ثلاثي الأبعاد، ثم ارتدِه.</string>
+    <string name="hub_search">البحث عن السكنات والعباءات</string>
+    <string name="hub_search_sum">ابحث عن سكن وعباءة أي لاعب، أو تصفّح السكنات العامة.</string>
     <string name="playing">قيد اللعب</string>
     <string name="tasks">التنزيلات والمهام</string>
     <string name="manage_accounts">إدارة الحسابات</string>

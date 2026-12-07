@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_title">Skin &amp; Cape Search</string>
+    <string name="search_tab_player">Player</string>
+    <string name="search_tab_gallery">Gallery</string>
+    <string name="search_player_hint">Username or UUID</string>
+    <string name="search_player_intro">Look up any Java Edition player to see their skin, cape and UUID. Data comes from Mojang\'s official services.</string>
+    <string name="search_go">Search</string>
+    <string name="search_not_found">No Java Edition player is called \"%1$s\".</string>
+    <string name="search_uuid">UUID: %1$s</string>
+    <string name="search_copy_uuid">Copy UUID</string>
+    <string name="search_default_skin">Default skin</string>
+    <string name="search_model_classic">Classic arms</string>
+    <string name="search_model_slim">Slim arms</string>
+    <string name="search_has_cape">Wears a cape</string>
+    <string name="search_no_cape">No cape</string>
+    <string name="search_name_history">Name history isn\'t available: Mojang removed it from its services in 2022.</string>
+    <string name="search_use">Open in Skin Studio</string>
+    <string name="search_apply">Apply to account</string>
+    <string name="search_apply_title">Apply this skin to</string>
+    <string name="search_no_accounts">Add an account first.</string>
+    <string name="search_apply_offline_note">Shown only on this device.</string>
+    <string name="search_apply_online_note">Uploaded to the account\'s service; everyone sees it.</string>
+    <string name="search_applied">Skin applied to %1$s.</string>
+    <string name="search_gallery_hint">Search MineSkin</string>
+    <string name="search_gallery_source">Public skins from the MineSkin gallery (mineskin.org).</string>
+    <string name="search_gallery_empty">No skins found</string>
+    <string name="search_more">Load more</string>
+    <string name="search_close">Close</string>
+    <string name="search_cancel">Cancel</string>
+    <string name="search_ok">OK</string>
+</resources>

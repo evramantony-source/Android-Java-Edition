@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_title">البحث عن السكنات والعباءات</string>
+    <string name="search_tab_player">لاعب</string>
+    <string name="search_tab_gallery">المعرض</string>
+    <string name="search_player_hint">اسم المستخدم أو UUID</string>
+    <string name="search_player_intro">ابحث عن أي لاعب في Java Edition لترى سكنه وعباءته وUUID. البيانات من خدمات Mojang الرسمية.</string>
+    <string name="search_go">بحث</string>
+    <string name="search_not_found">لا يوجد لاعب Java Edition باسم \"%1$s\".</string>
+    <string name="search_uuid">UUID: %1$s</string>
+    <string name="search_copy_uuid">نسخ UUID</string>
+    <string name="search_default_skin">السكن الافتراضي</string>
+    <string name="search_model_classic">أذرع عادية</string>
+    <string name="search_model_slim">أذرع نحيفة</string>
+    <string name="search_has_cape">يرتدي عباءة</string>
+    <string name="search_no_cape">بلا عباءة</string>
+    <string name="search_name_history">سجل الأسماء غير متاح: أزالته Mojang من خدماتها في 2022.</string>
+    <string name="search_use">فتح في استوديو السكنات</string>
+    <string name="search_apply">تطبيق على حساب</string>
+    <string name="search_apply_title">تطبيق هذا السكن على</string>
+    <string name="search_no_accounts">أضف حسابًا أولًا.</string>
+    <string name="search_apply_offline_note">يظهر على هذا الجهاز فقط.</string>
+    <string name="search_apply_online_note">يُرفع إلى خدمة الحساب؛ يراه الجميع.</string>
+    <string name="search_applied">تم تطبيق السكن على %1$s.</string>
+    <string name="search_gallery_hint">البحث في MineSkin</string>
+    <string name="search_gallery_source">سكنات عامة من معرض MineSkin ‏(mineskin.org).</string>
+    <string name="search_gallery_empty">لم يُعثر على سكنات</string>
+    <string name="search_more">تحميل المزيد</string>
+    <string name="search_close">إغلاق</string>
+    <string name="search_cancel">إلغاء</string>
+    <string name="search_ok">حسنًا</string>
+</resources>

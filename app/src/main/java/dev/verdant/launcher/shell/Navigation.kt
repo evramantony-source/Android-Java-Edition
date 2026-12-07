@@ -26,6 +26,7 @@ import dev.verdant.feature.instances.InstanceScreen
 import dev.verdant.feature.instances.LibraryScreen
 import dev.verdant.core.settings.Feature
 import dev.verdant.feature.skins.SkinStudioScreen
+import dev.verdant.feature.skinsearch.SkinSearchScreen
 import dev.verdant.feature.settings.AboutScreen
 import dev.verdant.feature.settings.SettingsScreen
 import dev.verdant.launcher.BuildConfig
@@ -41,6 +42,7 @@ import kotlinx.serialization.Serializable
 @Serializable object SettingsRoute
 @Serializable object StudioRoute
 @Serializable data class SkinStudioRoute(val skinId: String? = null)
+@Serializable object SkinSearchRoute
 @Serializable object EngineTestRoute
 @Serializable data class InstanceRoute(val id: String)
 @Serializable data class InstanceBrowseRoute(val instanceId: String, val type: String, val query: String = "")
@@ -98,11 +100,16 @@ fun VerdantNavHost(vm: MainViewModel, crash: CrashRoute?, onCrashShown: () -> Un
                 val s by vm.settings.collectAsStateWithLifecycle()
                 StudioHub(s, listOf(
                     StudioTool(Feature.SKINS, R.string.hub_skins, R.string.hub_skins_sum, Icons.Face) { nav.navigate(SkinStudioRoute()) },
+                    StudioTool(Feature.SKIN_SEARCH, R.string.hub_search, R.string.hub_search_sum, Icons.Search) { nav.navigate(SkinSearchRoute) },
                 ))
             }
             composable<SkinStudioRoute> {
                 val s by vm.settings.collectAsStateWithLifecycle()
                 FeatureGate(s, Feature.SKINS) { SkinStudioScreen(onBack = { nav.popBackStack() }) }
+            }
+            composable<SkinSearchRoute> {
+                val s by vm.settings.collectAsStateWithLifecycle()
+                FeatureGate(s, Feature.SKIN_SEARCH) { SkinSearchScreen(onBack = { nav.popBackStack() }, onOpenInStudio = { id -> nav.navigate(SkinStudioRoute(id)) }) }
             }
             composable<SettingsRoute> {
                 SettingsScreen(

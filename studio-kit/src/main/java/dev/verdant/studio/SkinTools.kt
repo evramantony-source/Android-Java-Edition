@@ -98,6 +98,19 @@ object SkinTools {
         return img
     }
 
+    /** 64×64 as is, 64×32 upgraded, square HD skins (128, 256…) scaled down; else null. */
+    fun normalize(img: PixelImage): PixelImage? = when {
+        img.width == 64 && img.height == 64 -> img
+        img.width == 64 && img.height == 32 -> upgradeLegacy(img)
+        img.width > 64 && img.width % 64 == 0 && (img.height == img.width || img.height * 2 == img.width) -> {
+            val f = img.width / 64
+            val small = PixelImage(64, img.height / f)
+            for (y in 0 until small.height) for (x in 0 until 64) small[x, y] = img[x * f, y * f]
+            if (small.height == 32) upgradeLegacy(small) else small
+        }
+        else -> null
+    }
+
     /** Guesses whether a skin was drawn for slim arms: the 4th column of the right arm is empty. */
     fun looksSlim(img: PixelImage): Boolean = img.height == 64 && (16 until 20).all { y -> PixelImage.alpha(img[50, y]) == 0 && PixelImage.alpha(img[51, y]) == 0 }
 
