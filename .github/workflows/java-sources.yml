@@ -1,0 +1,43 @@
+name: Java sources
+
+# Checks that every Java download source in compat/overrides.json ("javaSources") still works:
+# the file the app would pick exists, downloads, matches its SHA-256, and really is that Java
+# version for that CPU. Fails when a link stops resolving or a Java version loses its fallback,
+# so a broken source is fixed before a new Minecraft needs it (docs/MAINTENANCE.md section 6).
+
+on:
+  schedule:
+    - cron: "23 6 * * 2" # Tuesdays 06:23 UTC
+  workflow_dispatch:
+  push:
+    branches: [main, "claude/**"]
+    paths:
+      - "compat/overrides.json"
+      - "scripts/ci/check-java-sources.py"
+      - ".github/workflows/java-sources.yml"
+  pull_request:
+    paths:
+      - "compat/overrides.json"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check Java download sources
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Resolve, download and verify every source
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 scripts/ci/check-java-sources.py --report java-sources.json
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: java-sources
+          path: java-sources.json
+          if-no-files-found: warn
+          retention-days: 30
