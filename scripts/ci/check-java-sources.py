@@ -16,6 +16,9 @@ Fails (exit 1) when:
 Writes a Markdown table to $GITHUB_STEP_SUMMARY and a JSON report to the path given by --report.
 
 Usage: scripts/ci/check-java-sources.py [--report java-sources.json] [--majors 8,17,21,25]
+       scripts/ci/check-java-sources.py --inventory owner/repo[,owner/repo...]
+         lists the Java files in those repositories' newest releases (name, size, SHA-256 published
+         or not), to find the right "asset" or "assetPattern" for a new source.
 """
 import argparse, hashlib, io, json, lzma, os, re, sys, tarfile, tempfile, urllib.request, urllib.error
 
@@ -113,12 +116,40 @@ def verify(url, sha, major, arch):
         return True, f"Java {ver}, {osarch}, {size // (1 << 20)} MB"
 
 
+def inventory(repos):
+    md = ["## Java files in releases", ""]
+    for repo in repos:
+        md += [f"### {repo}", ""]
+        try:
+            rels = releases(repo)
+        except (urllib.error.URLError, OSError, json.JSONDecodeError) as e:
+            md += [f"Can't read releases: {e}", ""]; continue
+        md += ["| Release | Published | File | Size | SHA-256 published |", "|---|---|---|---|---|"]
+        n = 0
+        for rel in rels:
+            for a in rel.get("assets") or []:
+                name = a.get("name", "")
+                if not re.search(r"(?i)jre|jdk|java|runtime|openjdk", name): continue
+                n += 1
+                md.append(f"| {rel.get('tag_name')} | {(rel.get('published_at') or '')[:10]} | {name} | {a.get('size', 0) // (1 << 20)} MB | {'yes' if (a.get('digest') or '').startswith('sha256:') else 'no'} |")
+        if n == 0: md.append(f"| (none of {len(rels)} releases has a Java file) | | | | |")
+        md.append("")
+    text = "\n".join(md) + "\n"
+    print(text)
+    if os.environ.get("GITHUB_STEP_SUMMARY"):
+        open(os.environ["GITHUB_STEP_SUMMARY"], "a").write(text)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--overrides", default="compat/overrides.json")
     ap.add_argument("--report", default="java-sources.json")
     ap.add_argument("--majors", default=",".join(map(str, MAJORS)))
+    ap.add_argument("--inventory", default="")
     args = ap.parse_args()
+    if args.inventory:
+        inventory([r.strip() for r in args.inventory.split(",") if r.strip()])
+        return
     majors = [int(x) for x in args.majors.split(",") if x]
     sources = json.load(open(args.overrides)).get("javaSources") or []
     rows, errors, working = [], [], {}

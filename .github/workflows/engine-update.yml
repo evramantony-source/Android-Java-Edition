@@ -5,6 +5,8 @@ name: Engine update
 # upstream files Verdant uses unchanged (scripts/engine-diff.sh --sync), builds, runs the emulator
 # launch tests and opens a pull request with the upstream changelog and the test results.
 # You review and merge the pull request; nothing reaches main on its own (docs/MAINTENANCE.md).
+# A manual run with "test" ticked opens a pull request even without a new release, with the engine
+# unchanged, to check that all of this still works; close that one without merging.
 #
 # One-time setting this needs: Settings > Actions > General > Workflow permissions >
 # "Allow GitHub Actions to create and approve pull requests".
@@ -16,6 +18,10 @@ on:
         description: Upstream release tag to move to (leave empty for the newest release)
         type: string
         required: false
+      test:
+        description: "Test run: open a pull request even without a new release (engine unchanged; close it, don't merge)"
+        type: boolean
+        default: false
   schedule:
     - cron: "41 5 * * 3" # Wednesdays 05:41 UTC
 
@@ -38,6 +44,7 @@ jobs:
     outputs:
       tag: ${{ steps.find.outputs.tag }}
       branch: ${{ steps.find.outputs.branch }}
+      test: ${{ steps.find.outputs.test }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -48,12 +55,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           WANTED: ${{ inputs.tag }}
+          TEST: ${{ inputs.test && 'true' || 'false' }}
         run: |
           set -euo pipefail
           if [ -n "$WANTED" ]; then tag="$WANTED"; else
             tag=$(gh api "repos/$UPSTREAM/releases/latest" --jq .tag_name)
           fi
           echo "Upstream release: $tag"
+          if [ "$TEST" = true ]; then
+            # Test run: everything happens as for a real update, but the engine isn't moved.
+            echo "Test run: a pull request is opened with the engine unchanged." | tee -a "$GITHUB_STEP_SUMMARY"
+            { echo "tag=$tag"; echo "branch=engine-update/test-$GITHUB_RUN_ID"; echo "test=true"; } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           cd third_party/zalith
           pinned=$(git rev-parse HEAD)
           git fetch -q origin "refs/tags/$tag:refs/tags/$tag"
@@ -69,6 +83,7 @@ jobs:
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "branch=$branch" >> "$GITHUB_OUTPUT"
+          echo "test=false" >> "$GITHUB_OUTPUT"
 
   update:
     name: Move the engine to ${{ needs.check.outputs.tag }}
@@ -87,17 +102,26 @@ jobs:
         env:
           TAG: ${{ needs.check.outputs.tag }}
           BRANCH: ${{ needs.check.outputs.branch }}
+          TEST: ${{ needs.check.outputs.test }}
         run: |
           set -euo pipefail
           old=$(git -C third_party/zalith rev-parse HEAD)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898099+github-actions[bot]@users.noreply.github.com"
+          if [ "$TEST" = true ]; then
+            : > engine-diff.txt; : > engine-sync-summary.txt; : > engine-commits.txt
+            git checkout -q -b "$BRANCH"
+            git commit -q --allow-empty -m "test: Engine update workflow test run (engine unchanged)" -m "Opened to check the workflow end to end. Close the pull request without merging."
+            git push -q origin "$BRANCH"
+            echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           git -C third_party/zalith fetch -q origin "refs/tags/$TAG:refs/tags/$TAG"
           new=$(git -C third_party/zalith rev-parse "refs/tags/$TAG^{commit}")
           git -C third_party/zalith checkout -q "$new"
           scripts/engine-diff.sh "$old" "$new" --sync > engine-diff.txt 2>&1 || true
           grep -E "^(synced|changed|REMOVED)" engine-diff.txt > engine-sync-summary.txt || true
           git -C third_party/zalith log --oneline "$old..$new" | head -200 > engine-commits.txt || true
-          git config user.name "github-actions[bot]"
-          git config user.email "41898099+github-actions[bot]@users.noreply.github.com"
           git checkout -q -b "$BRANCH"
           git add third_party/zalith engine
           # Record the new pin in the engine notes.
@@ -144,6 +168,7 @@ jobs:
           BRANCH: ${{ needs.check.outputs.branch }}
           BUILD: ${{ needs.build.result }}
           LAUNCH: ${{ needs.launch.result }}
+          TEST: ${{ needs.check.outputs.test }}
         run: |
           set -euo pipefail
           run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
@@ -154,6 +179,10 @@ jobs:
           notes=$(gh api "repos/$UPSTREAM/releases/tags/$TAG" --jq .body 2>/dev/null || echo "(no release notes)")
           manual=$(grep -c "LOCALLY MODIFIED" engine-diff.txt || true)
           {
+            if [ "$TEST" = true ]; then
+              echo "> **Test run: don't merge.** This pull request checks the Engine update workflow end to end. The engine is unchanged; the changelog below is the newest upstream release's. Close it without merging."
+              echo
+            fi
             echo "Moves the launch engine (Zalith Launcher 2) to **$TAG**."
             echo
             echo "## Test results"
@@ -195,6 +224,7 @@ jobs:
             echo "</details>"
           } > body.md
           title="Engine update: Zalith Launcher 2 $TAG"
+          [ "$TEST" = true ] && title="[Test, don't merge] $title"
           if ! gh api "repos/$GITHUB_REPOSITORY/pulls" -f title="$title" -f head="$BRANCH" -f base=main -F body=@body.md --jq .html_url > pr.txt 2> err.txt; then
             cat err.txt
             echo "::error title=Couldn't open the pull request::Turn on Settings > Actions > General > 'Allow GitHub Actions to create and approve pull requests', then re-run this job. The branch $BRANCH is ready."

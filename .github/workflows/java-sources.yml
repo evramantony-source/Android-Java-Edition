@@ -9,6 +9,11 @@ on:
   schedule:
     - cron: "23 6 * * 2" # Tuesdays 06:23 UTC
   workflow_dispatch:
+    inputs:
+      inventory:
+        description: "Only list the Java files in these repositories' releases (owner/repo, comma-separated)"
+        type: string
+        required: false
   push:
     branches: [main, "claude/**"]
     paths:
@@ -29,7 +34,14 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+      - name: List Java files in releases
+        if: inputs.inventory != ''
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOS: ${{ inputs.inventory }}
+        run: python3 scripts/ci/check-java-sources.py --inventory "$REPOS"
       - name: Resolve, download and verify every source
+        if: inputs.inventory == ''
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python3 scripts/ci/check-java-sources.py --report java-sources.json
