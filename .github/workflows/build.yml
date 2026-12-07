@@ -142,14 +142,25 @@ jobs:
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && !inputs.ref
         run: |
           expected=$(tr -d ' :\n' < .github/release-cert-sha256.txt | tr 'a-f' 'A-F')
-          apksigner="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner"
+          # Newest build-tools that actually has apksigner (a preview folder may not).
+          apksigner=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1)
           for apk in app/build/outputs/apk/*/release/*.apk; do
-            got=$("$apksigner" verify --print-certs "$apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | tr 'a-f' 'A-F')
+            got=""
+            if [ -n "$apksigner" ]; then
+              out=$("$apksigner" verify --print-certs "$apk" 2>&1 || true)
+              got=$(printf '%s\n' "$out" | grep -m1 -iE 'certificate SHA-256 digest:' | sed 's/.*digest:[[:space:]]*//' | tr -d ' :\r' | tr 'a-f' 'A-F')
+            fi
+            if [ -z "$got" ]; then
+              # Fallback: the JDK's keytool reads the v1 (JAR) signature.
+              echo "apksigner ($apksigner) gave no certificate digest; its output was:"
+              printf '%s\n' "${out:-<none>}"
+              got=$(keytool -printcert -jarfile "$apk" 2>&1 | grep -m1 -E 'SHA256:' | sed 's/.*SHA256:[[:space:]]*//' | tr -d ' :\r' | tr 'a-f' 'A-F')
+            fi
             if [ "$got" != "$expected" ]; then
-              echo "::error title=Wrong signing key::$apk is signed with certificate $got, not the release certificate $expected in .github/release-cert-sha256.txt. Check the KEYSTORE_BASE64 secret holds the permanent keystore."
+              echo "::error title=Wrong signing key::$apk is signed with certificate ${got:-<unreadable>}, not the release certificate $expected in .github/release-cert-sha256.txt. Check the KEYSTORE_BASE64 secret holds the permanent keystore."
               exit 1
             fi
-            echo "$apk: release certificate OK"
+            echo "$apk: release certificate OK ($got)"
           done
 
       # No arm64 phone runs in CI: check the APK phones install has every native library (JVM,
