@@ -44,6 +44,10 @@ data class LaunchRequest(
     val compat: dev.verdant.core.compat.ResolvedCompat? = null,
     /** "opengl", "vulkan" or "default", decided by prepare() from the Graphics API setting. */
     val resolvedGraphicsApi: String? = null,
+    /** This launch only: join this server ("host[:port]") instead of the instance's own server setting. */
+    val joinServer: String? = null,
+    /** This launch only: open this singleplayer world (folder name in saves/) with Quick Play. */
+    val joinWorld: String? = null,
 )
 
 sealed interface PrepareResult {

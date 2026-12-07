@@ -445,7 +445,9 @@ class GameLauncher(
         list += "mio.Wrapper"
         list += manifest.mainClass
         list += ResolvedCompat.removeArgs(minecraftClientArgs(), compat.removeGameArgs, withValue = true)
-        request.instance.settings.serverIp?.takeIf { it.isNotBlank() }?.let { addr ->
+        val world = request.joinWorld?.takeIf { it.isNotBlank() && supportsQuickPlay("--quickPlaySingleplayer") }
+        if (world != null) { list += "--quickPlaySingleplayer"; list += world }
+        else (request.joinServer ?: request.instance.settings.serverIp)?.takeIf { it.isNotBlank() }?.let { addr ->
             val host = addr.substringBefore(':'); val port = addr.substringAfter(':', "25565")
             if (supportsQuickPlay()) {
                 list += "--quickPlayMultiplayer"; list += "$host:$port"
@@ -457,8 +459,8 @@ class GameLauncher(
     }
 
     /** The version's own arguments offer --quickPlayMultiplayer (read from the JSON, not the version number). */
-    private fun supportsQuickPlay(): Boolean =
-        manifest.arguments?.game.orEmpty().any { it.toString().contains("--quickPlayMultiplayer") }
+    private fun supportsQuickPlay(flag: String = "--quickPlayMultiplayer"): Boolean =
+        manifest.arguments?.game.orEmpty().any { it.toString().contains(flag) }
 
     private fun launchJavaArgs(clientJar: File): List<String> {
         val args = mutableListOf<String>()

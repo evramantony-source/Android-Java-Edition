@@ -25,8 +25,10 @@ interface LaunchController {
     /**
      * Starts preparing [instanceId]; the result arrives in [state]. Ignored while another launch
      * is preparing. With [skipChecks] the pre-launch checker's findings are not shown ("Play anyway").
+     * [join] goes straight into a server or world for this one launch (the instance's settings
+     * are not changed).
      */
-    fun launch(instanceId: String, accountId: String? = null, skipChecks: Boolean = false)
+    fun launch(instanceId: String, accountId: String? = null, skipChecks: Boolean = false, join: QuickJoin? = null)
 
     /** Applies a pre-launch [fix] to [instanceId], then checks and launches again. */
     fun applyFix(instanceId: String, accountId: String?, fix: LaunchFix)
@@ -43,3 +45,10 @@ interface LaunchController {
     /** Re-checks whether the game process is alive (after returning to the launcher). */
     fun refreshRunning()
 }
+
+/**
+ * Where a single launch goes straight to: a [server] ("host" or "host:port"), or a singleplayer
+ * [world] (its folder name in `saves/`; needs a version whose arguments offer Quick Play).
+ */
+@kotlinx.serialization.Serializable
+data class QuickJoin(val server: String? = null, val world: String? = null)

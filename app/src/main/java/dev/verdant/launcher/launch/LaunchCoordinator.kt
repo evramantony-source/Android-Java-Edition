@@ -72,8 +72,14 @@ class LaunchCoordinator @Inject constructor(
     @Volatile private var verifyNext = false
     private var watcher: Job? = null
 
-    override fun launch(instanceId: String, accountId: String?, skipChecks: Boolean) {
+    /** A quick-join asked for with the last launch, kept so a pre-launch fix's relaunch still joins. */
+    @Volatile private var lastJoin: Pair<String, dev.verdant.core.launch.QuickJoin>? = null
+
+    override fun launch(instanceId: String, accountId: String?, skipChecks: Boolean, join: dev.verdant.core.launch.QuickJoin?) {
         if (_state.value is LaunchState.Working) return
+        // "Play anyway" after the pre-launch checks keeps the quick-join the first press asked for.
+        val effective = join ?: lastJoin?.takeIf { skipChecks && it.first == instanceId }?.second
+        lastJoin = effective?.let { instanceId to it }
         refreshRunning()
         if (_running.value != null) {
             _state.value = LaunchState.Failed(instanceId, "A game is already running.", "Stop it from the top bar first; only one game can run at a time.")
@@ -82,7 +88,7 @@ class LaunchCoordinator @Inject constructor(
         val name = instances.get(instanceId)?.name ?: instanceId
         val task = tasks.start("Launching $name") { cancel() }
         job = scope.launch {
-            runLaunch(instanceId, accountId, task, skipChecks)
+            runLaunch(instanceId, accountId, task, skipChecks, effective)
             when (val s = _state.value) {
                 is LaunchState.Started -> task.done("Game started")
                 is LaunchState.Failed -> task.fail(s.reason)
@@ -119,7 +125,7 @@ class LaunchCoordinator @Inject constructor(
                 LaunchFix.Repair -> verifyNext = true
                 LaunchFix.OpenStorageSettings, LaunchFix.OpenBatterySaver, is LaunchFix.FindMod -> Unit // handled by the screen
             }
-            launch(instanceId, accountId)
+            launch(instanceId, accountId, false, lastJoin?.takeIf { it.first == instanceId }?.second)
         }
     }
 
@@ -154,7 +160,7 @@ class LaunchCoordinator @Inject constructor(
         return am.runningAppProcesses?.firstOrNull { it.processName == name }?.pid
     }
 
-    private suspend fun runLaunch(id: String, accountId: String?, task: TaskQueue.Handle, skipChecks: Boolean) {
+    private suspend fun runLaunch(id: String, accountId: String?, task: TaskQueue.Handle, skipChecks: Boolean, join: dev.verdant.core.launch.QuickJoin?) {
         fun step(text: String, p: Float? = null) { _state.value = LaunchState.Working(id, text, p); task.update(text, p) }
         try {
             step("Checking account")
@@ -192,6 +198,8 @@ class LaunchCoordinator @Inject constructor(
                 gameDir = instances.gameDirFor(instance, s.game).absolutePath,
                 instanceDir = paths.instanceDir(instance.id).absolutePath,
                 controlsDir = paths.controls.absolutePath,
+                joinServer = join?.server?.takeIf { it.isNotBlank() },
+                joinWorld = join?.world?.takeIf { it.isNotBlank() },
             )
             when (val r = engine.prepare(request) { msg -> step(msg) }) {
                 is PrepareResult.Failed -> return fail(id, r.reason, r.fix)
@@ -206,6 +214,11 @@ class LaunchCoordinator @Inject constructor(
                     _running.value = id
                     _state.value = LaunchState.Started(id, r.notes)
                     watchGame()
+                    // Play stats' launch history; never allowed to disturb a launch.
+                    runCatching {
+                        dev.verdant.core.home.LaunchHistory(java.io.File(paths.root, "home"))
+                            .add(dev.verdant.core.home.LaunchRecord(System.currentTimeMillis(), id, instance.name, instance.mcVersion, instance.loader.name))
+                    }
                 }
             }
         } catch (e: CancellationException) {
