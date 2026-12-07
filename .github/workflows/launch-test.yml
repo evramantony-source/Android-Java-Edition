@@ -5,10 +5,20 @@ name: Launch test
 # account "CITest" and the instance, then presses Play. An emulator pass does NOT prove the game
 # works on a real phone's GPU (docs/TEST_REPORT.md).
 
+# Coverage run (input "coverage", or the Saturday schedule): every release, beta and alpha in Mojang's
+# manifest plus loader rows (scripts/ci/version-matrix.py), and a support table of the results
+# (scripts/ci/support-table.py; copied into docs/VERSIONS.md).
+
 on:
   workflow_dispatch:
+    inputs:
+      coverage:
+        description: Test every Minecraft version (about two hours)
+        type: boolean
+        default: false
   schedule:
-    - cron: "17 4 * * 1" # Mondays 04:17 UTC
+    - cron: "17 4 * * 1" # Mondays 04:17 UTC: the standard rows
+    - cron: "41 2 * * 6" # Saturdays 02:41 UTC: every version
   workflow_call:
     inputs:
       ref:
@@ -23,7 +33,7 @@ on:
       - "app/src/debug/**"
 
 concurrency:
-  group: launch-test-${{ inputs.ref || github.ref }}
+  group: launch-test-${{ inputs.ref || github.ref }}-${{ (inputs.coverage || github.event.schedule == '41 2 * * 6') && 'coverage' || 'standard' }}
   cancel-in-progress: true
 
 permissions:
@@ -35,10 +45,24 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       matrix: ${{ steps.pick.outputs.matrix }}
+      coverage: ${{ steps.pick.outputs.coverage }}
+    env:
+      COVERAGE: ${{ (inputs.coverage || github.event.schedule == '41 2 * * 6') && 'true' || 'false' }}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
       - id: pick
         run: |
           m=$(curl -fsSL --retry 5 https://piston-meta.mojang.com/mc/game/version_manifest_v2.json)
+          echo "coverage=$COVERAGE" >> "$GITHUB_OUTPUT"
+          if [ "$COVERAGE" = true ]; then
+            echo "$m" > manifest.json
+            matrix=$(python3 scripts/ci/version-matrix.py manifest.json)
+            echo "Coverage run: $(jq '.include | length' <<<"$matrix") rows"
+            echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           release=$(jq -r .latest.release <<<"$m")
           snapshot=$(jq -r .latest.snapshot <<<"$m")
           # Newest 1.21.x release (the manifest lists newest first).
@@ -52,13 +76,13 @@ jobs:
           # limit "renderer": they pass when the game starts and stops only at that GPU limit
           # (scripts/ci/emulator-run.sh, docs/TEST_REPORT.md).
           matrix=$(jq -nc --arg r "$release" --arg s "$snapshot" --arg v "$v121" '{include: [
-            {name: "1.20.1 (Java 17)",                        version: "1.20.1", loader: "vanilla", api: "opengl", gpu: "swiftshader_indirect", limit: ""},
-            {name: ($v + " (Java 21)"),                        version: $v,       loader: "vanilla", api: "opengl", gpu: "swiftshader_indirect", limit: ""},
-            {name: ($r + " release, OpenGL (to renderer)"),    version: $r,       loader: "vanilla", api: "opengl", gpu: "swangle_indirect",     limit: "renderer"},
-            {name: ($r + " release, Vulkan (to renderer)"),    version: $r,       loader: "vanilla", api: "vulkan", gpu: "swangle_indirect",     limit: "renderer"},
-            {name: ($s + " snapshot, OpenGL (to renderer)"),   version: $s,       loader: "vanilla", api: "opengl", gpu: "swangle_indirect",     limit: "renderer"},
-            {name: ($s + " snapshot, Vulkan (to renderer)"),   version: $s,       loader: "vanilla", api: "vulkan", gpu: "swangle_indirect",     limit: "renderer"},
-            {name: ("Fabric " + $r + " (to renderer)"),        version: $r,       loader: "fabric",  api: "opengl", gpu: "swangle_indirect",     limit: "renderer"}
+            {name: "1.20.1 (Java 17)",                        version: "1.20.1", loader: "vanilla", api: "opengl", gpu: "swiftshader_indirect", limit: "", timeout: 45},
+            {name: ($v + " (Java 21)"),                        version: $v,       loader: "vanilla", api: "opengl", gpu: "swiftshader_indirect", limit: "", timeout: 45},
+            {name: ($r + " release, OpenGL (to renderer)"),    version: $r,       loader: "vanilla", api: "opengl", gpu: "swangle_indirect",     limit: "renderer", timeout: 45},
+            {name: ($r + " release, Vulkan (to renderer)"),    version: $r,       loader: "vanilla", api: "vulkan", gpu: "swangle_indirect",     limit: "renderer", timeout: 45},
+            {name: ($s + " snapshot, OpenGL (to renderer)"),   version: $s,       loader: "vanilla", api: "opengl", gpu: "swangle_indirect",     limit: "renderer", timeout: 45},
+            {name: ($s + " snapshot, Vulkan (to renderer)"),   version: $s,       loader: "vanilla", api: "vulkan", gpu: "swangle_indirect",     limit: "renderer", timeout: 45},
+            {name: ("Fabric " + $r + " (to renderer)"),        version: $r,       loader: "fabric",  api: "opengl", gpu: "swangle_indirect",     limit: "renderer", timeout: 45}
           ]}')
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
 
@@ -162,7 +186,7 @@ jobs:
           # pipe checksum is off there: with swangle it aborted the emulator on a texture upload.
           emulator-options: -no-snapshot-save ${{ matrix.gpu != 'swiftshader_indirect' && '-no-snapshot-load -feature GLESDynamicVersion,-GLPipeChecksum' || '' }} -no-window -gpu ${{ matrix.gpu }} -no-boot-anim -camera-back none
           disable-animations: true
-          script: LIMIT="${{ matrix.limit }}" API="${{ matrix.api }}" scripts/ci/emulator-run.sh "$(ls apk/*.apk | head -1)" out 45 launch --es version "${{ matrix.version }}" --es loader "${{ matrix.loader }}" --es api "${{ matrix.api }}"
+          script: LIMIT="${{ matrix.limit }}" API="${{ matrix.api }}" scripts/ci/emulator-run.sh "$(ls apk/*.apk | head -1)" out ${{ matrix.timeout || 45 }} launch --es version "${{ matrix.version }}" --es loader "${{ matrix.loader }}" --es api "${{ matrix.api }}"
       - name: Upload artifacts
         if: always()
         uses: actions/upload-artifact@v4
@@ -171,10 +195,53 @@ jobs:
           path: out
           if-no-files-found: warn
           retention-days: 14
+      - name: Record the result for the support table
+        if: always() && needs.versions.outputs.coverage == 'true'
+        env:
+          INDEX: ${{ strategy.job-index }}
+          NAME: ${{ matrix.name }}
+          VERSION: ${{ matrix.version }}
+          LOADER: ${{ matrix.loader }}
+        run: |
+          mkdir -p status
+          st=$(cat out/status.txt 2>/dev/null || echo "not run")
+          detail=$(grep -E "Title screen reached|No latest.log|GPU limit|Crash report|crash|Launcher reported|process ended|Timed out|stopped responding|install failed" out/runner.txt 2>/dev/null | tail -1 | sed 's/^\[[0-9:]*\] //' | cut -c1-180)
+          desc=$(grep -m1 "^  Description:" out/runner.txt 2>/dev/null | sed 's/^ *//' | cut -c1-120)
+          jq -n --arg index "$INDEX" --arg name "$NAME" --arg version "$VERSION" --arg loader "$LOADER" --arg status "$st" --arg detail "$detail${desc:+ ($desc)}" '{$index,$name,$version,$loader,$status,$detail}' > status/row.json
+      - name: Upload the result for the support table
+        if: always() && needs.versions.outputs.coverage == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: status-${{ strategy.job-index }}
+          path: status
+          retention-days: 30
+
+  support:
+    name: Version support table
+    needs: [versions, launch]
+    if: always() && needs.versions.outputs.coverage == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: status-*
+          path: status
+      - run: |
+          python3 scripts/ci/support-table.py status > version-support.md
+          cat version-support.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: version-support
+          path: version-support.md
+          retention-days: 90
 
   p6:
     name: P6 checks (${{ matrix.scenario }})
-    needs: apk
+    needs: [versions, apk]
+    if: needs.versions.outputs.coverage != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:

@@ -175,7 +175,7 @@ jobs:
           icon() { [ "$1" = success ] && echo "✅ passed" || echo "❌ $1"; }
           # One line per test row, from this run's jobs.
           rows=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" \
-            --jq '.jobs[] | select(.name | startswith("Launch test")) | select(.name | test("Pick versions|Build debug APK") | not) | "| \(.name | sub("^Launch test / "; "")) | \(if .conclusion == "success" then "✅ passed" else "❌ \(.conclusion // "not finished")" end) |"')
+            --jq '.jobs[] | select(.name | startswith("Launch test")) | select(.name | test("Pick versions|Build debug APK|Version support table") | not) | "| \(.name | sub("^Launch test / "; "")) | \(if .conclusion == "success" then "✅ passed" else "❌ \(.conclusion // "not finished")" end) |"')
           notes=$(gh api "repos/$UPSTREAM/releases/tags/$TAG" --jq .body 2>/dev/null || echo "(no release notes)")
           manual=$(grep -c "LOCALLY MODIFIED" engine-diff.txt || true)
           {

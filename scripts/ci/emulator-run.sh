@@ -12,6 +12,10 @@
 # one of those known GPU limits. Any other error, crash or stall still fails. API=vulkan rows must
 # also show that the game tried its Vulkan renderer, and every such row must show that the
 # instance's Graphics API was written to options.txt.
+#
+# Versions before 1.7 write no logs/latest.log. For those the row passes with status "screen" when
+# the game process has run for two minutes, the game's output (launcher_latest.log) shows no crash,
+# and a screenshot shows a drawn screen in the middle of the display (scripts/ci/screen-check.py).
 set -uo pipefail
 APK="$1"; OUT="$2"; TIMEOUT_MIN="$3"; SCENARIO="$4"; shift 4
 PKG=dev.verdant.launcher.debug
@@ -95,7 +99,7 @@ limit_pass() {
 limit_seen_at=0
 
 deadline=$(( $(date +%s) + TIMEOUT_MIN * 60 ))
-seen_game=0; status=""; lost=0
+seen_game=0; game_seen_at=0; status=""; lost=0
 while [ "$(date +%s)" -lt "$deadline" ]; do
   sleep 10
   # The emulator itself can die (its GLES pipe aborts on some loads); that is not the app's crash.
@@ -131,6 +135,24 @@ while [ "$(date +%s)" -lt "$deadline" ]; do
       echo "$crash" > "$OUT/crash-report.txt"
       status=fail; break
     fi
+    # Before 1.7 there is no latest.log: check the game's output for a crash, then the screen.
+    if [ -z "$latest" ] && [ "$game_seen_at" != 0 ]; then
+      legacy=$(timeout 30 adb shell "cat '$gd/logs/launcher_latest.log' 2>/dev/null" | tr -d '\r')
+      if echo "$legacy" | grep -qE "Minecraft Crash Report|Minecraft has crashed|Unexpected error|Exception in thread \"(main|Minecraft main thread|Thread-[0-9]+)\""; then
+        log "The game reported a crash in its output (launcher_latest.log)"
+        echo "$legacy" | grep -m3 -E "Exception|Error|crashed" | sed 's/^/  /' | tee -a "$OUT/runner.txt"
+        status=fail; break
+      fi
+      if [ $(( $(date +%s) - game_seen_at )) -ge 120 ]; then
+        timeout 30 adb exec-out screencap -p > "$OUT/screen-check.png" 2>/dev/null || true
+        verdict=$(python3 "$(dirname "$0")/screen-check.py" "$OUT/screen-check.png")
+        if [ "${verdict%% *}" = drawn ]; then
+          log "No latest.log (before 1.7): game running for 2 minutes, no crash in its output, screen drawn ($verdict)"
+          status=screen; sleep 10; break
+        fi
+        log "  screen not drawn yet ($verdict)"
+      fi
+    fi
     # Without a crash the game may sit on a black screen after the shader errors: give it two
     # minutes to reach the title screen anyway, then accept the GPU limit.
     if limit_reached "$latest" ""; then
@@ -138,7 +160,7 @@ while [ "$(date +%s)" -lt "$deadline" ]; do
       if [ $(( $(date +%s) - limit_seen_at )) -ge 120 ]; then limit_pass "$latest"; break; fi
     fi
   fi
-  if timeout 30 adb shell pidof "$PKG:game" >/dev/null 2>&1; then seen_game=1
+  if timeout 30 adb shell pidof "$PKG:game" >/dev/null 2>&1; then seen_game=1; [ "$game_seen_at" != 0 ] || game_seen_at=$(date +%s)
   elif [ "$seen_game" = 1 ] && device_ok; then
     if [ -n "${latest:-}" ] && limit_reached "$latest" "$(timeout 30 adb shell "cat '$gd'/crash-reports/*.txt 2>/dev/null" | tr -d '\r')"; then limit_pass "$latest"; break; fi
     log "The game process ended before the title screen"; status=fail; break
@@ -153,7 +175,8 @@ if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
   case "$status" in
     pass) echo "✅ $(basename "$OUT"): title screen reached" ;;
     renderer) echo "⚠️ $(basename "$OUT"): started, stopped at the emulator's GPU limit (title screen not checked)" ;;
+    screen) echo "✅ $(basename "$OUT"): running 2 minutes with no crash, screen drawn (no latest.log before 1.7)" ;;
     *) echo "❌ $(basename "$OUT"): $status" ;;
   esac >> "$GITHUB_STEP_SUMMARY"
 fi
-[ "$status" = pass ] || [ "$status" = renderer ]
+[ "$status" = pass ] || [ "$status" = renderer ] || [ "$status" = screen ]

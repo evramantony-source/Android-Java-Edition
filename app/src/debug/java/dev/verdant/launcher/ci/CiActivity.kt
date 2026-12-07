@@ -123,7 +123,8 @@ class CiActivity : ComponentActivity() {
 
         suspend fun launch(e: Bundle) {
             val version = e.getString("version") ?: error("version extra missing")
-            val loader = when (e.getString("loader")) { "fabric" -> LoaderType.FABRIC; else -> LoaderType.VANILLA }
+            // "fabric", "quilt", "forge", "neoforge", "optifine", "legacy_fabric", "cleanroom"; else vanilla.
+            val loader = e.getString("loader")?.uppercase()?.let { n -> LoaderType.entries.firstOrNull { it.name == n } } ?: LoaderType.VANILLA
             val api = e.getString("api") ?: "opengl"
             val acc = account()
             var inst = instance("ci-" + InstanceRepository.slug("$version-${loader.name}-$api"), version, loader)
