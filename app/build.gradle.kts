@@ -197,6 +197,7 @@ dependencies {
     implementation(project(":feature-diagnostics"))
     implementation(project(":feature-skins"))
     implementation(project(":feature-skin-search"))
+    implementation(project(":feature-capes"))
     implementation(project(":studio-kit"))
 
     implementation(libs.androidx.core.ktx)

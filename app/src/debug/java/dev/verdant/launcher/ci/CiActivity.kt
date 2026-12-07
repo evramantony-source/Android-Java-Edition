@@ -308,6 +308,14 @@ class CiActivity : ComponentActivity() {
             a.accounts.setSkin(accId, png.inputStream(), slim = false)
             val applied = a.accounts.get(accId)?.skinPath?.let { File(it) }
             check("skins-apply-offline", applied?.isFile == true && dev.verdant.studio.Png.decode(applied.readBytes()) == e.image, "offline account skin file: ${applied?.path}")
+            // Cape Studio: a cape template, the elytra preview, and applying to the offline account.
+            val cape = dev.verdant.studio.CapeTools.draw(dev.verdant.studio.CapeTools.STYLES[1])
+            val capePng = dev.verdant.studio.Png.encode(cape)
+            val elytra = dev.verdant.studio.renderModel(dev.verdant.studio.PlayerModel.parts(false, dev.verdant.studio.PlayerModel.Extra.ELYTRA), listOf(e.image, cape), 200, 250, dev.verdant.studio.PlayerModel.View(yaw = 180f))
+            val wing = (0 until 200 step 4).sumOf { x -> (0 until 250 step 4).count { y -> elytra.getPixel(x, y).let { c -> (c ushr 24) != 0 && c and 0xFFFFFF == cape[2, 2] and 0xFFFFFF } } }
+            a.accounts.setCape(accId, capePng.inputStream())
+            val capeFile = a.accounts.get(accId)?.capePath?.let { File(it) }
+            check("capes-apply-offline", capeFile?.isFile == true && dev.verdant.studio.Png.decode(capeFile.readBytes()) == cape, "offline account cape file: ${capeFile?.path}; elytra pixels in cape colour seen: $wing")
             // Mojang lookup is an outside service: a failure is reported, not fatal.
             runCatching { dev.verdant.core.auth.MojangPlayerApi().lookup("Notch") }
                 .onSuccess { p -> log(if (p?.skinUrl != null) "INFO skins-mojang-lookup ok ${p.name} ${p.uuid}" else "WARN skins-mojang-lookup no skin: $p") }

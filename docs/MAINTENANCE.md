@@ -384,6 +384,8 @@ affected; the fix is in the file named.
 | Skin Studio: apply to an authlib-injector account | That account's own server (`{api}/api/user/profile/{uuid}/skin`) | Servers decide whether launchers may upload; a refusal is shown as "doesn't let launchers change the skin". Nothing to fix in the launcher. |
 | Skin & Cape Search: player lookup | Same Mojang endpoints as the Skin Studio import | Same fix (`MojangPlayerApi.kt`). The Gallery tab is unaffected. |
 | Skin & Cape Search: gallery | `api.mineskin.org/v2/skins` (no key) | The Gallery tab shows the error; player lookup keeps working. If MineSkin changes its API, update `core/.../skins/MineSkinApi.kt` (tests in `MineSkinApiTest`). If it starts requiring a key, the gallery needs one added as a build secret like the CurseForge key, or the tab can be turned off in Settings → Features. |
+| Cape Studio: Microsoft official capes | `api.minecraftservices.com/minecraft/profile` (list), `…/minecraft/profile/capes/active` (switch, hide); pictures from `textures.minecraft.net` | `core/.../auth/MinecraftProfileApi.kt`, shared with the Accounts wardrobe. Designing capes and offline/authlib-injector capes are unaffected. |
+| Cape Studio: authlib-injector capes | That account's server (`{api}/api/user/profile/{uuid}/cape`) | Many servers don't accept capes from launchers; the server's refusal is shown. Nothing to fix in the launcher. |
 
 The weekly **Launch test** coverage run (Saturdays) also checks every Minecraft version still
 launches; its "Version support table" job summary lists each version's result.

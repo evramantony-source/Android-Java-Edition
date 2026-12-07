@@ -160,6 +160,25 @@ class StudioKitTest {
         assertEquals(64, n.width); assertEquals(0xFF112233.toInt(), n[1, 1])
         assertNull(SkinTools.normalize(PixelImage(50, 50)))
     }
+
+    @Test fun capeStylesFillCapeAndElytra() {
+        for (st in CapeTools.STYLES) {
+            val img = CapeTools.draw(st)
+            assertEquals(64, img.width); assertEquals(32, img.height)
+            for (b in TextureLayout.CAPE.boxes) for (f in Face.entries) { val r = b.rect(f)
+                for (y in 0 until r.h) for (x in 0 until r.w) assertEquals(255, PixelImage.alpha(img[r.x + x, r.y + y])) }
+        }
+        assertEquals(32, CapeTools.randomize(kotlin.random.Random(3)).height)
+    }
+
+    @Test fun capeNormalize() {
+        assertNotNull(CapeTools.normalize(PixelImage(64, 32)))
+        val hd = PixelImage(128, 64).also { it[4, 2] = 0xFF00FF00.toInt() }
+        assertEquals(0xFF00FF00.toInt(), CapeTools.normalize(hd)!![2, 1])
+        val old = PixelImage(22, 17).also { it[21, 16] = 0xFFFF0000.toInt() }
+        assertEquals(0xFFFF0000.toInt(), CapeTools.normalize(old)!![21, 16])
+        assertNull(CapeTools.normalize(PixelImage(64, 64)))
+    }
 }
 
 class SkinLibraryTest {

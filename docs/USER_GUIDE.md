@@ -45,3 +45,23 @@ turns each one on or off, and none of them is needed to start the game.
   editor. **Apply to account** wears it straight away (offline: on this device only; Microsoft and
   authlib-injector: uploaded to the account's service).
 
+## Cape Studio
+
+**Studio tab → Cape Studio.**
+
+- **Who sees your cape.** Custom capes are seen only in your own game on offline accounts, and by
+  players on the same skin server on authlib-injector accounts; Microsoft accounts can only wear
+  the official capes they own.
+- **Design.** Pick **On player** (the cape on a walking player), **Close-up** or **Flat** (the 64×32
+  picture). **Cape** / **Elytra** switches the preview to the elytra, which uses the same picture.
+  The tools are the same as in Skin Studio: pencil, eraser, fill, pick colour, mirror, undo/redo,
+  palette; turn on **Paint on the model** to paint straight onto the 3D cape.
+- **Start quickly.** **Templates** has a few ready designs; **Randomize** makes a new one each tap.
+  **Import** loads a PNG or a player's current cape by name.
+- **Save and export** work as in Skin Studio. The **Library** tab lists saved capes, favourites,
+  and which cape went to which account.
+- **Apply to an account.** Offline: set for your own game. authlib-injector: uploaded to the
+  account's skin server if it accepts capes. Microsoft: a list of your official capes opens instead;
+  tap **Wear** on one, or **Hide my cape**. The Library tab's **My official capes** button opens the
+  same list.
+

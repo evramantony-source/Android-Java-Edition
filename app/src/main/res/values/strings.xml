@@ -38,6 +38,8 @@
     <string name="hub_skins_sum">Draw a skin in 2D or on the 3D model, then wear it.</string>
     <string name="hub_search">Skin &amp; Cape Search</string>
     <string name="hub_search_sum">Look up any player\'s skin and cape, or browse public skins.</string>
+    <string name="hub_capes">Cape Studio</string>
+    <string name="hub_capes_sum">Design a cape and elytra, or switch your official capes.</string>
     <string name="playing">Playing</string>
     <string name="tasks">Downloads and tasks</string>
     <string name="manage_accounts">Manage accounts</string>
