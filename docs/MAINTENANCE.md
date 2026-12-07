@@ -339,7 +339,7 @@ name here. docs/VULKAN.md has more.
 | What failed | What to do |
 |---|---|
 | **Build** on `main`: "Signing secrets missing" | Add the four secrets (section 4) and re-run. |
-| **Build** on `main`: "release certificate" mismatch | A secret holds a different keystore. Put the original `verdant-release.p12` base64 back in `KEYSTORE_BASE64`. |
+| **Build** on `main`: "release certificate" mismatch | A secret holds a different keystore. Put the original `verdant-release.p12` base64 back in `KEYSTORE_BASE64`. If the message says the certificate is `<unreadable>`, the step couldn't read any signature: its log shows `apksigner`'s output; check the runner's build-tools. |
 | **Build** right after you edited `compat/overrides.json` | The JSON has a typo. Open the failed step: it names the line. Fix it with the pencil, or open the file's **History** and restore the previous version. |
 | A **Launch test** row named "**(to renderer)**" shows a yellow "Emulator GPU limit" warning | Normal. The emulator can't draw Minecraft 26.x, so these rows check everything up to the graphics renderer (docs/TEST_REPORT.md). A green check with this warning is a pass. |
 | **Launch test**: one row failed, others passed | Tap **Re-run failed jobs** once; emulator downloads sometimes time out. If it fails again, download the row's artifact (section 2) and read the end of `latest.log` or the crash report. A message about an argument, a library or Java can often be fixed with a rule in `compat/overrides.json` (section 5). |
