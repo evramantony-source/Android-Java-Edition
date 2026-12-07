@@ -353,7 +353,7 @@ name here. docs/VULKAN.md has more.
 | The app says "no download source has Java N" | Section 5, `javaSources`. |
 | **Java sources** fails: "can't resolve" or "download failed" for one source | That source moved or removed a file. If the other source still works for the same Java and CPU, nothing breaks yet. Use **inventory** (section 5, `javaSources`) on the repository to find the new file name, and update `asset` or `path`. |
 | **Java sources** fails: "only 1 working source" or "no source has a working file" | Fix as above, or add another source; until then a new Minecraft that needs a Java the APK doesn't bundle may fail to start. |
-| **Build**: "KEY_ALIAS doesn't name a key" or "KEYSTORE_PASSWORD doesn't open the keystore" | Re-enter that secret (section 4): **Settings → Secrets and variables → Actions → the secret → Update**. Type the value exactly; capitals don't matter for the alias. |
+| **Build**: "KEY_ALIAS doesn't name a key" or "KEYSTORE_PASSWORD doesn't open the keystore" | Re-enter that secret (section 4): **Settings → Secrets and variables → Actions → the secret → Update**. Type the value exactly; capitals don't matter for the alias. A *warning* "KEY_ALIAS doesn't name the key in the keystore; its only key (verdant) is used instead" is harmless (the build still signs with your key and the certificate check proves it); set `KEY_ALIAS` to exactly `verdant` to silence it. |
 | **Build**: "arm64 APK" check fails | A native library, a Java runtime or an R8 class went missing from the APK phones install, usually after an engine update. Don't merge or install it; the summary page names what is missing. |
 
 Nothing that fails on GitHub changes the app on your phone. Only an APK you install does that.
