@@ -29,15 +29,20 @@ LOADER_TIMEOUT = 50
 VANILLA_TIMEOUT = 30
 
 
+# One per pack-format era: 1 (1.8), 3 (1.12), 6 (1.16), 15 (1.20.1), and the newest 1.21.x.
+PACK_VERSIONS = ["1.8.9", "1.12.2", "1.16.5", "1.20.1", "newest:1.21"]
+
+
 def beyond_emulator(version):
     """26.x and later need GPU features no emulator GPU mode offers (docs/TEST_REPORT.md)."""
     m = re.match(r"^(\d+)\.", version)
     return bool(m) and int(m.group(1)) >= 26
 
 
-def row(name, version, loader, timeout):
+def row(name, version, loader, timeout, pack=""):
     limit = beyond_emulator(version)
     return {
+        "pack": pack,
         "name": name + (" (to renderer)" if limit else ""),
         "version": version,
         "loader": loader,
@@ -72,6 +77,14 @@ def main(path):
             if mc and mc not in seen:
                 seen.add(mc)
                 rows.append(row(f"{display} {mc}", mc, loader, LOADER_TIMEOUT))
+    # Resource Pack Creator: a pack made from the version's own jar, installed and turned on the
+    # way "Test in game" does it; the row passes only if the game's log shows the pack loaded.
+    seen = set()
+    for spec in PACK_VERSIONS:
+        mc = resolve(spec)
+        if mc and mc not in seen and not beyond_emulator(mc):
+            seen.add(mc)
+            rows.append(row(f"Resource pack {mc}", mc, "vanilla", VANILLA_TIMEOUT, pack="1"))
     if len(rows) > 256:
         sys.exit(f"{len(rows)} rows: GitHub allows at most 256 jobs in one matrix")
     print(json.dumps({"include": rows}, separators=(",", ":")))

@@ -13,6 +13,9 @@
 # also show that the game tried its Vulkan renderer, and every such row must show that the
 # instance's Graphics API was written to options.txt.
 #
+# With PACK set, the CI hook first makes a resource pack from the version's jar and turns it on
+# (the Resource Pack Creator's "Test in game" path); the row then also needs latest.log to show
+# the game loaded "Verdant CI pack".
 # Versions before 1.7 write no logs/latest.log. For those the row passes with status "screen" when
 # the game process has run for two minutes, the game's output (launcher_latest.log) shows no crash,
 # and a screenshot shows a drawn screen in the middle of the display (scripts/ci/screen-check.py).
@@ -123,7 +126,19 @@ while [ "$(date +%s)" -lt "$deadline" ]; do
     latest=$(timeout 30 adb shell "cat '$gd/logs/latest.log' 2>/dev/null" | tr -d '\r')
     if echo "$latest" | grep -qE "Sound engine started|Created: [0-9]+x[0-9]+x[0-9]+ minecraft:textures/atlas/(blocks|gui)"; then
       log "Title screen reached: $(echo "$latest" | grep -E 'Sound engine started|Created: ' | head -1)"
-      status=pass; sleep 20; break
+      status=pass; sleep 20
+      # PACK rows: the pack the CI hook made must be among the packs the game loaded.
+      if [ -n "${PACK:-}" ]; then
+        latest=$(timeout 30 adb shell "cat '$gd/logs/latest.log' 2>/dev/null" | tr -d '\r')
+        if echo "$latest" | grep -E "ResourceManager|resource pack|Reloading" | grep -q "Verdant CI pack"; then
+          log "Resource pack loaded: $(echo "$latest" | grep -E 'ResourceManager|Reloading' | grep 'Verdant CI pack' | head -1)"
+        else
+          log "The game reached the title screen but its log doesn't show the CI resource pack loaded"
+          echo "$latest" | grep -iE "pack|ResourceManager" | head -20 | tee -a "$OUT/runner.txt"
+          status=fail
+        fi
+      fi
+      break
     fi
     crashes=$(timeout 15 adb shell "ls '$gd/crash-reports' 2>/dev/null | wc -l" 2>/dev/null | tr -d '\r ')
     if [[ "$crashes" =~ ^[1-9][0-9]*$ ]]; then

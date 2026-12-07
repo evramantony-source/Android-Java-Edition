@@ -40,6 +40,8 @@
     <string name="hub_search_sum">ابحث عن سكن وعباءة أي لاعب، أو تصفّح السكنات العامة.</string>
     <string name="hub_capes">استوديو العباءات</string>
     <string name="hub_capes_sum">صمّم عباءة وإليترا، أو بدّل عباءاتك الرسمية.</string>
+    <string name="hub_packs">صانع حزم الموارد</string>
+    <string name="hub_packs_sum">اصنع حزمة موارد من صور اللعبة وأصواتها ونصوصها.</string>
     <string name="playing">قيد اللعب</string>
     <string name="tasks">التنزيلات والمهام</string>
     <string name="manage_accounts">إدارة الحسابات</string>

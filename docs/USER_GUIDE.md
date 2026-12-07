@@ -65,3 +65,22 @@ turns each one on or off, and none of them is needed to start the game.
   tap **Wear** on one, or **Hide my cape**. The Library tab's **My official capes** button opens the
   same list.
 
+## Resource Pack Creator
+
+**Studio tab → Resource Pack Creator.** It works from a Minecraft version installed on your phone:
+create an instance and play it once first (that downloads the game files).
+
+- **New pack.** Give it a name and description, pick the Minecraft version, and optionally an icon
+  (any picture; it is cropped to a square). The pack format is read from that version's own files.
+- **Textures.** Browse the game's textures by category (block, item, entity, gui, font, …) or
+  search. Tap one to edit it with the pixel tools; animated textures show a frame picker. **Import
+  PNG** replaces the picture (same size), **Back to original** removes your change. Changed
+  textures are marked with ●, and the **Changed** chip lists only those.
+- **Sounds.** Play any game sound, **Replace** it with an `.ogg` file, or go back to the original.
+- **Languages.** Pick a language, search keys or text, tap a line to change it. Only the lines you
+  change are saved in the pack.
+- **Item models.** Make an item use another texture, drawn flat or held like a tool.
+- **Pack tab.** Edit the name, description and icon. **Test in game** starts a "Pack test"
+  instance for that version with the pack turned on. **Save as .zip**, **Share**, or **Install to an
+  instance** (optionally turned on straight away).
+

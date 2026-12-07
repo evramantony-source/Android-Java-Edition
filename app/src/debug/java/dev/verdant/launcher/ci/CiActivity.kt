@@ -55,6 +55,7 @@ class CiActivity : ComponentActivity() {
     @Inject lateinit var sources: ContentSources
     @Inject lateinit var contentInstaller: ContentInstaller
     @Inject lateinit var updates: UpdateChecker
+    @Inject lateinit var paths: dev.verdant.core.paths.LauncherPaths
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -137,6 +138,7 @@ class CiActivity : ComponentActivity() {
             } ?: inst
             log("GAMEDIR ${gameDir(inst).absolutePath}")
             log("INSTANCE ${inst.id} ${inst.mcVersion} ${inst.loader} ${inst.loaderVersion ?: ""} api=$api")
+            if (e.getString("pack") == "1") inst = resourcePack(inst)
             var last = ""
             val job = scope.launch {
                 a.launcher.state.collect { s ->
@@ -158,6 +160,33 @@ class CiActivity : ComponentActivity() {
                 else -> Unit
             }
             job.cancel()
+        }
+
+        /**
+         * Resource Pack Creator, the "Test in game" path: installs the version (the normal checked
+         * download), makes a pack from its own jar with one texture changed, a string and an item
+         * model, then installs it into the game folder and turns it on.
+         */
+        suspend fun resourcePack(instance: Instance): Instance {
+            val inst = a.games.ensureInstalled(instance, false) { }
+            val jarFile = a.paths.clientJar(inst.versionId)
+            val store = dev.verdant.core.packs.PackStore(File(context.cacheDir, "ci-packs").apply { deleteRecursively() })
+            dev.verdant.core.packs.VanillaJar(jarFile).use { jar ->
+                val format = jar.format ?: error("no pack format in ${jarFile.name}")
+                val p = store.create("Verdant CI pack", "Made by the CI hook", inst.versionId, format)
+                val tex = jar.textures.first { it.startsWith("block") && it.contains("dirt") }
+                val img = dev.verdant.studio.Png.decode(jar.texture(tex)!!)!!
+                for (y in 0 until img.height) for (x in 0 until img.width) img[x, y] = 0xFFE53935.toInt()
+                p.saveTexture(tex, dev.verdant.studio.Png.encode(img), jar.textureMeta(tex))
+                jar.english()?.let { en -> p.saveLang(dev.verdant.core.packs.Lang(en.code, en.legacy, mapOf(en.entries.keys.first() to "Verdant"))) }
+                jar.itemModelParent(true)?.let { parent -> jar.textures.firstOrNull { it.startsWith("item") && it.contains("stick") }?.let { st -> p.saveItemModel("stick", parent, st.removeSuffix(".png")) } }
+                val zip = File(context.cacheDir, "ci-packs/${p.zipName()}")
+                p.export(zip)
+                dev.verdant.core.packs.PackInstaller.install(gameDir(inst), zip, format, enable = true)
+                val opts = File(gameDir(inst), "options.txt").readLines().firstOrNull { it.startsWith("resourcePacks:") }
+                log("PACK format=${format.label} (${format.source}) texture=$tex options: $opts")
+            }
+            return inst
         }
 
         // --------------------------------------------------------------- P6-1 pre-launch checker

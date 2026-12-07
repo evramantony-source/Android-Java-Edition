@@ -40,6 +40,8 @@
     <string name="hub_search_sum">Look up any player\'s skin and cape, or browse public skins.</string>
     <string name="hub_capes">Cape Studio</string>
     <string name="hub_capes_sum">Design a cape and elytra, or switch your official capes.</string>
+    <string name="hub_packs">Resource Pack Creator</string>
+    <string name="hub_packs_sum">Make a resource pack from the game\'s own textures, sounds and strings.</string>
     <string name="playing">Playing</string>
     <string name="tasks">Downloads and tasks</string>
     <string name="manage_accounts">Manage accounts</string>

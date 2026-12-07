@@ -28,6 +28,7 @@ import dev.verdant.core.settings.Feature
 import dev.verdant.feature.skins.SkinStudioScreen
 import dev.verdant.feature.skinsearch.SkinSearchScreen
 import dev.verdant.feature.capes.CapeStudioScreen
+import dev.verdant.feature.resourcepacks.PackCreatorScreen
 import dev.verdant.feature.settings.AboutScreen
 import dev.verdant.feature.settings.SettingsScreen
 import dev.verdant.launcher.BuildConfig
@@ -45,6 +46,7 @@ import kotlinx.serialization.Serializable
 @Serializable data class SkinStudioRoute(val skinId: String? = null)
 @Serializable object SkinSearchRoute
 @Serializable object CapeStudioRoute
+@Serializable object PackCreatorRoute
 @Serializable object EngineTestRoute
 @Serializable data class InstanceRoute(val id: String)
 @Serializable data class InstanceBrowseRoute(val instanceId: String, val type: String, val query: String = "")
@@ -104,6 +106,7 @@ fun VerdantNavHost(vm: MainViewModel, crash: CrashRoute?, onCrashShown: () -> Un
                     StudioTool(Feature.SKINS, R.string.hub_skins, R.string.hub_skins_sum, Icons.Face) { nav.navigate(SkinStudioRoute()) },
                     StudioTool(Feature.SKIN_SEARCH, R.string.hub_search, R.string.hub_search_sum, Icons.Search) { nav.navigate(SkinSearchRoute) },
                     StudioTool(Feature.CAPES, R.string.hub_capes, R.string.hub_capes_sum, Icons.Palette) { nav.navigate(CapeStudioRoute) },
+                    StudioTool(Feature.RESOURCE_PACKS, R.string.hub_packs, R.string.hub_packs_sum, Icons.ResourcePacks) { nav.navigate(PackCreatorRoute) },
                 ))
             }
             composable<SkinStudioRoute> {
@@ -117,6 +120,13 @@ fun VerdantNavHost(vm: MainViewModel, crash: CrashRoute?, onCrashShown: () -> Un
             composable<CapeStudioRoute> {
                 val s by vm.settings.collectAsStateWithLifecycle()
                 FeatureGate(s, Feature.CAPES) { CapeStudioScreen(onBack = { nav.popBackStack() }) }
+            }
+            composable<PackCreatorRoute> {
+                val s by vm.settings.collectAsStateWithLifecycle()
+                FeatureGate(s, Feature.RESOURCE_PACKS) {
+                    // "Test in game": open the test instance and start it, as a home-screen shortcut does.
+                    PackCreatorScreen(onBack = { nav.popBackStack() }, onPlay = { id -> open(id); if (vm.launcher.running.value == null) vm.launcher.launch(id) })
+                }
             }
             composable<SettingsRoute> {
                 SettingsScreen(
