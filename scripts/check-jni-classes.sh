@@ -7,7 +7,7 @@
 set -euo pipefail
 apk="${1:?usage: $0 app.apk}"
 sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
-dexdump="$(ls -d "$sdk"/build-tools/*/dexdump 2>/dev/null | sort -V | tail -1)"
+dexdump="$(ls -d "$sdk"/build-tools/*/dexdump 2>/dev/null | sort -V | tail -1 || true)"
 nm="$(ls "$sdk"/ndk/*/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm 2>/dev/null | sort -V | tail -1 || true)"
 [ -x "$dexdump" ] || { echo "dexdump not found under $sdk/build-tools" >&2; exit 2; }
 
