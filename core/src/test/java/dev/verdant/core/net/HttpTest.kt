@@ -51,6 +51,16 @@ class HttpTest {
         assertEquals(2, a.requestCount)
     }
 
+    @Test fun rateLimitGetsMoreTriesAndHonoursRetryAfter() = runTest {
+        // Four 429s would exhaust the normal three tries; throttling adds more.
+        repeat(4) { a.enqueue(MockResponse.Builder().code(429).addHeader("Retry-After", "1").build()) }
+        a.enqueue(ok())
+        val f = tmp.newFile("r.bin").also { it.delete() }
+        Http.download(listOf(a.url("/r").toString()), f, sha1)
+        assertEquals(5, a.requestCount)
+        assertEquals(sha1, f.sha1())
+    }
+
     @Test fun wrongHashFailsWithVisibleError() = runTest {
         repeat(3) { a.enqueue(ok()) }
         val f = tmp.newFile("w.bin").also { it.delete() }

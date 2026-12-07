@@ -13,7 +13,13 @@ import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.coroutineContext
 
-class HttpException(val code: Int, url: String) : IOException("HTTP $code for $url")
+class HttpException(val code: Int, url: String, val retryAfterSeconds: Long? = null) : IOException("HTTP $code for $url") {
+    /** Rate limited or temporarily unavailable: worth waiting longer before the next try. */
+    val throttled get() = code == 429 || code == 503
+}
+
+/** The Retry-After header in seconds (the date form is ignored), capped at a minute. */
+internal fun retryAfter(r: okhttp3.Response): Long? = r.header("Retry-After")?.trim()?.toLongOrNull()?.coerceIn(0, 60)
 
 /** Thrown after every URL and retry failed; [message] is user-presentable. */
 class DownloadFailedException(message: String, cause: Throwable?) : IOException(message, cause)
@@ -35,7 +41,11 @@ object Http {
     /**
      * Runs [block] for each URL in order, retrying each up to [retries] times with
      * exponential backoff (500 ms, 1 s, 2 s …). HTTP 404 skips straight to the next URL.
+     * HTTP 429 and 503 (rate limited, busy) get [THROTTLE_EXTRA] more tries, waiting the server's
+     * Retry-After or at least 2 s, 4 s, 8 s …: a busy mirror recovers within seconds.
      */
+    const val THROTTLE_EXTRA = 4
+
     suspend fun <T> withFallback(
         urls: List<String>,
         retries: Int = 3,
@@ -45,8 +55,12 @@ object Http {
         var last: Throwable? = null
         for (url in urls) {
             var backoff = 500L
-            for (attempt in 1..retries) {
+            var limit = retries
+            var attempt = 0
+            while (attempt < limit) {
+                attempt++
                 coroutineContext.ensureActive()
+                var wait = backoff
                 try {
                     return block(url)
                 } catch (e: CancellationException) {
@@ -54,11 +68,15 @@ object Http {
                 } catch (e: HttpException) {
                     last = e
                     if (e.code == 404 || e.code == 403) break
+                    if (e.throttled) {
+                        limit = retries + THROTTLE_EXTRA
+                        wait = e.retryAfterSeconds?.let { it * 1000 } ?: maxOf(backoff, 2000L)
+                    }
                 } catch (e: Exception) {
                     last = e
                 }
-                if (attempt < retries) {
-                    delay(backoff); backoff *= 2
+                if (attempt < limit) {
+                    delay(minOf(wait, 60_000L)); backoff = minOf(maxOf(backoff, wait) * 2, 30_000L)
                 }
             }
         }
@@ -70,7 +88,7 @@ object Http {
     suspend fun getString(urls: List<String>): String = withFallback(urls) { url ->
         withContext(Dispatchers.IO) {
             client.newCall(Request.Builder().url(url).header("User-Agent", userAgent).build()).execute().use { r ->
-                if (!r.isSuccessful) throw HttpException(r.code, url)
+                if (!r.isSuccessful) throw HttpException(r.code, url, retryAfter(r))
                 r.body.string()
             }
         }
@@ -94,7 +112,7 @@ object Http {
             val part = File(target.path + ".part")
             val md = MessageDigest.getInstance("SHA-1")
             client.newCall(Request.Builder().url(url).header("User-Agent", userAgent).build()).execute().use { r ->
-                if (!r.isSuccessful) throw HttpException(r.code, url)
+                if (!r.isSuccessful) throw HttpException(r.code, url, retryAfter(r))
                 r.body.byteStream().use { input ->
                     part.outputStream().use { out ->
                         val buf = ByteArray(64 * 1024)
