@@ -4,13 +4,14 @@
   "javaSources": [
     {
       "type": "github-release",
-      "repo": "FCL-Team/Android-OpenJDK-Build",
-      "assetPattern": "(?i)^jre-?{major}[^0-9].*{arch}.*\\.tar\\.xz$"
+      "repo": "AngelAuraMC/angelauramc-openjdk-build",
+      "asset": "jre{major}-android-{arch}.tar.xz"
     },
     {
-      "type": "github-release",
-      "repo": "PojavLauncherTeam/android-openjdk-build-multiarch",
-      "assetPattern": "(?i)^jre-?{major}[^0-9].*{arch}.*\\.tar\\.xz$"
+      "type": "github-files",
+      "repo": "ZalithLauncher/ZalithLauncher2",
+      "ref": "main",
+      "path": "ZalithLauncher/src/main/assets/runtimes/jre-{major}"
     }
   ],
   "vulkan": {

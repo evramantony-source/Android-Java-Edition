@@ -79,7 +79,11 @@ data class LibraryPatch(
 
 @Serializable
 data class JavaSource(
-    /** "url" (one file per Java version and CPU) or "github-release" (search a repository's releases). */
+    /**
+     * "url" (one file per Java version and CPU), "github-release" (search a repository's releases)
+     * or "github-files" (a repository folder with Zalith's split runtime: universal.tar.xz,
+     * bin-<cpu>.tar.xz and version).
+     */
     val type: String,
     /** For "url": the Java major version this file provides. */
     val major: Int? = null,
@@ -97,6 +101,10 @@ data class JavaSource(
      * the Java version; {arch} matches every common spelling of the CPU (arm64 also matches aarch64).
      */
     val assetPattern: String? = null,
+    /** For "github-files": the folder, with {major}, e.g. "ZalithLauncher/src/main/assets/runtimes/jre-{major}". */
+    val path: String? = null,
+    /** For "github-files": branch, tag or commit; "main" when omitted. */
+    val ref: String? = null,
 )
 
 @Serializable

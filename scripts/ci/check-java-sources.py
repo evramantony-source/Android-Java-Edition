@@ -3,8 +3,9 @@
 
 For every Java version in MAJORS and every CPU in ARCHES it resolves each source the same way the
 app does (engine/.../runtime/JavaDownloader.kt: same {major}/{arch} substitution, same CPU
-spellings, newest 30 releases, first matching asset, GitHub's published SHA-256 required), then:
-  - downloads the file and compares its SHA-256 with the published or configured one;
+spellings, newest 30 releases, first matching asset, GitHub's published SHA-256 required; for
+"github-files", the folder's universal.tar.xz and bin-<cpu>.tar.xz with GitHub's git SHA-1), then:
+  - downloads the file(s) and compares each checksum with the published or configured one;
   - opens the .tar.xz and reads its `release` file, which must say that Java version and CPU
     (the app refuses the runtime otherwise).
 
@@ -53,12 +54,14 @@ def releases(repo):
 
 
 def candidate(src, major, arch):
-    """(name, url, sha256, release tag) the app would pick, or None. Raises when the app would refuse it."""
+    """(file names, [(url, algo, hex)], release or ref) the app would pick, or None. Raises when the app would refuse it."""
     t = src.get("type")
     if t == "url":
         if src.get("major") == major and src.get("arch") in (None, arch) and src.get("url") and src.get("sha256"):
-            return os.path.basename(src["url"]), src["url"], src["sha256"].lower(), "-"
+            return os.path.basename(src["url"]), [(src["url"], "sha256", src["sha256"].lower())], "-"
         return None
+    if t == "github-files":
+        return github_files(src, major, arch)
     if t != "github-release":
         return None
     repo = src.get("repo") or ""
@@ -78,34 +81,73 @@ def candidate(src, major, arch):
             digest = a.get("digest") or ""
             if not digest.startswith("sha256:"):
                 raise ValueError(f"{name} in {repo} has no published SHA-256 (the app refuses it)")
-            return name, a["browser_download_url"], digest[7:].lower(), rel.get("tag_name", "?")
+            return name, [(a["browser_download_url"], "sha256", digest[7:].lower())], rel.get("tag_name", "?")
     return None
 
 
-def verify(url, sha, major, arch):
-    """Downloads [url]; returns (ok, detail)."""
-    h = hashlib.sha256()
-    with tempfile.TemporaryFile() as f:
-        with get(url) as r:
-            while True:
-                b = r.read(1 << 20)
-                if not b: break
-                h.update(b); f.write(b)
-        size = f.tell()
-        got = h.hexdigest()
-        if got != sha:
-            return False, f"SHA-256 {got} doesn't match {sha}"
-        f.seek(0)
+def github_files(src, major, arch):
+    repo = src.get("repo") or ""
+    if not REPO.match(repo) or not src.get("path"):
+        return None
+    path = src["path"].replace("{major}", str(major)).replace("{arch}", arch).strip("/")
+    ref = src.get("ref") or "main"
+    try:
+        with get(f"https://api.github.com/repos/{repo}/contents/{path}?ref={ref}", "application/vnd.github+json") as r:
+            listing = json.load(r)
+    except urllib.error.HTTPError as e:
+        if e.code == 404: return None  # no such folder: this source has no Java for this version
+        raise
+    if not isinstance(listing, list):
+        return None
+    files = {o.get("name"): o for o in listing}
+    want = ["universal.tar.xz", f"bin-{arch}.tar.xz"]
+    if any(n not in files or not files[n].get("download_url") or not files[n].get("sha") for n in want):
+        return None
+    return " + ".join(want), [(files[n]["download_url"], "gitsha1", files[n]["sha"]) for n in want], f"{ref} ({path})"
+
+
+def fetch(url, algo, expected):
+    """Downloads [url] into a temporary file; returns (file, size) or raises ValueError on a checksum mismatch."""
+    f = tempfile.TemporaryFile()
+    with get(url) as r:
+        while True:
+            b = r.read(1 << 20)
+            if not b: break
+            f.write(b)
+    size = f.tell()
+    h = hashlib.sha256() if algo == "sha256" else hashlib.sha1(b"blob %d\0" % size)
+    f.seek(0)
+    while True:
+        b = f.read(1 << 20)
+        if not b: break
+        h.update(b)
+    got = h.hexdigest()
+    if got != expected:
+        f.close()
+        raise ValueError(f"{os.path.basename(url)}: {algo} {got} doesn't match {expected}")
+    f.seek(0)
+    return f, size
+
+
+def verify(parts, major, arch):
+    """Downloads every part; returns (ok, detail)."""
+    rel, total = None, 0
+    for url, algo, expected in parts:
         try:
-            with tarfile.open(fileobj=f, mode="r:xz") as tar:
-                rel = None
-                for m in tar:
-                    if m.isfile() and m.name.lstrip("./") == "release":
-                        rel = tar.extractfile(m).read().decode("utf-8", "replace"); break
-        except (tarfile.TarError, lzma.LZMAError, EOFError) as e:
-            return False, f"not a readable .tar.xz: {e}"
-        if rel is None:
-            return False, "no `release` file at the top of the archive (the app can't read its version)"
+            f, size = fetch(url, algo, expected)
+        except ValueError as e:
+            return False, str(e)
+        total += size
+        with f:
+            try:
+                with tarfile.open(fileobj=f, mode="r:xz") as tar:
+                    for m in tar:
+                        if m.isfile() and m.name.lstrip("./") == "release":
+                            rel = tar.extractfile(m).read().decode("utf-8", "replace"); break
+            except (tarfile.TarError, lzma.LZMAError, EOFError) as e:
+                return False, f"{os.path.basename(url)} is not a readable .tar.xz: {e}"
+    if rel is None:
+        return False, "no `release` file at the top of the archive (the app can't read its version)"
         fields = dict((k, v.strip().strip('"')) for k, _, v in (l.partition("=") for l in rel.splitlines()) if k)
         ver, osarch = fields.get("JAVA_VERSION", "?"), fields.get("OS_ARCH", "?")
         vmajor = ver.split(".")[1] if ver.startswith("1.") else re.split(r"[.+_-]", ver)[0]
@@ -113,7 +155,7 @@ def verify(url, sha, major, arch):
             return False, f"archive is Java {ver}, not {major}"
         if osarch not in RELEASE_ARCH[arch]:
             return False, f"archive is for {osarch}, not {arch}"
-        return True, f"Java {ver}, {osarch}, {size // (1 << 20)} MB"
+        return True, f"Java {ver}, {osarch}, {total // (1 << 20)} MB, checksum{'s' if len(parts) > 1 else ''} OK"
 
 
 def inventory(repos):
@@ -168,15 +210,16 @@ def main():
                 if c is None:
                     rows.append(dict(major=major, arch=arch, source=label, ok=None, detail="no file for this Java and CPU"))
                     continue
-                name, url, sha, tag = c
+                name, parts, tag = c
                 used.add(i)
                 try:
-                    ok, detail = verify(url, sha, major, arch)
+                    ok, detail = verify(parts, major, arch)
                 except (urllib.error.URLError, OSError) as e:
                     ok, detail = False, f"download failed: {e}"
-                rows.append(dict(major=major, arch=arch, source=label, ok=ok, release=tag, asset=name, url=url, sha256=sha, detail=detail))
+                rows.append(dict(major=major, arch=arch, source=label, ok=ok, release=tag, asset=name,
+                                 files=[dict(url=u, algo=a, hash=h) for u, a, h in parts], detail=detail))
                 if ok: working[(major, arch)] += 1
-                else: errors.append(f"Java {major} {arch} from {label} ({url}): {detail}")
+                else: errors.append(f"Java {major} {arch} from {label} ({parts[0][0]}): {detail}")
             n = working[(major, arch)]
             if n == 0:
                 errors.append(f"Java {major} {arch}: no source has a working file")
@@ -188,7 +231,7 @@ def main():
             continue
         major, arch = src.get("major"), src.get("arch") or "arm64"
         try:
-            ok, detail = verify(src["url"], (src.get("sha256") or "").lower(), major, arch)
+            ok, detail = verify([(src["url"], "sha256", (src.get("sha256") or "").lower())], major, arch)
         except (urllib.error.URLError, OSError) as e:
             ok, detail = False, f"download failed: {e}"
         rows.append(dict(major=major, arch=arch, source=src["url"], ok=ok, detail=detail))

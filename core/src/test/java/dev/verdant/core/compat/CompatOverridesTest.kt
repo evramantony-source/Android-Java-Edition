@@ -17,6 +17,15 @@ class CompatOverridesTest {
         assertEquals("1.2", f.vulkan?.minApi)
     }
 
+    @Test fun bundledJavaSourcesHaveAFallback() {
+        val sources = CompatJson.parse(File("../compat/overrides.json").readText()).javaSources
+        assertTrue("at least two Java download sources", sources.size >= 2)
+        val files = sources.first { it.type == "github-files" }
+        assertEquals("main", files.ref)
+        assertTrue(files.path!!.contains("{major}"))
+        sources.filter { it.type == "github-release" }.forEach { assertTrue(it.asset != null || it.assetPattern != null) }
+    }
+
     @Test fun unknownFieldsAndBrokenRulesAreSkipped() {
         val warnings = mutableListOf<String>()
         ParseWarnings.listener = { warnings += it }
