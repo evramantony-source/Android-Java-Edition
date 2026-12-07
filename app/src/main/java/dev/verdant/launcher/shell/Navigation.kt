@@ -24,6 +24,8 @@ import dev.verdant.feature.instances.CreateInstanceSheet
 import dev.verdant.feature.instances.HomeScreen
 import dev.verdant.feature.instances.InstanceScreen
 import dev.verdant.feature.instances.LibraryScreen
+import dev.verdant.core.settings.Feature
+import dev.verdant.feature.skins.SkinStudioScreen
 import dev.verdant.feature.settings.AboutScreen
 import dev.verdant.feature.settings.SettingsScreen
 import dev.verdant.launcher.BuildConfig
@@ -37,6 +39,8 @@ import kotlinx.serialization.Serializable
 @Serializable object BrowseRoute
 @Serializable object AccountsRoute
 @Serializable object SettingsRoute
+@Serializable object StudioRoute
+@Serializable data class SkinStudioRoute(val skinId: String? = null)
 @Serializable object EngineTestRoute
 @Serializable data class InstanceRoute(val id: String)
 @Serializable data class InstanceBrowseRoute(val instanceId: String, val type: String, val query: String = "")
@@ -47,6 +51,7 @@ private val TOP = listOf(
     TopDestination(HomeRoute, R.string.nav_home, Icons.Home),
     TopDestination(LibraryRoute, R.string.nav_library, Icons.Library),
     TopDestination(BrowseRoute, R.string.nav_browse, Icons.Browse),
+    TopDestination(StudioRoute, R.string.nav_studio, Icons.Palette),
     TopDestination(AccountsRoute, R.string.nav_accounts, Icons.Person),
     TopDestination(SettingsRoute, R.string.nav_settings, Icons.Settings),
 )
@@ -89,6 +94,16 @@ fun VerdantNavHost(vm: MainViewModel, crash: CrashRoute?, onCrashShown: () -> Un
             composable<InstanceBrowseRoute> { BrowseScreen(onOpenProject = ::project, onBack = { nav.popBackStack() }) }
             composable<ProjectRoute> { ProjectScreen(onBack = { nav.popBackStack() }) }
             composable<AccountsRoute> { AccountsScreen() }
+            composable<StudioRoute> {
+                val s by vm.settings.collectAsStateWithLifecycle()
+                StudioHub(s, listOf(
+                    StudioTool(Feature.SKINS, R.string.hub_skins, R.string.hub_skins_sum, Icons.Face) { nav.navigate(SkinStudioRoute()) },
+                ))
+            }
+            composable<SkinStudioRoute> {
+                val s by vm.settings.collectAsStateWithLifecycle()
+                FeatureGate(s, Feature.SKINS) { SkinStudioScreen(onBack = { nav.popBackStack() }) }
+            }
             composable<SettingsRoute> {
                 SettingsScreen(
                     about = { back -> AboutScreen(BuildConfig.APP_NAME, BuildConfig.VERSION_NAME, BuildConfig.GIT_SHA, back) },

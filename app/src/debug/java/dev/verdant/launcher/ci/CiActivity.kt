@@ -115,6 +115,7 @@ class CiActivity : ComponentActivity() {
                 "backup" -> backup()
                 "updates" -> updates()
                 "shortcuts" -> shortcuts()
+                "studio" -> studio()
                 else -> result(scenario, false, "unknown scenario")
             }
         }
@@ -285,6 +286,33 @@ class CiActivity : ComponentActivity() {
             val after = ShortcutManagerCompat.getDynamicShortcuts(context).map { it.id }
             check("shortcuts-deleted", InstanceShortcuts.id(inst.id) !in after, "dynamic shortcuts after delete: $after")
             result("shortcuts", true, "all checks passed (pinning needs the home screen's prompt; see TEST_REPORT)")
+        }
+
+        // --------------------------------------------------------------- Minecraft home: studio tools
+
+        suspend fun studio() {
+            // Skin Studio: PNG round trip through Android's codec, editing, the 3D renderer, the library, applying.
+            val l = dev.verdant.studio.TextureLayout.skin(false)
+            val e = dev.verdant.studio.TextureEditor(dev.verdant.studio.SkinTools.template(dev.verdant.studio.SkinTools.TEMPLATES[1], false), l)
+            e.color = 0xFFFF0000.toInt(); e.mirror = true; e.apply(44, 20)
+            val png = dev.verdant.studio.Png.encode(e.image)
+            val back = dev.verdant.studio.Png.decode(png)
+            check("skins-png", back == e.image && back!![39, 52] == 0xFFFF0000.toInt(), "PNG round trip keeps every pixel, mirror painted the left arm")
+            val bmp = dev.verdant.studio.renderModel(dev.verdant.studio.PlayerModel.parts(false), listOf(e.image), 200, 250)
+            val drawn = (0 until 200 step 4).sumOf { x -> (0 until 250 step 4).count { y -> (bmp.getPixel(x, y) ushr 24) != 0 } }
+            check("skins-3d", drawn > 300, "3D model drew $drawn sampled pixels")
+            val lib = dev.verdant.studio.SkinLibrary(File(context.cacheDir, "ci-skins").apply { deleteRecursively() })
+            val entry = lib.save(png, "CI skin", false)
+            check("skins-library", lib.png(entry.id)?.contentEquals(png) == true && lib.all().size == 1, "saved and read back")
+            val accId = account()
+            a.accounts.setSkin(accId, png.inputStream(), slim = false)
+            val applied = a.accounts.get(accId)?.skinPath?.let { File(it) }
+            check("skins-apply-offline", applied?.isFile == true && dev.verdant.studio.Png.decode(applied.readBytes()) == e.image, "offline account skin file: ${applied?.path}")
+            // Mojang lookup is an outside service: a failure is reported, not fatal.
+            runCatching { dev.verdant.core.auth.MojangPlayerApi().lookup("Notch") }
+                .onSuccess { p -> log(if (p?.skinUrl != null) "INFO skins-mojang-lookup ok ${p.name} ${p.uuid}" else "WARN skins-mojang-lookup no skin: $p") }
+                .onFailure { log("WARN skins-mojang-lookup ${it.message}") }
+            result("studio", true, "all checks passed")
         }
 
         /** A light vanilla version that the P6 scenarios use; downloads are not needed for them. */

@@ -52,6 +52,7 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarOutline
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.Tune
@@ -120,6 +121,7 @@ object Icons {
     val AddHome = M.Rounded.AddHome
     val Game = M.Rounded.SportsEsports
     val Star = M.Rounded.Star
+    val StarOutline = M.Rounded.StarOutline
     val Stop = M.Rounded.Stop
     val Storage = M.Rounded.Storage
     val Tune = M.Rounded.Tune

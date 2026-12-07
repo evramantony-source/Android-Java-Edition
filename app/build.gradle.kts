@@ -195,6 +195,8 @@ dependencies {
     implementation(project(":feature-controls"))
     implementation(project(":feature-settings"))
     implementation(project(":feature-diagnostics"))
+    implementation(project(":feature-skins"))
+    implementation(project(":studio-kit"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)

@@ -63,6 +63,7 @@ import dev.verdant.ui.theme.Accent
 import dev.verdant.ui.util.AppLocale
 import dev.verdant.ui.util.Folders
 import dev.verdant.ui.util.Share
+import dev.verdant.core.settings.Feature
 import dev.verdant.ui.util.DeviceInfo
 import dev.verdant.ui.util.findActivity
 
@@ -73,6 +74,7 @@ private enum class Section(val title: Int, val summary: Int, val icon: ImageVect
     JAVA(R.string.s_java, R.string.s_java_sum, Icons.Memory),
     DOWNLOADS(R.string.s_downloads, R.string.s_downloads_sum, Icons.Download),
     DIAGNOSTICS(R.string.s_diagnostics, R.string.s_diagnostics_sum, Icons.Bug),
+    FEATURES(R.string.s_features, R.string.s_features_sum, Icons.Tune),
     ABOUT(R.string.s_about, R.string.s_about_sum, Icons.Info),
 }
 
@@ -110,11 +112,40 @@ fun SettingsScreen(
                 Section.JAVA -> JavaRuntimes(vm)
                 Section.DOWNLOADS -> Downloads(vm)
                 Section.DIAGNOSTICS -> Diagnostics(vm, onEngineTest)
+                Section.FEATURES -> Features(vm)
                 Section.ABOUT, Section.CONTROLS -> Unit
             }
         }
     }
 }
+
+/** One switch per optional feature; none of them is needed to launch the game. */
+@Composable
+private fun Features(vm: SettingsViewModel) {
+    val s by vm.settings.collectAsStateWithLifecycle()
+    Text(stringResource(R.string.features_intro), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 8.dp))
+    Card {
+        FEATURE_LABELS.forEach { (f, title, summary) ->
+            SwitchRow(stringResource(title), Feature.enabled(s, f), { on ->
+                vm.update { it.copy(disabledFeatures = if (on) it.disabledFeatures - f.id else it.disabledFeatures + f.id) }
+            }, summary = stringResource(summary))
+        }
+    }
+}
+
+private val FEATURE_LABELS = listOf(
+    Triple(Feature.SKINS, R.string.f_skins, R.string.f_skins_sum),
+    Triple(Feature.SKIN_SEARCH, R.string.f_skin_search, R.string.f_skin_search_sum),
+    Triple(Feature.CAPES, R.string.f_capes, R.string.f_capes_sum),
+    Triple(Feature.RESOURCE_PACKS, R.string.f_packs, R.string.f_packs_sum),
+    Triple(Feature.WORLDS, R.string.f_worlds, R.string.f_worlds_sum),
+    Triple(Feature.SERVERS, R.string.f_servers, R.string.f_servers_sum),
+    Triple(Feature.SCREENSHOTS, R.string.f_screenshots, R.string.f_screenshots_sum),
+    Triple(Feature.STATS, R.string.f_stats, R.string.f_stats_sum),
+    Triple(Feature.NEWS, R.string.f_news, R.string.f_news_sum),
+    Triple(Feature.WIDGETS, R.string.f_widgets, R.string.f_widgets_sum),
+    Triple(Feature.SEEDS, R.string.f_seeds, R.string.f_seeds_sum),
+)
 
 @Composable
 private fun Card(content: @Composable () -> Unit) = VerdantCard(Modifier.fillMaxWidth().padding(vertical = 6.dp)) { Column { content() } }

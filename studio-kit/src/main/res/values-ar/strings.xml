@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="studio_pencil">قلم</string>
+    <string name="studio_eraser">ممحاة</string>
+    <string name="studio_fill">تعبئة</string>
+    <string name="studio_picker">التقاط لون</string>
+    <string name="studio_mirror">انعكاس</string>
+    <string name="studio_undo">تراجع</string>
+    <string name="studio_redo">إعادة</string>
+    <string name="studio_layer_base">الطبقة الأساسية</string>
+    <string name="studio_layer_overlay">الطبقة الخارجية</string>
+    <string name="studio_colour">اللون</string>
+    <string name="studio_colour_title">اختر لونًا</string>
+    <string name="studio_hue">التدرّج</string>
+    <string name="studio_saturation">التشبّع</string>
+    <string name="studio_brightness">السطوع</string>
+    <string name="studio_hex">ست عشري (#RRGGBB)</string>
+    <string name="studio_done">تم</string>
+    <string name="studio_recent">الأخيرة</string>
+    <string name="studio_view_2d">مسطّح</string>
+    <string name="studio_view_3d">ثلاثي الأبعاد</string>
+    <string name="studio_still">ثابت</string>
+    <string name="studio_walk">مشي</string>
+    <string name="studio_run">ركض</string>
+    <string name="studio_show_overlay">إظهار الطبقة الخارجية</string>
+    <string name="studio_model_hint">اسحب للتدوير، وقرّب بإصبعين للتكبير.</string>
+    <string name="studio_paint_hint">إصبع واحد للرسم، وإصبعان للتدوير والتكبير.</string>
+</resources>

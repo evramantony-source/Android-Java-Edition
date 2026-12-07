@@ -1,0 +1,33 @@
+# Verdant Launcher — user guide
+
+Short how-tos for the "Minecraft home" tools. Every tool here is optional: **Settings → Features**
+turns each one on or off, and none of them is needed to start the game.
+
+## Skin Studio
+
+**Studio tab → Skin Studio.**
+
+- **See your skin in 3D.** Drag to turn the model, pinch to zoom. Pick **Walk** or **Run** to see it
+  move, and **Classic arms** / **Slim arms** for the Steve or Alex model. Switch **Outer layer
+  visible** off to see the skin under the hat, jacket, sleeves and trousers.
+- **Paint.** Choose **Flat** to paint on the 64×64 skin picture, or stay in **3D** and turn on
+  **Paint on the model** to paint straight onto the player (one finger paints, two fingers turn
+  and zoom). Tools: pencil, eraser, fill (fills one face), pick colour, and **Mirror**, which paints
+  the left and right sides together. **Base layer** / **Outer layer** picks which layer you paint.
+  Undo and redo keep the last 100 steps. Tap the big colour square for any colour (sliders or a
+  #hex code); recent colours appear first in the palette.
+- **Start quickly.** **Templates** gives a blank base or a ready-made outfit; **Randomize** makes a
+  new look each tap.
+- **Import.** **Import → From a player name** loads any Java Edition player's current skin
+  (Mojang's official lookup). **From a PNG file** opens a skin from your phone; old 64×32 skins are
+  converted the way Minecraft converts them, and HD skins are scaled to 64×64.
+- **Save and export.** **Save to library** keeps the skin (give it a name first); **Save as a copy**
+  keeps the old one too; **Export PNG** writes the file wherever you choose.
+- **Wear it.** **Apply to an account**:
+  - offline accounts: the skin shows in your own game only;
+  - Microsoft accounts: uploaded to Minecraft, so everyone sees it on servers;
+  - authlib-injector accounts: uploaded to that account's skin server (some servers only allow
+    changes on their website; the launcher says so).
+- **Library tab.** Search by name or tag, filter by tag or **Favourites**, star a skin, and use
+  the ⋮ menu to open, apply, rename, tag or delete it. **Recently applied** lists which skin went to
+  which account, and when.

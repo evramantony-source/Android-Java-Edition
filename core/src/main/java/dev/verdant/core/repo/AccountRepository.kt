@@ -165,6 +165,19 @@ class AccountRepository @Inject constructor(
         profiles.uploadSkin(microsoftAccount(id).accessToken, bytes, slim)
     }
 
+    /**
+     * Uploads a skin or cape ([type] "skin" / "cape") to an authlib-injector account's server.
+     * The token is refreshed first when the server no longer accepts it.
+     */
+    suspend fun uploadAuthlibTexture(id: String, type: String, png: ByteArray, slim: Boolean) = withContext(Dispatchers.IO) {
+        val acc = get(id) ?: throw LoginException("This account no longer exists.", null)
+        if (acc.type != AccountType.AUTHLIB_INJECTOR) throw LoginException("Only authlib-injector accounts use a skin server.", null)
+        val (w, h) = Skins.pngSize(png) ?: throw LoginException("That file isn't a PNG image.", null)
+        if (type == "skin" && (w != 64 || (h != 64 && h != 32))) throw LoginException("Skins must be 64×64 or 64×32 pixels (this one is ${w}×$h).", null)
+        if (type == "cape" && !Skins.isCapeSize(w, h)) throw LoginException("Capes must be 64×32 pixels or an HD multiple (this one is ${w}×$h).", null)
+        yggdrasil.uploadTexture(ensureFresh(acc, allowOffline = false), type, png, slim)
+    }
+
     /** Shows one of the account's capes, or hides it when [capeId] is null. */
     suspend fun setMicrosoftCape(id: String, capeId: String?) = profiles.setCape(microsoftAccount(id).accessToken, capeId)
 

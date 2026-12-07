@@ -1,5 +1,8 @@
 package dev.verdant.core.auth
 
+import dev.verdant.core.net.call
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.MediaType.Companion.toMediaType
 import dev.verdant.core.model.Account
 import dev.verdant.core.model.AccountType
 import dev.verdant.core.net.Http
@@ -118,6 +121,39 @@ class YggdrasilAuth {
         }
         val obj = json.parseToJsonElement(r.body).jsonObject
         return obj["accessToken"]!!.jsonPrimitive.content to obj["selectedProfile"]?.let { json.decodeFromJsonElement(Profile.serializer(), it) }
+    }
+
+    /**
+     * Uploads a skin or cape ([type] "skin" or "cape") through the authlib-injector texture API
+     * (PUT {api}/api/user/profile/{uuid}/{type}). Not every server allows uploads from launchers;
+     * those that don't are reported plainly.
+     */
+    suspend fun uploadTexture(account: Account, type: String, png: ByteArray, slim: Boolean) {
+        require(type == "skin" || type == "cape")
+        val body = okhttp3.MultipartBody.Builder().setType(okhttp3.MultipartBody.FORM)
+            .apply { if (type == "skin") addFormDataPart("model", if (slim) "slim" else "") }
+            .addFormDataPart("file", "$type.png", png.toRequestBody("image/png".toMediaType()))
+            .build()
+        textureResult(Http.call("PUT", textureUrl(account, type), body, mapOf("Authorization" to "Bearer ${account.accessToken}")), account, type)
+    }
+
+    /** Removes the account's skin or cape on its server. */
+    suspend fun clearTexture(account: Account, type: String) {
+        require(type == "skin" || type == "cape")
+        textureResult(Http.call("DELETE", textureUrl(account, type), null, mapOf("Authorization" to "Bearer ${account.accessToken}")), account, type)
+    }
+
+    private fun textureUrl(account: Account, type: String) = "${account.authServerUrl}api/user/profile/${account.uuid.replace("-", "")}/$type"
+
+    private fun textureResult(r: HttpResult, account: Account, type: String) {
+        if (r.ok || r.code == 204) return
+        val where = account.authServerName ?: "This server"
+        throw when (r.code) {
+            401 -> LoginException("$where didn't accept this account's sign-in.", "Remove the account and sign in again.", sessionExpired = true)
+            403, 404, 405, 501 -> LoginException("$where doesn't let launchers change the $type.", "Change it on the server's website instead.")
+            400 -> LoginException("$where refused the $type: ${runCatching { json.parseToJsonElement(r.body).jsonObject["errorMessage"]?.jsonPrimitive?.contentOrNull }.getOrNull() ?: "the image was rejected"}.", "Check the image size and try again.")
+            else -> LoginException("Couldn't change the $type on $where (HTTP ${r.code}).", "Try again later.")
+        }
     }
 
     companion object {

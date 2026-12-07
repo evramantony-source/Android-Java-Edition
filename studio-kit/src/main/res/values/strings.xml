@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="studio_pencil">Pencil</string>
+    <string name="studio_eraser">Eraser</string>
+    <string name="studio_fill">Fill</string>
+    <string name="studio_picker">Pick colour</string>
+    <string name="studio_mirror">Mirror</string>
+    <string name="studio_undo">Undo</string>
+    <string name="studio_redo">Redo</string>
+    <string name="studio_layer_base">Base layer</string>
+    <string name="studio_layer_overlay">Outer layer</string>
+    <string name="studio_colour">Colour</string>
+    <string name="studio_colour_title">Choose a colour</string>
+    <string name="studio_hue">Hue</string>
+    <string name="studio_saturation">Saturation</string>
+    <string name="studio_brightness">Brightness</string>
+    <string name="studio_hex">Hex (#RRGGBB)</string>
+    <string name="studio_done">Done</string>
+    <string name="studio_recent">Recent</string>
+    <string name="studio_view_2d">Flat</string>
+    <string name="studio_view_3d">3D</string>
+    <string name="studio_still">Still</string>
+    <string name="studio_walk">Walk</string>
+    <string name="studio_run">Run</string>
+    <string name="studio_show_overlay">Outer layer visible</string>
+    <string name="studio_model_hint">Drag to turn, pinch to zoom.</string>
+    <string name="studio_paint_hint">One finger paints, two fingers turn and zoom.</string>
+</resources>

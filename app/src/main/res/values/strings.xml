@@ -29,6 +29,13 @@
     <string name="nav_browse">Browse</string>
     <string name="nav_accounts">Accounts</string>
     <string name="nav_settings">Settings</string>
+    <string name="nav_studio">Studio</string>
+    <string name="studio_hub_title">Studio</string>
+    <string name="studio_hub_body">Make skins, capes and resource packs, and find other players\' skins.</string>
+    <string name="studio_none">Every studio tool is turned off. Turn them on in Settings → Features.</string>
+    <string name="feature_off">This feature is turned off. Turn it on in Settings → Features.</string>
+    <string name="hub_skins">Skin Studio</string>
+    <string name="hub_skins_sum">Draw a skin in 2D or on the 3D model, then wear it.</string>
     <string name="playing">Playing</string>
     <string name="tasks">Downloads and tasks</string>
     <string name="manage_accounts">Manage accounts</string>

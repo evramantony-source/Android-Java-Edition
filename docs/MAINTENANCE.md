@@ -371,3 +371,17 @@ Nothing that fails on GitHub changes the app on your phone. Only an APK you inst
   so you hear about engine updates and failures.
 - Keep the repository **public**: public repositories get unlimited free Actions minutes and the
   hardware acceleration the emulator tests need.
+
+## 8. Outside services used by the home features
+
+None of these is needed to start the game. If one stops working, only the feature that uses it is
+affected; the fix is in the file named.
+
+| Feature | Service | If it stops working |
+|---|---|---|
+| Skin Studio: import from a player name | `api.mojang.com` (name → UUID), `sessionserver.mojang.com` (UUID → skin), `textures.minecraft.net` (images) | The import shows Mojang's error. If Mojang moves an endpoint, change the URLs in `core/.../auth/MojangPlayerApi.kt` (the class takes them as constructor arguments; the tests use a mock server). Import from a PNG file keeps working. |
+| Skin Studio: apply to a Microsoft account | `api.minecraftservices.com/minecraft/profile/skins` | Same code as the Accounts wardrobe: `core/.../auth/MinecraftProfileApi.kt`. Offline and authlib-injector accounts are unaffected. |
+| Skin Studio: apply to an authlib-injector account | That account's own server (`{api}/api/user/profile/{uuid}/skin`) | Servers decide whether launchers may upload; a refusal is shown as "doesn't let launchers change the skin". Nothing to fix in the launcher. |
+
+The weekly **Launch test** coverage run (Saturdays) also checks every Minecraft version still
+launches; its "Version support table" job summary lists each version's result.

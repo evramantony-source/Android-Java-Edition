@@ -96,6 +96,20 @@ object Http {
 
     suspend fun getString(url: String) = getString(listOf(url))
 
+    /** Downloads a small file into memory (skins, icons), refusing anything over [maxBytes]. */
+    suspend fun getBytes(url: String, maxBytes: Long = 4L shl 20): ByteArray = withFallback(listOf(url)) { u ->
+        withContext(Dispatchers.IO) {
+            client.newCall(Request.Builder().url(u).header("User-Agent", userAgent).build()).execute().use { r ->
+                if (!r.isSuccessful) throw HttpException(r.code, u, retryAfter(r))
+                val len = r.body.contentLength()
+                if (len > maxBytes) throw IOException("${u.substringAfterLast('/')} is too large ($len bytes)")
+                val bytes = r.body.byteStream().use { it.readNBytesCompat(maxBytes + 1) }
+                if (bytes.size > maxBytes) throw IOException("${u.substringAfterLast('/')} is too large")
+                bytes
+            }
+        }
+    }
+
     /**
      * Downloads to [target] atomically through a ".part" file. If [sha1] is given the result
      * must match, otherwise the attempt fails and is retried.
@@ -140,6 +154,18 @@ object Http {
             if (!part.renameTo(target)) throw IOException("Cannot move ${part.name} into place")
         }
     }
+}
+
+private fun java.io.InputStream.readNBytesCompat(limit: Long): ByteArray {
+    val out = java.io.ByteArrayOutputStream()
+    val buf = ByteArray(16 * 1024)
+    var total = 0L
+    while (total < limit) {
+        val n = read(buf, 0, minOf(buf.size.toLong(), limit - total).toInt())
+        if (n < 0) break
+        out.write(buf, 0, n); total += n
+    }
+    return out.toByteArray()
 }
 
 fun ByteArray.toHex(): String = joinToString("") { "%02x".format(it) }

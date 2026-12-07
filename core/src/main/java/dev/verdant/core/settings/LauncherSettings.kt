@@ -40,4 +40,6 @@ data class LauncherSettings(
     val libraryGrid: Boolean = true,
     /** First-run device auto-tuning has run (it never overrides settings changed by hand). */
     val autoTuned: Boolean = false,
+    /** Ids of optional features (see [Feature]) the user turned off. */
+    val disabledFeatures: Set<String> = emptySet(),
 )
