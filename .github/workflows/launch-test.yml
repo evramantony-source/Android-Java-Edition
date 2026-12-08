@@ -41,7 +41,7 @@ on:
       - "app/src/debug/**"
 
 concurrency:
-  group: launch-test-${{ inputs.ref || github.ref }}-${{ (inputs.coverage || github.event.schedule == '41 2 * * 6') && 'coverage' || 'standard' }}
+  group: launch-test-${{ inputs.ref || github.ref }}-${{ (inputs.coverage || github.event.schedule == '41 2 * * 6') && 'coverage' || 'standard' }}-${{ inputs.versions }}-${{ inputs.renderer }}
   cancel-in-progress: true
 
 permissions:
