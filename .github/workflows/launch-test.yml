@@ -16,6 +16,14 @@ on:
         description: Test every Minecraft version (about two hours)
         type: boolean
         default: false
+      versions:
+        description: Instead of the standard rows, launch these versions (comma-separated)
+        type: string
+        default: ""
+      renderer:
+        description: Renderer for those rows (name or id, e.g. GL4ES); empty = the launcher's choice
+        type: string
+        default: ""
   schedule:
     - cron: "17 4 * * 1" # Mondays 04:17 UTC: the standard rows
     - cron: "41 2 * * 6" # Saturdays 02:41 UTC: every version
@@ -48,6 +56,8 @@ jobs:
       coverage: ${{ steps.pick.outputs.coverage }}
     env:
       COVERAGE: ${{ (inputs.coverage || github.event.schedule == '41 2 * * 6') && 'true' || 'false' }}
+      VERSIONS: ${{ inputs.versions }}
+      RENDERER: ${{ inputs.renderer }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -60,6 +70,12 @@ jobs:
             echo "$m" > manifest.json
             matrix=$(python3 scripts/ci/version-matrix.py manifest.json)
             echo "Coverage run: $(jq '.include | length' <<<"$matrix") rows"
+            echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ -n "$VERSIONS" ]; then
+            matrix=$(jq -nc --arg v "$VERSIONS" --arg r "$RENDERER" '{include: [$v | split(",")[] | gsub("^ +| +$"; "") | select(length > 0) |
+              {name: (. + (if $r != "" then " (" + $r + ")" else "" end)), version: ., loader: "vanilla", api: "opengl", gpu: "swiftshader_indirect", limit: "", timeout: 30, renderer: $r}]}')
             echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -191,7 +207,7 @@ jobs:
           # pipe checksum is off there: with swangle it aborted the emulator on a texture upload.
           emulator-options: -no-snapshot-save ${{ matrix.gpu != 'swiftshader_indirect' && '-no-snapshot-load -feature GLESDynamicVersion,-GLPipeChecksum' || '' }} -no-window -gpu ${{ matrix.gpu }} -no-boot-anim -camera-back none
           disable-animations: true
-          script: LIMIT="${{ matrix.limit }}" API="${{ matrix.api }}" PACK="${{ matrix.pack }}" SEED="${{ matrix.seed }}" scripts/ci/emulator-run.sh "$(ls apk/*.apk | head -1)" out ${{ matrix.timeout || 45 }} launch --es version "${{ matrix.version }}" --es loader "${{ matrix.loader }}" --es api "${{ matrix.api }}"
+          script: LIMIT="${{ matrix.limit }}" API="${{ matrix.api }}" PACK="${{ matrix.pack }}" SEED="${{ matrix.seed }}" RENDERER="${{ matrix.renderer }}" scripts/ci/emulator-run.sh "$(ls apk/*.apk | head -1)" out ${{ matrix.timeout || 45 }} launch --es version "${{ matrix.version }}" --es loader "${{ matrix.loader }}" --es api "${{ matrix.api }}"
       - name: Upload artifacts
         if: always()
         uses: actions/upload-artifact@v4

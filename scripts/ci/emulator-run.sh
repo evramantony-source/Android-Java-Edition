@@ -16,6 +16,8 @@
 # With PACK set, the CI hook first makes a resource pack from the version's jar and turns it on
 # (the Resource Pack Creator's "Test in game" path); the row then also needs latest.log to show
 # the game loaded "Verdant CI pack".
+# RENDERER (environment): a renderer id or name for the instance (else the launcher's choice).
+#
 # Versions before 1.7 write no logs/latest.log. For those the row passes with status "screen" when
 # the game process has run for two minutes, the game's output (launcher_latest.log) shows no crash,
 # and a screenshot shows a drawn screen in the middle of the display (scripts/ci/screen-check.py).
@@ -44,7 +46,7 @@ adb logcat -v threadtime > "$OUT/logcat.txt" 2>&1 &
 LOGCAT_PID=$!
 
 # An empty extra value would be dropped by the shell, so PACK is only passed when set.
-adb shell am start -W -n "$PKG/dev.verdant.launcher.ci.CiActivity" --es scenario "$SCENARIO" "$@" ${PACK:+--es pack "$PACK"} ${SEED:+--es seed "$SEED"} 2>&1 | tee -a "$OUT/runner.txt"
+adb shell am start -W -n "$PKG/dev.verdant.launcher.ci.CiActivity" --es scenario "$SCENARIO" "$@" ${PACK:+--es pack "$PACK"} ${SEED:+--es seed "$SEED"} ${RENDERER:+--es renderer "$RENDERER"} 2>&1 | tee -a "$OUT/runner.txt"
 # A rejected start (bad arguments, missing activity) would otherwise wait out the whole timeout.
 if grep -qE "^(Error|Exception occurred)" "$OUT/runner.txt"; then
   log "The test activity did not start"; echo "STATUS: start-failed" >> "$OUT/runner.txt"
@@ -135,6 +137,9 @@ while [ "$(date +%s)" -lt "$deadline" ]; do
       status=pass
       first=$latest
       sleep 20
+      # Information only: the log line proves the game got there, not that the emulator showed it.
+      timeout 30 adb exec-out screencap -p > "$OUT/screen-check.png" 2>/dev/null || true
+      log "Screen check (information only): $(python3 "$(dirname "$0")/screen-check.py" "$OUT/screen-check.png")"
       # PACK rows: the pack the CI hook made must be among the packs the game loaded.
       if [ -n "${PACK:-}" ]; then
         # The game logs its pack list before the sound engine starts, so the read that saw the
