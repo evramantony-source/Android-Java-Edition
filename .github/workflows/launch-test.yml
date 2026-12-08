@@ -75,7 +75,9 @@ jobs:
           fi
           if [ -n "$VERSIONS" ]; then
             matrix=$(jq -nc --arg v "$VERSIONS" --arg r "$RENDERER" '{include: [$v | split(",")[] | gsub("^ +| +$"; "") | select(length > 0) |
-              {name: (. + (if $r != "" then " (" + $r + ")" else "" end)), version: ., loader: "vanilla", api: "opengl", gpu: "swiftshader_indirect", limit: "", timeout: 30, renderer: $r}]}')
+              ((test("^[0-9]+\\.") and (split(".")[0] | tonumber) >= 26) as $new |
+              {name: (. + (if $r != "" then " (" + $r + ")" else "" end) + (if $new then " (to renderer)" else "" end)), version: ., loader: "vanilla", api: "opengl",
+               gpu: (if $new then "swangle_indirect" else "swiftshader_indirect" end), limit: (if $new then "renderer" else "" end), timeout: (if $new then 45 else 30 end), renderer: $r})]}')
             echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
             exit 0
           fi

@@ -94,7 +94,7 @@ why_not=""
 limit_reached() { # $1 = latest.log text, $2 = crash report text
   [ "$LIMIT" = renderer ] || return 1
   echo "$1" | grep -q "Using graphics backend" || { why_not="the game never created its graphics backend"; return 1; }
-  echo "$1" | grep -qE "$GPU_LIMIT_RE" || { why_not="no known emulator GPU limit in latest.log"; return 1; }
+  echo "$1" | grep -qE "$GPU_LIMIT_RE" || [ "$froze" = 1 ] || { why_not="no known emulator GPU limit in latest.log"; return 1; }
   # The Graphics API chosen for the row must have reached the game's options.txt.
   if [ -n "$API" ] && ! timeout 30 adb shell "cat '$gd/logs/launcher_latest.log' 2>/dev/null" | grep -q "Graphics API: $API; options.txt preferredGraphicsBackend:\"$API\""; then why_not="options.txt didn't get the row's Graphics API ($API)"; return 1; fi
   if [ "$API" = vulkan ] && ! echo "$1" | grep -q "from FeatureSet \[Minecraft base required\]"; then why_not="the game didn't try its Vulkan renderer"; return 1; fi
@@ -103,11 +103,24 @@ limit_reached() { # $1 = latest.log text, $2 = crash report text
   return 0
 }
 limit_pass() {
-  log "Reached the renderer; stopped at the emulator's GPU limit: $(echo "$1" | grep -oE "$GPU_LIMIT_RE" | sort -u | tr '\n' ';')"
+  log "Reached the renderer; stopped at the emulator's GPU limit: $( { echo "$1" | grep -oE "$GPU_LIMIT_RE"; [ "$froze" = 1 ] && echo "unimplemented OpenGL ES call, then no progress"; } | sort -u | tr '\n' ';')"
   echo "::warning title=Emulator GPU limit::$(basename "$OUT"): the game started (Java, arguments, LWJGL, window) but the emulator's GPU can't draw this version. Title screen not checked; see docs/TEST_REPORT.md."
   status=renderer
 }
 limit_seen_at=0
+# 26.2 on ANGLE: the emulator's EGL reports "called unimplemented OpenGL ES API" while the game
+# loads its resources, then the game stops (no error, no crash, latest.log no longer grows). That
+# counts as the GPU limit only after five minutes without a new log line.
+froze=0; log_size=0; log_still_since=0
+frozen_at_limit() { # $1 = latest.log text
+  [ "$LIMIT" = renderer ] || return 1
+  local n=${#1}
+  if [ "$n" != "$log_size" ]; then log_size=$n; log_still_since=$(date +%s); return 1; fi
+  [ $(( $(date +%s) - log_still_since )) -ge 300 ] || return 1
+  echo "$1" | grep -q "Reloading ResourceManager" || return 1
+  grep -q "called unimplemented OpenGL ES API" "$OUT/logcat.txt" || return 1
+  froze=1
+}
 
 deadline=$(( $(date +%s) + TIMEOUT_MIN * 60 ))
 seen_game=0; game_seen_at=0; status=""; lost=0
@@ -200,6 +213,10 @@ while [ "$(date +%s)" -lt "$deadline" ]; do
     fi
     # Without a crash the game may sit on a black screen after the shader errors: give it two
     # minutes to reach the title screen anyway, then accept the GPU limit.
+    if [ -n "$latest" ] && frozen_at_limit "$latest" && limit_reached "$latest" ""; then
+      log "The game stopped logging for five minutes after the emulator's EGL reported an unimplemented OpenGL ES call"
+      limit_pass "$latest"; break
+    fi
     if limit_reached "$latest" ""; then
       [ "$limit_seen_at" = 0 ] && limit_seen_at=$(date +%s)
       if [ $(( $(date +%s) - limit_seen_at )) -ge 120 ]; then limit_pass "$latest"; break; fi
