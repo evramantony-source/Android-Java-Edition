@@ -89,9 +89,12 @@ that the game runs on a real phone:
   problems.
 - **The arm64 build is not tested.** The emulator runs the x86_64 libraries and Java. The arm64
   JREs and renderer libraries that phones use are never loaded in CI.
-- **Renderers are not tested.** On x86_64 the emulator rows use MobileGlues, over SwiftShader or
-  ANGLE. Krypton Wrapper, Zink, Freedreno, Turnip, Panfrost and
-  renderer plugins need real hardware.
+- **Only three renderers are tested, and only on the emulator's x86_64 build.** The rows use the
+  launcher's recommended renderer: MobileGlues from 1.17 on, Krypton Wrapper before (D-105). A
+  comparison run on 1.7.10, 1.8.9, 1.12.2 and 1.16.5 showed MobileGlues reaching the title screen
+  by the log but leaving the screen blank, while Krypton Wrapper and GL4ES drew it. Rows that pass
+  by the log now also record whether the screenshot was drawn. Zink, Freedreno, Turnip, Panfrost
+  and renderer plugins need real hardware.
 - **26.x drawing is not tested, on OpenGL or Vulkan** ("(to renderer)" rows above). Whether a phone's
   driver offers OpenGL ES 3.2, or Vulkan 1.2 with dynamic rendering and push descriptors, only shows
   on the phone (Settings → Graphics compatibility).
