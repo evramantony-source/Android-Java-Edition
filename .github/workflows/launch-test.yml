@@ -228,7 +228,8 @@ jobs:
           st=$(cat out/status.txt 2>/dev/null || echo "not run")
           detail=$(grep -E "Title screen reached|No latest.log|GPU limit|Crash report|crash|Launcher reported|process ended|Timed out|stopped responding|install failed" out/runner.txt 2>/dev/null | tail -1 | sed 's/^\[[0-9:]*\] //' | cut -c1-180)
           desc=$(grep -m1 "^  Description:" out/runner.txt 2>/dev/null | sed 's/^ *//' | cut -c1-120)
-          jq -n --arg index "$INDEX" --arg name "$NAME" --arg version "$VERSION" --arg loader "$LOADER" --arg status "$st" --arg detail "$detail${desc:+ ($desc)}" '{$index,$name,$version,$loader,$status,$detail}' > status/row.json
+          screen=$(grep -oE "Screen check \(information only\): [a-z]+" out/runner.txt 2>/dev/null | tail -1 | awk '{print $NF}')
+          jq -n --arg index "$INDEX" --arg name "$NAME" --arg version "$VERSION" --arg loader "$LOADER" --arg status "$st" --arg detail "$detail${desc:+ ($desc)}" --arg screen "$screen" '{$index,$name,$version,$loader,$status,$detail,$screen}' > status/row.json
       - name: Upload the result for the support table
         if: always() && needs.versions.outputs.coverage == 'true'
         uses: actions/upload-artifact@v4

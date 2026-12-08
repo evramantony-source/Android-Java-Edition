@@ -24,14 +24,22 @@ def main(folder):
     rows.sort(key=lambda r: int(r.get("index", 0)))
     count = Counter(r["status"] for r in rows)
     ok = count["pass"] + count["screen"]
+    # Rows that passed by their log line also record whether the emulator showed a drawn screen.
+    blank = sum(1 for r in rows if r["status"] == "pass" and r.get("screen") == "blank")
     print(f"**{ok} of {len(rows)} rows reached the game's screen**"
           f" ({count['pass']} title screen by log, {count['screen']} by screenshot),"
           f" {count['renderer']} stopped at the emulator's GPU limit,"
-          f" {len(rows) - ok - count['renderer']} failed.\n")
+          f" {len(rows) - ok - count['renderer']} failed.")
+    if blank:
+        print(f"\n{blank} of the title-screen rows showed a blank screen on the emulator when it was checked"
+              " (the game got there by its log; the emulator's GPU didn't show it).")
+    print()
     print("| Version | Loader | Result | Detail |")
     print("|---|---|---|---|")
     for r in rows:
         label = LABEL.get(r["status"], "❌ " + r["status"])
+        if r["status"] == "pass" and r.get("screen"):
+            label += ", screen drawn" if r["screen"] == "drawn" else ", emulator screen blank"
         detail = r.get("detail", "").replace("|", "/")
         # Feature rows (a resource pack turned on, a seed world opened) name what they add.
         name = r.get("name", "")
