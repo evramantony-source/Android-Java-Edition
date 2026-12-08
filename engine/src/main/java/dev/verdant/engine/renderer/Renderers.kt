@@ -104,16 +104,27 @@ object Renderers {
     private fun gpuVendorHint(): String = (Build.HARDWARE + " " + Build.BOARD + " " + (if (Build.VERSION.SDK_INT >= 31) Build.SOC_MODEL else "")).lowercase()
 
     /**
-     * Device-based recommendation with fallback chain. MobileGlues is the most compatible
-     * modern choice; Krypton Wrapper is the safe default; GL4ES for very old versions.
+     * Minecraft 21w10a (the 1.17 snapshots) moved from the old fixed-function OpenGL to the
+     * OpenGL 3.2 core profile. Versions before it are drawn by Krypton Wrapper first (D-105).
      */
-    fun recommend(mcVersion: String): List<Renderer> {
-        val chain = buildList {
-            add(MobileGlues)
-            add(KryptonWrapper)
-            if (gpuVendorHint().let { it.contains("qcom") || it.contains("sm") || it.contains("kona") || it.contains("lahaina") }) add(KopperZink)
-            add(GL4ES)
-        }
-        return chain.filter { isInstalled(it) && supports(it, mcVersion) }.ifEmpty { available() }
+    const val CORE_PROFILE_SINCE = "2021-03-10T15:24:38+00:00"
+
+    /** True if [mcVersion] is known to use the old fixed-function OpenGL; unknown versions count as new. */
+    fun legacyGl(mcVersion: String): Boolean = GameVersions.releasedBefore(mcVersion, CORE_PROFILE_SINCE)
+
+    /**
+     * Device-based recommendation with fallback chain. MobileGlues is the most compatible
+     * modern choice (OpenGL 3.2+ core profile, 1.17 on). Versions before that use the old
+     * fixed-function OpenGL, which Krypton Wrapper (NG-GL4ES) translates: in the emulator launch
+     * test MobileGlues ran 1.7.10–1.16.5 but left the screen blank, while Krypton Wrapper drew
+     * their title screens (D-105). GL4ES stays as the last fallback.
+     */
+    fun recommend(mcVersion: String): List<Renderer> = order(legacyGl(mcVersion), gpuVendorHint())
+        .filter { isInstalled(it) && supports(it, mcVersion) }.ifEmpty { available() }
+
+    internal fun order(legacy: Boolean, gpu: String): List<Renderer> = buildList {
+        if (legacy) { add(KryptonWrapper); add(MobileGlues) } else { add(MobileGlues); add(KryptonWrapper) }
+        if (gpu.contains("qcom") || gpu.contains("sm") || gpu.contains("kona") || gpu.contains("lahaina")) add(KopperZink)
+        add(GL4ES)
     }
 }
