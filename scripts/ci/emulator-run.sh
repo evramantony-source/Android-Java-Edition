@@ -43,7 +43,13 @@ adb logcat -c
 adb logcat -v threadtime > "$OUT/logcat.txt" 2>&1 &
 LOGCAT_PID=$!
 
-adb shell am start -W -n "$PKG/dev.verdant.launcher.ci.CiActivity" --es scenario "$SCENARIO" "$@" | tee -a "$OUT/runner.txt"
+# An empty extra value would be dropped by the shell, so PACK is only passed when set.
+adb shell am start -W -n "$PKG/dev.verdant.launcher.ci.CiActivity" --es scenario "$SCENARIO" "$@" ${PACK:+--es pack "$PACK"} 2>&1 | tee -a "$OUT/runner.txt"
+# A rejected start (bad arguments, missing activity) would otherwise wait out the whole timeout.
+if grep -qE "^(Error|Exception occurred)" "$OUT/runner.txt"; then
+  log "The test activity did not start"; echo "STATUS: start-failed" >> "$OUT/runner.txt"
+  kill "${LOGCAT_PID:-0}" 2>/dev/null; exit 1
+fi
 
 ci_lines() { grep -a " VerdantCI: " "$OUT/logcat.txt" | sed 's/.* VerdantCI: //'; }
 gamedir() { ci_lines | sed -n 's/^GAMEDIR //p' | tail -1 | tr -d '\r'; }
