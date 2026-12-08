@@ -6,8 +6,8 @@ Used by scripts/ci/emulator-run.sh for versions whose logs carry no title-screen
 the screen is measured: a title screen (dirt or panorama background, buttons, logo) fills it with
 texture, so many neighbouring pixels differ, while a game that never drew stays black or one flat
 colour with only a cursor or button edge in it. Calibrated on CI screenshots: title screens gave
-0.043 (1.6.4, few buttons) to 0.126 (1.20.1) of neighbouring pixels differing and 87-174 colours;
-a black screen 0.003 and 3; a stuck red/black screen 0.019 and 46.
+0.043 (1.6.4, few buttons) to 0.126 (1.20.1) of neighbouring pixels differing and 16 (b1.7.3's
+dirt background) to 174 colours; a black screen 0.003 and 3; a stuck red/black screen 0.019 and 46.
 
 Prints "drawn <edges> <colours> <share>" or "blank ..." and exits 0 when drawn, 1 when not,
 2 when the file isn't a PNG it can read. No third-party modules: plain zlib PNG decoding.
@@ -20,7 +20,7 @@ import zlib
 from collections import Counter
 
 MIN_EDGES = 0.03      # share of horizontally neighbouring pixels whose brightness differs by >12
-MIN_COLOURS = 64      # distinct 4-bit-per-channel colours in the middle of the screen
+MIN_COLOURS = 16      # distinct 4-bit-per-channel colours in the middle of the screen
 MAX_TOP_SHARE = 0.70  # the most common colour may cover at most this share of the middle
 
 
