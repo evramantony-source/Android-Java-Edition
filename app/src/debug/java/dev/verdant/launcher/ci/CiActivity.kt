@@ -139,6 +139,12 @@ class CiActivity : ComponentActivity() {
             log("GAMEDIR ${gameDir(inst).absolutePath}")
             log("INSTANCE ${inst.id} ${inst.mcVersion} ${inst.loader} ${inst.loaderVersion ?: ""} api=$api")
             if (e.getString("pack") == "1") inst = resourcePack(inst)
+            // Seeds: a world made from a saved seed, opened straight away (quick play).
+            val join = if (e.getString("seed") == "1") {
+                val world = dev.verdant.core.home.Worlds.createSeedWorld(gameDir(inst), "Verdant CI seed", dev.verdant.core.home.Worlds.parseSeed("verdant"), 0)
+                log("SEED world ${world.name} seed=${dev.verdant.core.home.Worlds.parseSeed("verdant")}")
+                dev.verdant.core.launch.QuickJoin(world = world.name)
+            } else null
             var last = ""
             val job = scope.launch {
                 a.launcher.state.collect { s ->
@@ -152,7 +158,7 @@ class CiActivity : ComponentActivity() {
                     if (line != last) { last = line; log(line) }
                 }
             }
-            a.launcher.launch(inst.id, acc, skipChecks = true)
+            a.launcher.launch(inst.id, acc, skipChecks = true, join = join)
             val end = a.launcher.state.first { it is LaunchState.Started || it is LaunchState.Failed }
             when (end) {
                 is LaunchState.Started -> result("launch", true, "game process started (title screen is checked from latest.log)")
@@ -356,6 +362,21 @@ class CiActivity : ComponentActivity() {
                 val img = dev.verdant.studio.Png.decode(dev.verdant.core.auth.MojangPlayerApi().texture(first.imageUrl))?.let { dev.verdant.studio.SkinTools.normalize(it) }
                 "${page.skins.size} skins, first ${first.uuid} decodes=${img != null}"
             }.onSuccess { log("INFO skin-search-gallery $it") }.onFailure { log("WARN skin-search-gallery ${it.message}") }
+            // Worlds and Seeds on the device's own storage: a seed world, read back, zipped and restored.
+            val home = File(context.cacheDir, "ci-home").apply { deleteRecursively(); mkdirs() }
+            val seed = dev.verdant.core.home.Worlds.parseSeed("verdant")
+            val world = dev.verdant.core.home.Worlds.createSeedWorld(home, "CI world", seed, 1)
+            val details = dev.verdant.core.home.Worlds.details(world)
+            check("worlds-seed", details.seed == seed && details.info.gameMode == 1, "seed ${details.seed} (wanted $seed), mode ${details.info.gameMode}")
+            val backup = dev.verdant.core.home.Worlds.backup(world, File(home, "backups"))
+            val restored = dev.verdant.core.home.Worlds.restore(backup, home)
+            check("worlds-backup", restored != world && dev.verdant.core.home.Worlds.details(restored).seed == seed, "restored ${restored.name}")
+            // Minecraft news: Mojang's launcher feeds, an outside service, so reported, not fatal.
+            runCatching { dev.verdant.core.home.MinecraftNews().patchNotes().let { "${it.size} patch notes, newest ${it.firstOrNull()?.version}" } }
+                .onSuccess { log("INFO news-feed $it") }.onFailure { log("WARN news-feed ${it.message}") }
+            // Widgets: picking the favourites and the skin of the day (no home screen on the emulator).
+            dev.verdant.feature.widgets.HomeWidgets.updateAll(context)
+            log("INFO widgets updateAll ok")
             result("studio", true, "all checks passed")
         }
 

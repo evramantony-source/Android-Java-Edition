@@ -127,13 +127,20 @@ class CreateInstanceViewModel @Inject constructor(
         _ui.update { it.copy(loading = true, error = null) }
         try {
             val c = catalog.load()
-            _ui.update { it.copy(loading = false, catalog = c, version = it.version.ifBlank { c.latestRelease }) }
+            _ui.update { u ->
+                // A preset version (from News) shows its kind too, so a snapshot is in the list.
+                val kinds = c.find(u.version)?.kind?.let { u.kinds + it } ?: u.kinds
+                u.copy(loading = false, catalog = c, version = u.version.ifBlank { c.latestRelease }, kinds = kinds)
+            }
         } catch (e: CancellationException) { throw e } catch (e: Exception) {
             _ui.update { it.copy(loading = false, error = e.message ?: e.toString()) }
         }
     }
 
     fun setName(n: String) = _ui.update { it.copy(name = n.take(64)) }
+
+    /** Starts the sheet on [v] (the News screen's "Create instance"). */
+    fun preset(v: String) = _ui.update { u -> u.copy(version = v, kinds = u.catalog?.find(v)?.kind?.let { u.kinds + it } ?: u.kinds) }
     fun setVersion(v: String) { _ui.update { it.copy(version = v) }; loadLoaders() }
     fun toggleKind(k: VersionCatalog.Kind) = _ui.update { u ->
         val next = if (k in u.kinds) u.kinds - k else u.kinds + k
@@ -192,8 +199,9 @@ class CreateInstanceViewModel @Inject constructor(
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CreateInstanceSheet(onDismiss: () -> Unit, onCreated: (String) -> Unit, vm: CreateInstanceViewModel = hiltViewModel()) {
+fun CreateInstanceSheet(onDismiss: () -> Unit, onCreated: (String) -> Unit, version: String? = null, vm: CreateInstanceViewModel = hiltViewModel()) {
     val ui by vm.ui.collectAsStateWithLifecycle()
+    LaunchedEffect(version) { version?.let(vm::preset) }
     LaunchedEffect(ui.created) { ui.created?.let(onCreated) }
     val pickIcon = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { vm.setIcon(it) }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {

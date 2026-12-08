@@ -219,6 +219,8 @@ class LaunchCoordinator @Inject constructor(
                         dev.verdant.core.home.LaunchHistory(java.io.File(paths.root, "home"))
                             .add(dev.verdant.core.home.LaunchRecord(System.currentTimeMillis(), id, instance.name, instance.mcVersion, instance.loader.name))
                     }
+                    // "Continue playing" widget; also never allowed to disturb a launch.
+                    scope.launch { runCatching { dev.verdant.feature.widgets.HomeWidgets.updateAll(context) } }
                 }
             }
         } catch (e: CancellationException) {

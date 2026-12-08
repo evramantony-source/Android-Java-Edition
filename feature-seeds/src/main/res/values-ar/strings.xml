@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="seeds_title">البذور</string>
+    <string name="seeds_add">إضافة بذرة</string>
+    <string name="seeds_edit">تعديل البذرة</string>
+    <string name="seeds_empty">لا توجد بذور محفوظة</string>
+    <string name="seeds_empty_body">احفظ البذور التي تعجبك مع ملاحظة، ثم أنشئ منها عالمًا جديدًا في أي نسخة.</string>
+    <string name="seeds_value">الرقم: %1$d</string>
+    <string name="seeds_for_version">لإصدار %1$s</string>
+    <string name="seeds_copy">نسخ البذرة</string>
+    <string name="seeds_delete">حذف البذرة</string>
+    <string name="seeds_delete_body">حذف البذرة %1$s من قائمتك؟ تبقى العوالم المصنوعة منها.</string>
+    <string name="seeds_cancel">إلغاء</string>
+    <string name="seeds_save">حفظ</string>
+    <string name="seeds_seed">البذرة</string>
+    <string name="seeds_seed_hint">رقم أو أي نص، كما في اللعبة. اتركها فارغة لبذرة عشوائية.</string>
+    <string name="seeds_note">ملاحظة</string>
+    <string name="seeds_version">إصدار ماينكرافت (اختياري)</string>
+    <string name="seeds_create_world">إنشاء عالم بهذه البذرة</string>
+    <string name="seeds_pick_instance">إنشاء العالم في أي نسخة؟</string>
+    <string name="seeds_new_world_in">عالم جديد في %1$s</string>
+    <string name="seeds_world_name">اسم العالم</string>
+    <string name="seeds_survival">البقاء</string>
+    <string name="seeds_creative">الإبداع</string>
+    <string name="seeds_adventure">المغامرة</string>
+    <string name="seeds_hardcore">الصعب جدًا</string>
+    <string name="seeds_new_world_note">تبني اللعبة العالم من البذرة أول مرة تفتحه. قد تعطي البذرة نفسها عالمًا مختلفًا في إصدار مختلف من ماينكرافت.</string>
+    <string name="seeds_create_play">إنشاء ولعب</string>
+    <string name="seeds_create_only">إنشاء فقط</string>
+    <string name="seeds_created">أُنشئ العالم %1$s في %2$s.</string>
+    <string name="seeds_failed">حدث خطأ: %1$s</string>
+</resources>

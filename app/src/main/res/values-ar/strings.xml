@@ -29,10 +29,10 @@
     <string name="nav_browse">تصفح</string>
     <string name="nav_accounts">الحسابات</string>
     <string name="nav_settings">الإعدادات</string>
-    <string name="nav_studio">الاستوديو</string>
-    <string name="studio_hub_title">الاستوديو</string>
-    <string name="studio_hub_body">اصنع السكنات والعباءات وحزم الموارد، وابحث عن سكنات اللاعبين الآخرين.</string>
-    <string name="studio_none">كل أدوات الاستوديو متوقفة. شغّلها من الإعدادات ← الميزات.</string>
+    <string name="nav_studio">المركز</string>
+    <string name="studio_hub_title">مركز ماينكرافت</string>
+    <string name="studio_hub_body">اصنع السكنات والعباءات والحزم، وابحث عن اللاعبين، واجمع عوالمك وخوادمك ولقطات شاشتك في مكان واحد.</string>
+    <string name="studio_none">كل أدوات المركز متوقفة. شغّلها من الإعدادات ← الميزات.</string>
     <string name="feature_off">هذه الميزة متوقفة. شغّلها من الإعدادات ← الميزات.</string>
     <string name="hub_skins">استوديو السكنات</string>
     <string name="hub_skins_sum">ارسم سكنًا بشكل مسطّح أو على المجسّم ثلاثي الأبعاد، ثم ارتدِه.</string>
@@ -93,4 +93,20 @@
     <string name="check_play_anyway">العب على أي حال</string>
     <string name="shortcut_missing">لم تعد هذه النسخة موجودة.</string>
     <string name="work_running">جارٍ تنزيل ملفات اللعبة</string>
+    <string name="hub_create">إنشاء</string>
+    <string name="hub_play">اللعب والاستكشاف</string>
+    <string name="hub_worlds">العوالم</string>
+    <string name="hub_worlds_sum">كل عالم في كل نسخة: التفاصيل والخريطة والنسخ الاحتياطية والنسخ والمشاركة.</string>
+    <string name="hub_seeds">البذور</string>
+    <string name="hub_seeds_sum">احفظ البذور مع ملاحظات وأنشئ منها عالمًا جديدًا.</string>
+    <string name="hub_servers">الخوادم</string>
+    <string name="hub_servers_sum">الحالة المباشرة لخوادمك، وانضم إلى أحدها بلمسة.</string>
+    <string name="hub_shots">لقطات الشاشة</string>
+    <string name="hub_shots_sum">كل لقطات الشاشة من كل النسخ: عرض ومشاركة وتعيين كخلفية.</string>
+    <string name="hub_stats">إحصاءات اللعب</string>
+    <string name="hub_stats_sum">وقت اللعب ومرات التشغيل وأكثر الإصدارات لعبًا.</string>
+    <string name="hub_news">أخبار ماينكرافت</string>
+    <string name="hub_news_sum">الإصدارات الجديدة وأخبار Java Edition من Mojang.</string>
+    <string name="hub_widgets">الأدوات</string>
+    <string name="hub_widgets_sum">متابعة اللعب والتشغيل السريع وسكن اليوم على شاشتك الرئيسية.</string>
 </resources>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="stats_title">إحصاءات اللعب</string>
+    <string name="stats_refresh">تحديث</string>
+    <string name="stats_empty">لم تلعب بعد</string>
+    <string name="stats_empty_body">يظهر هنا وقت اللعب وعدد مرات التشغيل وأكثر الإصدارات لعبًا بعد أول لعبة.</string>
+    <string name="stats_total">إجمالي وقت اللعب</string>
+    <string name="stats_launches">مرات التشغيل</string>
+    <string name="stats_launches_30d">%1$d في آخر 30 يومًا</string>
+    <string name="stats_most_version">أكثر إصدار لعبًا</string>
+    <string name="stats_last_played">آخر لعب</string>
+    <string name="stats_per_instance">حسب النسخة</string>
+    <string name="stats_per_version">حسب إصدار ماينكرافت</string>
+    <string name="stats_history">سجل التشغيل</string>
+    <string name="stats_note">يُحسب وقت اللعب من بدء اللعبة حتى إغلاقها. يبدأ سجل التشغيل من هذا الإصدار من Verdant.</string>
+</resources>

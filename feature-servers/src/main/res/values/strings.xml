@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="servers_title">Servers</string>
+    <string name="servers_refresh">Ping again</string>
+    <string name="servers_add">Add a server</string>
+    <string name="servers_import">Import from an instance</string>
+    <string name="servers_import_from">Import the in-game server list of which instance?</string>
+    <string name="servers_imported">Added %1$d server(s) from %2$s.</string>
+    <string name="servers_failed">Something went wrong: %1$s</string>
+    <string name="servers_empty">No saved servers</string>
+    <string name="servers_empty_body">Add a server to see who\'s online and join it in one tap.</string>
+    <string name="servers_join_with">Join with which instance?</string>
+    <string name="servers_join_note">Pick an instance with a Minecraft version the server accepts. Verdant remembers it for this server.</string>
+    <string name="servers_delete">Remove server</string>
+    <string name="servers_delete_body">Remove %1$s from this list?</string>
+    <string name="servers_cancel">Cancel</string>
+    <string name="servers_pinging">Pinging…</string>
+    <string name="servers_status">%1$d/%2$d online · %3$d ms · %4$s</string>
+    <string name="servers_offline">Can\'t reach the server: %1$s</string>
+    <string name="servers_join">Join</string>
+    <string name="servers_edit">Edit</string>
+    <string name="servers_name">Name</string>
+    <string name="servers_address">Address</string>
+    <string name="servers_instance">Instance to join with</string>
+    <string name="servers_ask">Ask each time</string>
+    <string name="servers_srv_note">Type the address with its port if it isn\'t 25565 (host:port). Addresses that need an SRV record may not answer the ping, but can still be joined.</string>
+    <string name="servers_save">Save</string>
+</resources>

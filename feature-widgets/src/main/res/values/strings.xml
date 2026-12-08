@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widgets_title">Home screen widgets</string>
+    <string name="widgets_body">Add Verdant widgets to your home screen. They read the same instances and skins as the app and start games the same way.</string>
+    <string name="widgets_continue">Continue playing</string>
+    <string name="widgets_continue_desc">The instance you played last. Tap it to start the game.</string>
+    <string name="widgets_favorites">Quick launch</string>
+    <string name="widgets_favorites_desc">Your pinned instances (or the most played), each one tap away.</string>
+    <string name="widgets_skin">Skin of the day</string>
+    <string name="widgets_skin_desc">A different skin from your library each day. Tap it to open it in Skin Studio.</string>
+    <string name="widgets_add">Add to home screen</string>
+    <string name="widgets_pin_unsupported">Your home screen can\'t add widgets from apps. Long-press the home screen, choose Widgets and find Verdant.</string>
+    <string name="widgets_off">Widgets are turned off in Verdant\'s settings.</string>
+    <string name="widgets_nothing_yet">Play an instance and it shows up here.</string>
+    <string name="widgets_play">Play</string>
+    <string name="widgets_pin_hint">Pin instances in Verdant to see them here.</string>
+    <string name="widgets_no_skins">Save skins in Skin Studio to see them here.</string>
+</resources>

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widgets_title">أدوات الشاشة الرئيسية</string>
+    <string name="widgets_body">أضف أدوات Verdant إلى شاشتك الرئيسية. تقرأ النسخ والسكنات نفسها التي في التطبيق وتشغّل الألعاب بالطريقة نفسها.</string>
+    <string name="widgets_continue">متابعة اللعب</string>
+    <string name="widgets_continue_desc">آخر نسخة لعبتها. اضغطها لتشغيل اللعبة.</string>
+    <string name="widgets_favorites">تشغيل سريع</string>
+    <string name="widgets_favorites_desc">نسخك المثبّتة (أو الأكثر لعبًا)، كل واحدة على بُعد لمسة.</string>
+    <string name="widgets_skin">سكن اليوم</string>
+    <string name="widgets_skin_desc">سكن مختلف من مكتبتك كل يوم. اضغطه لفتحه في استوديو السكنات.</string>
+    <string name="widgets_add">إضافة إلى الشاشة الرئيسية</string>
+    <string name="widgets_pin_unsupported">لا تسمح شاشتك الرئيسية بإضافة أدوات من التطبيقات. اضغط مطولًا على الشاشة الرئيسية، واختر الأدوات وابحث عن Verdant.</string>
+    <string name="widgets_off">الأدوات متوقفة في إعدادات Verdant.</string>
+    <string name="widgets_nothing_yet">العب بنسخة وستظهر هنا.</string>
+    <string name="widgets_play">لعب</string>
+    <string name="widgets_pin_hint">ثبّت نسخًا في Verdant لتراها هنا.</string>
+    <string name="widgets_no_skins">احفظ سكنات في استوديو السكنات لتراها هنا.</string>
+</resources>

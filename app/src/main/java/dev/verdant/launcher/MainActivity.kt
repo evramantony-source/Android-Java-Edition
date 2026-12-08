@@ -7,6 +7,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -38,6 +40,8 @@ class MainActivity : ComponentActivity() {
     private val crash = mutableStateOf<CrashRoute?>(null)
     /** Instance a home-screen shortcut asked to start. */
     private val shortcut = mutableStateOf<String?>(null)
+    /** Skin the skin-of-the-day widget asked to open. */
+    private val skin = mutableStateOf<String?>(null)
 
     override fun attachBaseContext(newBase: Context) = super.attachBaseContext(AppLocale.wrap(newBase))
 
@@ -62,7 +66,7 @@ class MainActivity : ComponentActivity() {
             VerdantTheme(mode, dynamicColor = settings?.dynamicColor == true, accent = Accent.of(settings?.accent)) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     settings?.backgroundImage?.let { BackgroundImage(it, settings?.backgroundOpacity ?: 35, settings?.backgroundBlur ?: 0) }
-                    VerdantNavHost(vm, crash.value, onCrashShown = { crash.value = null }, shortcut = shortcut.value, onShortcutHandled = { shortcut.value = null })
+                    VerdantNavHost(vm, crash.value, onCrashShown = { crash.value = null }, shortcut = shortcut.value, onShortcutHandled = { shortcut.value = null }, skin = skin.value, onSkinHandled = { skin.value = null })
                 }
             }
         }
@@ -74,12 +78,19 @@ class MainActivity : ComponentActivity() {
         readShortcut(intent)
     }
 
+    override fun onStop() {
+        super.onStop()
+        // Widgets pick up pins, renames and new skins made in the app.
+        lifecycleScope.launch { dev.verdant.feature.widgets.HomeWidgets.updateAll(applicationContext) }
+    }
+
     override fun onResume() {
         super.onResume()
         vm.launcher.refreshRunning()
     }
 
     private fun readShortcut(intent: Intent) {
+        dev.verdant.feature.widgets.HomeWidgets.skinFrom(intent)?.let { id -> intent.action = Intent.ACTION_MAIN; skin.value = id; return }
         val id = dev.verdant.ui.util.InstanceShortcuts.instanceFrom(intent) ?: return
         intent.action = Intent.ACTION_MAIN
         shortcut.value = id

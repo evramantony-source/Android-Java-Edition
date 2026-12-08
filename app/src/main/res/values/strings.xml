@@ -29,10 +29,10 @@
     <string name="nav_browse">Browse</string>
     <string name="nav_accounts">Accounts</string>
     <string name="nav_settings">Settings</string>
-    <string name="nav_studio">Studio</string>
-    <string name="studio_hub_title">Studio</string>
-    <string name="studio_hub_body">Make skins, capes and resource packs, and find other players\' skins.</string>
-    <string name="studio_none">Every studio tool is turned off. Turn them on in Settings → Features.</string>
+    <string name="nav_studio">Hub</string>
+    <string name="studio_hub_title">Minecraft hub</string>
+    <string name="studio_hub_body">Create skins, capes and packs; find players; and keep your worlds, servers and screenshots in one place.</string>
+    <string name="studio_none">Every hub tool is turned off. Turn them on in Settings → Features.</string>
     <string name="feature_off">This feature is turned off. Turn it on in Settings → Features.</string>
     <string name="hub_skins">Skin Studio</string>
     <string name="hub_skins_sum">Draw a skin in 2D or on the 3D model, then wear it.</string>
@@ -93,4 +93,20 @@
     <string name="check_play_anyway">Play anyway</string>
     <string name="shortcut_missing">This instance no longer exists.</string>
     <string name="work_running">Downloading game files</string>
+    <string name="hub_create">Create</string>
+    <string name="hub_play">Play &amp; explore</string>
+    <string name="hub_worlds">Worlds</string>
+    <string name="hub_worlds_sum">Every world in every instance: details, map, backups, copy and share.</string>
+    <string name="hub_seeds">Seeds</string>
+    <string name="hub_seeds_sum">Save seeds with notes and make a new world from one.</string>
+    <string name="hub_servers">Servers</string>
+    <string name="hub_servers_sum">Live status of your servers, and join one in a tap.</string>
+    <string name="hub_shots">Screenshots</string>
+    <string name="hub_shots_sum">All screenshots from all instances: view, share, set as background.</string>
+    <string name="hub_stats">Play stats</string>
+    <string name="hub_stats_sum">Play time, launches and your most played versions.</string>
+    <string name="hub_news">Minecraft news</string>
+    <string name="hub_news_sum">New versions and Java Edition news from Mojang.</string>
+    <string name="hub_widgets">Widgets</string>
+    <string name="hub_widgets_sum">Continue playing, quick launch and skin of the day on your home screen.</string>
 </resources>

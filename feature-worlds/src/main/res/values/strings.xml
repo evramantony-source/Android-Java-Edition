@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="worlds_title">Worlds</string>
+    <string name="worlds_import">Import a world (.zip)</string>
+    <string name="worlds_refresh">Refresh</string>
+    <string name="worlds_import_to">Import into which instance?</string>
+    <string name="worlds_empty">No worlds yet</string>
+    <string name="worlds_empty_body">Worlds you create in any instance appear here. You can also import a world .zip.</string>
+    <string name="worlds_all">All</string>
+    <string name="worlds_mode">Game mode</string>
+    <string name="worlds_mode_survival">Survival</string>
+    <string name="worlds_mode_creative">Creative</string>
+    <string name="worlds_mode_adventure">Adventure</string>
+    <string name="worlds_mode_spectator">Spectator</string>
+    <string name="worlds_mode_hardcore">Hardcore</string>
+    <string name="worlds_mode_unknown">Unknown mode</string>
+    <string name="worlds_seed">Seed</string>
+    <string name="worlds_copy_seed">Copy seed</string>
+    <string name="worlds_save_seed">Save seed</string>
+    <string name="worlds_seed_saved">Seed saved to Seeds.</string>
+    <string name="worlds_play_time">Play time</string>
+    <string name="worlds_unknown">Unknown</string>
+    <string name="worlds_size">Size on disk</string>
+    <string name="worlds_version">Last opened in</string>
+    <string name="worlds_last_played">Last played</string>
+    <string name="worlds_play">Play this world</string>
+    <string name="worlds_play_note">Minecraft 1.20 and newer open straight into the world; older versions start at the title screen.</string>
+    <string name="worlds_map">Map</string>
+    <string name="worlds_backup">Back up</string>
+    <string name="worlds_restore">Restore</string>
+    <string name="worlds_copy_to">Copy to instance</string>
+    <string name="worlds_export">Export</string>
+    <string name="worlds_backups_count">%1$d backup(s) saved.</string>
+    <string name="worlds_restore_note">A backup is restored as a new copy next to the world; nothing is overwritten.</string>
+    <string name="worlds_restore_this">Restore</string>
+    <string name="worlds_delete_backup">Delete backup</string>
+    <string name="worlds_close">Close</string>
+    <string name="worlds_map_empty">No explored area to show yet. Play the world first.</string>
+    <string name="worlds_map_note">Top-down view of the blocks around the spawn point, read from the world\'s region files.</string>
+    <string name="worlds_backed_up">Backed up %1$s.</string>
+    <string name="worlds_restored">Restored as %1$s.</string>
+    <string name="worlds_same_folder">That instance shares this world\'s folder already.</string>
+    <string name="worlds_copied">Copied as %1$s to %2$s.</string>
+    <string name="worlds_imported">Imported %1$s into %2$s.</string>
+    <string name="worlds_failed">Something went wrong: %1$s</string>
+</resources>

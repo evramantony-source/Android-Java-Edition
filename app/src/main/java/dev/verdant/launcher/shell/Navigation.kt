@@ -29,6 +29,14 @@ import dev.verdant.feature.skins.SkinStudioScreen
 import dev.verdant.feature.skinsearch.SkinSearchScreen
 import dev.verdant.feature.capes.CapeStudioScreen
 import dev.verdant.feature.resourcepacks.PackCreatorScreen
+import dev.verdant.feature.worlds.WorldsScreen
+import dev.verdant.feature.seeds.SeedsScreen
+import dev.verdant.feature.servers.ServersScreen
+import dev.verdant.feature.screenshots.ScreenshotsScreen
+import dev.verdant.feature.stats.StatsScreen
+import dev.verdant.feature.news.NewsScreen
+import dev.verdant.feature.widgets.WidgetsScreen
+import dev.verdant.core.launch.QuickJoin
 import dev.verdant.feature.settings.AboutScreen
 import dev.verdant.feature.settings.SettingsScreen
 import dev.verdant.launcher.BuildConfig
@@ -47,6 +55,13 @@ import kotlinx.serialization.Serializable
 @Serializable object SkinSearchRoute
 @Serializable object CapeStudioRoute
 @Serializable object PackCreatorRoute
+@Serializable object WorldsRoute
+@Serializable object SeedsRoute
+@Serializable object ServersRoute
+@Serializable object ScreenshotsRoute
+@Serializable object StatsRoute
+@Serializable object NewsRoute
+@Serializable object WidgetsRoute
 @Serializable object EngineTestRoute
 @Serializable data class InstanceRoute(val id: String)
 @Serializable data class InstanceBrowseRoute(val instanceId: String, val type: String, val query: String = "")
@@ -63,13 +78,14 @@ private val TOP = listOf(
 )
 
 @Composable
-fun VerdantNavHost(vm: MainViewModel, crash: CrashRoute?, onCrashShown: () -> Unit, shortcut: String? = null, onShortcutHandled: () -> Unit = {}) {
+fun VerdantNavHost(vm: MainViewModel, crash: CrashRoute?, onCrashShown: () -> Unit, shortcut: String? = null, onShortcutHandled: () -> Unit = {}, skin: String? = null, onSkinHandled: () -> Unit = {}) {
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val dest = entry?.destination
     val selected = TOP.firstOrNull { t -> dest?.hasRoute(t.route::class) == true }?.route
     val chrome = dest?.let { !it.hasRoute(CrashRoute::class) && !it.hasRoute(EngineTestRoute::class) } ?: true
     var creating by rememberSaveable { mutableStateOf(false) }
+    var createVersion by rememberSaveable { mutableStateOf<String?>(null) }
 
     LaunchedEffect(crash) { if (crash != null) { nav.navigate(crash); onCrashShown() } }
 
@@ -90,6 +106,10 @@ fun VerdantNavHost(vm: MainViewModel, crash: CrashRoute?, onCrashShown: () -> Un
         open(id)
         if (vm.launcher.running.value == null) vm.launcher.launch(id)
     }
+    // The skin-of-the-day widget: open that skin in Skin Studio.
+    LaunchedEffect(skin) { val id = skin ?: return@LaunchedEffect; onSkinHandled(); nav.navigate(SkinStudioRoute(id)) }
+    // Hub tools that start a game: open the instance and start it (into a world or server when asked).
+    fun play(id: String, join: QuickJoin?) { open(id); if (vm.launcher.running.value == null) vm.launcher.launch(id, join = join) }
     fun project(platform: String, id: String, instanceId: String?) = nav.navigate(ProjectRoute(platform, id, instanceId))
 
     AppShell(vm, TOP, selected, ::top, ::open, onManageAccounts = { top(AccountsRoute) }, showChrome = chrome) { modifier ->
@@ -107,6 +127,13 @@ fun VerdantNavHost(vm: MainViewModel, crash: CrashRoute?, onCrashShown: () -> Un
                     StudioTool(Feature.SKIN_SEARCH, R.string.hub_search, R.string.hub_search_sum, Icons.Search) { nav.navigate(SkinSearchRoute) },
                     StudioTool(Feature.CAPES, R.string.hub_capes, R.string.hub_capes_sum, Icons.Palette) { nav.navigate(CapeStudioRoute) },
                     StudioTool(Feature.RESOURCE_PACKS, R.string.hub_packs, R.string.hub_packs_sum, Icons.ResourcePacks) { nav.navigate(PackCreatorRoute) },
+                    StudioTool(Feature.WORLDS, R.string.hub_worlds, R.string.hub_worlds_sum, Icons.Worlds, play = true) { nav.navigate(WorldsRoute) },
+                    StudioTool(Feature.SEEDS, R.string.hub_seeds, R.string.hub_seeds_sum, Icons.Layers, play = true) { nav.navigate(SeedsRoute) },
+                    StudioTool(Feature.SERVERS, R.string.hub_servers, R.string.hub_servers_sum, Icons.Servers, play = true) { nav.navigate(ServersRoute) },
+                    StudioTool(Feature.SCREENSHOTS, R.string.hub_shots, R.string.hub_shots_sum, Icons.Screenshot, play = true) { nav.navigate(ScreenshotsRoute) },
+                    StudioTool(Feature.STATS, R.string.hub_stats, R.string.hub_stats_sum, Icons.Time, play = true) { nav.navigate(StatsRoute) },
+                    StudioTool(Feature.NEWS, R.string.hub_news, R.string.hub_news_sum, Icons.Info, play = true) { nav.navigate(NewsRoute) },
+                    StudioTool(Feature.WIDGETS, R.string.hub_widgets, R.string.hub_widgets_sum, Icons.AddHome, play = true) { nav.navigate(WidgetsRoute) },
                 ))
             }
             composable<SkinStudioRoute> {
@@ -128,6 +155,13 @@ fun VerdantNavHost(vm: MainViewModel, crash: CrashRoute?, onCrashShown: () -> Un
                     PackCreatorScreen(onBack = { nav.popBackStack() }, onPlay = { id -> open(id); if (vm.launcher.running.value == null) vm.launcher.launch(id) })
                 }
             }
+            composable<WorldsRoute> { Gated(vm, Feature.WORLDS) { WorldsScreen(onBack = { nav.popBackStack() }, onPlay = ::play) } }
+            composable<SeedsRoute> { Gated(vm, Feature.SEEDS) { SeedsScreen(onBack = { nav.popBackStack() }, onPlay = ::play) } }
+            composable<ServersRoute> { Gated(vm, Feature.SERVERS) { ServersScreen(onBack = { nav.popBackStack() }, onPlay = ::play) } }
+            composable<ScreenshotsRoute> { Gated(vm, Feature.SCREENSHOTS) { ScreenshotsScreen(onBack = { nav.popBackStack() }) } }
+            composable<StatsRoute> { Gated(vm, Feature.STATS) { StatsScreen(onBack = { nav.popBackStack() }, onOpenInstance = ::open) } }
+            composable<NewsRoute> { Gated(vm, Feature.NEWS) { NewsScreen(onBack = { nav.popBackStack() }, onCreateInstance = { v -> createVersion = v; creating = true }) } }
+            composable<WidgetsRoute> { Gated(vm, Feature.WIDGETS) { WidgetsScreen(onBack = { nav.popBackStack() }) } }
             composable<SettingsRoute> {
                 SettingsScreen(
                     about = { back -> AboutScreen(BuildConfig.APP_NAME, BuildConfig.VERSION_NAME, BuildConfig.GIT_SHA, back) },
@@ -149,12 +183,18 @@ fun VerdantNavHost(vm: MainViewModel, crash: CrashRoute?, onCrashShown: () -> Un
             }
         }
     }
-    if (creating) CreateInstanceSheet(onDismiss = { creating = false }, onCreated = { id -> creating = false; open(id) })
+    if (creating) CreateInstanceSheet(onDismiss = { creating = false; createVersion = null }, onCreated = { id -> creating = false; createVersion = null; open(id) }, version = createVersion)
     val settings by vm.settings.collectAsStateWithLifecycle()
     if (settings?.firstRunDone == false) WelcomeScreen(
         onAddAccount = { vm.finishWelcome(); top(AccountsRoute) },
         onSkip = { vm.finishWelcome() },
     )
+}
+
+@Composable
+private fun Gated(vm: MainViewModel, feature: Feature, content: @Composable () -> Unit) {
+    val s by vm.settings.collectAsStateWithLifecycle()
+    FeatureGate(s, feature, content)
 }
 
 @Suppress("unused")

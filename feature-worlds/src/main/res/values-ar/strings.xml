@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="worlds_title">العوالم</string>
+    <string name="worlds_import">استيراد عالم (.zip)</string>
+    <string name="worlds_refresh">تحديث</string>
+    <string name="worlds_import_to">الاستيراد إلى أي نسخة؟</string>
+    <string name="worlds_empty">لا توجد عوالم بعد</string>
+    <string name="worlds_empty_body">تظهر هنا العوالم التي تنشئها في أي نسخة. يمكنك أيضًا استيراد ملف عالم .zip.</string>
+    <string name="worlds_all">الكل</string>
+    <string name="worlds_mode">نمط اللعب</string>
+    <string name="worlds_mode_survival">البقاء</string>
+    <string name="worlds_mode_creative">الإبداع</string>
+    <string name="worlds_mode_adventure">المغامرة</string>
+    <string name="worlds_mode_spectator">المشاهدة</string>
+    <string name="worlds_mode_hardcore">الصعب جدًا</string>
+    <string name="worlds_mode_unknown">نمط غير معروف</string>
+    <string name="worlds_seed">البذرة</string>
+    <string name="worlds_copy_seed">نسخ البذرة</string>
+    <string name="worlds_save_seed">حفظ البذرة</string>
+    <string name="worlds_seed_saved">حُفظت البذرة في البذور.</string>
+    <string name="worlds_play_time">وقت اللعب</string>
+    <string name="worlds_unknown">غير معروف</string>
+    <string name="worlds_size">الحجم على القرص</string>
+    <string name="worlds_version">آخر إصدار فُتح به</string>
+    <string name="worlds_last_played">آخر لعب</string>
+    <string name="worlds_play">العب هذا العالم</string>
+    <string name="worlds_play_note">يفتح ماينكرافت 1.20 وما بعده العالم مباشرةً؛ الإصدارات الأقدم تبدأ من شاشة العنوان.</string>
+    <string name="worlds_map">الخريطة</string>
+    <string name="worlds_backup">نسخ احتياطي</string>
+    <string name="worlds_restore">استعادة</string>
+    <string name="worlds_copy_to">نسخ إلى نسخة</string>
+    <string name="worlds_export">تصدير</string>
+    <string name="worlds_backups_count">النسخ الاحتياطية المحفوظة: %1$d</string>
+    <string name="worlds_restore_note">تُستعاد النسخة الاحتياطية كنسخة جديدة بجانب العالم؛ لا يُستبدل شيء.</string>
+    <string name="worlds_restore_this">استعادة</string>
+    <string name="worlds_delete_backup">حذف النسخة الاحتياطية</string>
+    <string name="worlds_close">إغلاق</string>
+    <string name="worlds_map_empty">لا توجد منطقة مستكشفة لعرضها بعد. العب في العالم أولًا.</string>
+    <string name="worlds_map_note">منظر علوي للكتل حول نقطة الظهور، مقروء من ملفات مناطق العالم.</string>
+    <string name="worlds_backed_up">تم النسخ الاحتياطي لـ %1$s.</string>
+    <string name="worlds_restored">استُعيد باسم %1$s.</string>
+    <string name="worlds_same_folder">تلك النسخة تشارك مجلد هذا العالم بالفعل.</string>
+    <string name="worlds_copied">نُسخ باسم %1$s إلى %2$s.</string>
+    <string name="worlds_imported">استُورد %1$s إلى %2$s.</string>
+    <string name="worlds_failed">حدث خطأ: %1$s</string>
+</resources>

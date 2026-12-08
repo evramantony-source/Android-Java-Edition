@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shots_title">Screenshots</string>
+    <string name="shots_refresh">Refresh</string>
+    <string name="shots_empty">No screenshots yet</string>
+    <string name="shots_empty_body">Press F2 in game (or the screenshot key in your controls) and the picture shows up here.</string>
+    <string name="shots_all">All</string>
+    <string name="shots_close">Close</string>
+    <string name="shots_share">Share</string>
+    <string name="shots_set_background">Set as launcher background</string>
+    <string name="shots_delete">Delete screenshot</string>
+    <string name="shots_delete_body">Delete this screenshot from the instance\'s folder? This can\'t be undone.</string>
+    <string name="shots_cancel">Cancel</string>
+    <string name="shots_background_set">This screenshot is now the launcher background. Change or remove it in Settings → Appearance.</string>
+    <string name="shots_failed">Something went wrong: %1$s</string>
+</resources>

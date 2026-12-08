@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="seeds_title">Seeds</string>
+    <string name="seeds_add">Add a seed</string>
+    <string name="seeds_edit">Edit seed</string>
+    <string name="seeds_empty">No saved seeds</string>
+    <string name="seeds_empty_body">Save seeds you like with a note, then make a new world from one in any instance.</string>
+    <string name="seeds_value">Number: %1$d</string>
+    <string name="seeds_for_version">For %1$s</string>
+    <string name="seeds_copy">Copy seed</string>
+    <string name="seeds_delete">Delete seed</string>
+    <string name="seeds_delete_body">Delete the seed %1$s from your list? Worlds made from it stay.</string>
+    <string name="seeds_cancel">Cancel</string>
+    <string name="seeds_save">Save</string>
+    <string name="seeds_seed">Seed</string>
+    <string name="seeds_seed_hint">A number or any text, as in the game. Leave it empty for a random seed.</string>
+    <string name="seeds_note">Note</string>
+    <string name="seeds_version">Minecraft version (optional)</string>
+    <string name="seeds_create_world">Create world with this seed</string>
+    <string name="seeds_pick_instance">Create the world in which instance?</string>
+    <string name="seeds_new_world_in">New world in %1$s</string>
+    <string name="seeds_world_name">World name</string>
+    <string name="seeds_survival">Survival</string>
+    <string name="seeds_creative">Creative</string>
+    <string name="seeds_adventure">Adventure</string>
+    <string name="seeds_hardcore">Hardcore</string>
+    <string name="seeds_new_world_note">The game builds the world from the seed the first time it opens it. The same seed can give a different world in a different Minecraft version.</string>
+    <string name="seeds_create_play">Create and play</string>
+    <string name="seeds_create_only">Create only</string>
+    <string name="seeds_created">Made the world %1$s in %2$s.</string>
+    <string name="seeds_failed">Something went wrong: %1$s</string>
+</resources>

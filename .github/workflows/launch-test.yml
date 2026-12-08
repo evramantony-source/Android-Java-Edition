@@ -79,6 +79,7 @@ jobs:
             {name: "1.20.1 (Java 17)",                        version: "1.20.1", loader: "vanilla", api: "opengl", gpu: "swiftshader_indirect", limit: "", timeout: 45},
             {name: ($v + " (Java 21)"),                        version: $v,       loader: "vanilla", api: "opengl", gpu: "swiftshader_indirect", limit: "", timeout: 45},
             {name: ("Resource pack " + $v),                    version: $v,       loader: "vanilla", api: "opengl", gpu: "swiftshader_indirect", limit: "", timeout: 45, pack: "1"},
+            {name: ("Seed world " + $v),                       version: $v,       loader: "vanilla", api: "opengl", gpu: "swiftshader_indirect", limit: "", timeout: 45, seed: "1"},
             {name: ($r + " release, OpenGL (to renderer)"),    version: $r,       loader: "vanilla", api: "opengl", gpu: "swangle_indirect",     limit: "renderer", timeout: 45},
             {name: ($r + " release, Vulkan (to renderer)"),    version: $r,       loader: "vanilla", api: "vulkan", gpu: "swangle_indirect",     limit: "renderer", timeout: 45},
             {name: ($s + " snapshot, OpenGL (to renderer)"),   version: $s,       loader: "vanilla", api: "opengl", gpu: "swangle_indirect",     limit: "renderer", timeout: 45},
@@ -190,7 +191,7 @@ jobs:
           # pipe checksum is off there: with swangle it aborted the emulator on a texture upload.
           emulator-options: -no-snapshot-save ${{ matrix.gpu != 'swiftshader_indirect' && '-no-snapshot-load -feature GLESDynamicVersion,-GLPipeChecksum' || '' }} -no-window -gpu ${{ matrix.gpu }} -no-boot-anim -camera-back none
           disable-animations: true
-          script: LIMIT="${{ matrix.limit }}" API="${{ matrix.api }}" PACK="${{ matrix.pack }}" scripts/ci/emulator-run.sh "$(ls apk/*.apk | head -1)" out ${{ matrix.timeout || 45 }} launch --es version "${{ matrix.version }}" --es loader "${{ matrix.loader }}" --es api "${{ matrix.api }}"
+          script: LIMIT="${{ matrix.limit }}" API="${{ matrix.api }}" PACK="${{ matrix.pack }}" SEED="${{ matrix.seed }}" scripts/ci/emulator-run.sh "$(ls apk/*.apk | head -1)" out ${{ matrix.timeout || 45 }} launch --es version "${{ matrix.version }}" --es loader "${{ matrix.loader }}" --es api "${{ matrix.api }}"
       - name: Upload artifacts
         if: always()
         uses: actions/upload-artifact@v4

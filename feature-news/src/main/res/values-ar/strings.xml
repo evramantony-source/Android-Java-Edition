@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="news_title">أخبار ماينكرافت</string>
+    <string name="news_refresh">تحديث</string>
+    <string name="news_tab_versions">الإصدارات</string>
+    <string name="news_tab_news">الأخبار</string>
+    <string name="news_error">تعذّر تحميل كل شيء: %1$s</string>
+    <string name="news_error_fix">تحقق من اتصال الإنترنت واضغط تحديث.</string>
+    <string name="news_release">إصدار</string>
+    <string name="news_snapshot">لقطة تجريبية</string>
+    <string name="news_none">لا يوجد ما يُعرض الآن.</string>
+    <string name="news_latest">أحدث الإصدارات</string>
+    <string name="news_latest_release">أحدث إصدار</string>
+    <string name="news_latest_snapshot">أحدث لقطة تجريبية</string>
+    <string name="news_create">إنشاء نسخة</string>
+    <string name="news_create_for">إنشاء نسخة لـ %1$s</string>
+    <string name="news_source">من Mojang: قائمة الإصدارات وملاحظات تحديثات Java Edition وأخبار minecraft.net (نفس مصادر المشغّل الرسمي).</string>
+</resources>

@@ -199,6 +199,13 @@ dependencies {
     implementation(project(":feature-skin-search"))
     implementation(project(":feature-capes"))
     implementation(project(":feature-resourcepacks"))
+    implementation(project(":feature-worlds"))
+    implementation(project(":feature-seeds"))
+    implementation(project(":feature-servers"))
+    implementation(project(":feature-screenshots"))
+    implementation(project(":feature-stats"))
+    implementation(project(":feature-news"))
+    implementation(project(":feature-widgets"))
     implementation(project(":studio-kit"))
 
     implementation(libs.androidx.core.ktx)

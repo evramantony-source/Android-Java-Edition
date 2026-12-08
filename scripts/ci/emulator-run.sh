@@ -44,7 +44,7 @@ adb logcat -v threadtime > "$OUT/logcat.txt" 2>&1 &
 LOGCAT_PID=$!
 
 # An empty extra value would be dropped by the shell, so PACK is only passed when set.
-adb shell am start -W -n "$PKG/dev.verdant.launcher.ci.CiActivity" --es scenario "$SCENARIO" "$@" ${PACK:+--es pack "$PACK"} 2>&1 | tee -a "$OUT/runner.txt"
+adb shell am start -W -n "$PKG/dev.verdant.launcher.ci.CiActivity" --es scenario "$SCENARIO" "$@" ${PACK:+--es pack "$PACK"} ${SEED:+--es seed "$SEED"} 2>&1 | tee -a "$OUT/runner.txt"
 # A rejected start (bad arguments, missing activity) would otherwise wait out the whole timeout.
 if grep -qE "^(Error|Exception occurred)" "$OUT/runner.txt"; then
   log "The test activity did not start"; echo "STATUS: start-failed" >> "$OUT/runner.txt"
@@ -135,7 +135,10 @@ while [ "$(date +%s)" -lt "$deadline" ]; do
       status=pass; sleep 20
       # PACK rows: the pack the CI hook made must be among the packs the game loaded.
       if [ -n "${PACK:-}" ]; then
-        latest=$(timeout 30 adb shell "cat '$gd/logs/latest.log' 2>/dev/null" | tr -d '\r')
+        # The game logs its pack list before the sound engine starts, so the read that saw the
+        # title screen already holds it; a later read only helps when it worked (the emulator can drop).
+        again=$(timeout 30 adb shell "cat '$gd/logs/latest.log' 2>/dev/null" | tr -d '\r')
+        [ -n "$again" ] && latest=$again
         if echo "$latest" | grep -E "ResourceManager|resource pack|Reloading" | grep -q "Verdant CI pack"; then
           log "Resource pack loaded: $(echo "$latest" | grep -E 'ResourceManager|Reloading' | grep 'Verdant CI pack' | head -1)"
         else
@@ -143,6 +146,20 @@ while [ "$(date +%s)" -lt "$deadline" ]; do
           echo "$latest" | grep -iE "pack|ResourceManager" | head -20 | tee -a "$OUT/runner.txt"
           status=fail
         fi
+      fi
+      # SEED rows: the game was started straight into the seed world; its server must load it.
+      if [ -n "${SEED:-}" ] && [ "$status" = pass ]; then
+        status=fail
+        for _ in $(seq 1 40); do
+          latest=$(timeout 30 adb shell "cat '$gd/logs/latest.log' 2>/dev/null" | tr -d '\r')
+          if echo "$latest" | grep -qE "Preparing (start region|spawn area|level)"; then
+            log "Seed world loading: $(echo "$latest" | grep -E 'Preparing (start region|spawn area|level)' | head -1)"
+            status=pass; break
+          fi
+          if echo "$latest" | grep -qiE "Failed to (load|start) (the )?(level|integrated server|world)|Couldn't load"; then break; fi
+          sleep 15
+        done
+        [ "$status" = pass ] || { log "The game didn't open the seed world"; echo "$latest" | grep -iE "server|level|world|quick" | head -30 | tee -a "$OUT/runner.txt"; }
       fi
       break
     fi

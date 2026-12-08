@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="news_title">Minecraft news</string>
+    <string name="news_refresh">Refresh</string>
+    <string name="news_tab_versions">Versions</string>
+    <string name="news_tab_news">News</string>
+    <string name="news_error">Couldn\'t load everything: %1$s</string>
+    <string name="news_error_fix">Check your internet connection and tap Refresh.</string>
+    <string name="news_release">Release</string>
+    <string name="news_snapshot">Snapshot</string>
+    <string name="news_none">Nothing to show right now.</string>
+    <string name="news_latest">Newest versions</string>
+    <string name="news_latest_release">Latest release</string>
+    <string name="news_latest_snapshot">Latest snapshot</string>
+    <string name="news_create">Create instance</string>
+    <string name="news_create_for">Create an instance for %1$s</string>
+    <string name="news_source">From Mojang: the version manifest, the Java Edition patch notes and minecraft.net news (the same feeds as the official launcher).</string>
+</resources>

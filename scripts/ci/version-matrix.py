@@ -31,6 +31,8 @@ VANILLA_TIMEOUT = 30
 
 # One per pack-format era: 1 (1.8), 3 (1.12), 6 (1.16), 15 (1.20.1), and the newest 1.21.x.
 PACK_VERSIONS = ["1.8.9", "1.12.2", "1.16.5", "1.20.1", "newest:1.21"]
+# Quick play into a world exists from 1.20; the first and the newest that the emulator can draw.
+SEED_VERSIONS = ["1.20.1", "newest:1.21"]
 
 
 def beyond_emulator(version):
@@ -39,10 +41,11 @@ def beyond_emulator(version):
     return bool(m) and int(m.group(1)) >= 26
 
 
-def row(name, version, loader, timeout, pack=""):
+def row(name, version, loader, timeout, pack="", seed=""):
     limit = beyond_emulator(version)
     return {
         "pack": pack,
+        "seed": seed,
         "name": name + (" (to renderer)" if limit else ""),
         "version": version,
         "loader": loader,
@@ -85,6 +88,11 @@ def main(path):
         if mc and mc not in seen and not beyond_emulator(mc):
             seen.add(mc)
             rows.append(row(f"Resource pack {mc}", mc, "vanilla", VANILLA_TIMEOUT, pack="1"))
+    # Seeds: a world made from a saved seed, started straight into it (quick play, 1.20+).
+    for spec in SEED_VERSIONS:
+        mc = resolve(spec)
+        if mc and not beyond_emulator(mc):
+            rows.append(row(f"Seed world {mc}", mc, "vanilla", VANILLA_TIMEOUT, seed="1"))
     if len(rows) > 256:
         sys.exit(f"{len(rows)} rows: GitHub allows at most 256 jobs in one matrix")
     print(json.dumps({"include": rows}, separators=(",", ":")))

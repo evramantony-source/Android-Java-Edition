@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="stats_title">Play stats</string>
+    <string name="stats_refresh">Refresh</string>
+    <string name="stats_empty">Nothing played yet</string>
+    <string name="stats_empty_body">Play time, launches and your most played versions show up here after your first game.</string>
+    <string name="stats_total">Total play time</string>
+    <string name="stats_launches">Launches</string>
+    <string name="stats_launches_30d">%1$d in the last 30 days</string>
+    <string name="stats_most_version">Most played version</string>
+    <string name="stats_last_played">Last played</string>
+    <string name="stats_per_instance">By instance</string>
+    <string name="stats_per_version">By Minecraft version</string>
+    <string name="stats_history">Launch history</string>
+    <string name="stats_note">Play time counts from when the game starts until it closes. Launch history starts with this version of Verdant.</string>
+</resources>

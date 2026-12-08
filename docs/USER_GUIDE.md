@@ -5,7 +5,7 @@ turns each one on or off, and none of them is needed to start the game.
 
 ## Skin Studio
 
-**Studio tab → Skin Studio.**
+**Hub tab → Skin Studio.**
 
 - **See your skin in 3D.** Drag to turn the model, pinch to zoom. Pick **Walk** or **Run** to see it
   move, and **Classic arms** / **Slim arms** for the Steve or Alex model. Switch **Outer layer
@@ -34,7 +34,7 @@ turns each one on or off, and none of them is needed to start the game.
 
 ## Skin & Cape Search
 
-**Studio tab → Skin & Cape Search.**
+**Hub tab → Skin & Cape Search.**
 
 - **Player.** Type a Java Edition username (or UUID) and tap search. You see the player's skin on a
   walking 3D model with their cape if they wear one, the arm model, and the UUID (tap the copy
@@ -47,7 +47,7 @@ turns each one on or off, and none of them is needed to start the game.
 
 ## Cape Studio
 
-**Studio tab → Cape Studio.**
+**Hub tab → Cape Studio.**
 
 - **Who sees your cape.** Custom capes are seen only in your own game on offline accounts, and by
   players on the same skin server on authlib-injector accounts; Microsoft accounts can only wear
@@ -67,7 +67,7 @@ turns each one on or off, and none of them is needed to start the game.
 
 ## Resource Pack Creator
 
-**Studio tab → Resource Pack Creator.** It works from a Minecraft version installed on your phone:
+**Hub tab → Resource Pack Creator.** It works from a Minecraft version installed on your phone:
 create an instance and play it once first (that downloads the game files).
 
 - **New pack.** Give it a name and description, pick the Minecraft version, and optionally an icon
@@ -84,3 +84,67 @@ create an instance and play it once first (that downloads the game files).
   instance for that version with the pack turned on. **Save as .zip**, **Share**, or **Install to an
   instance** (optionally turned on straight away).
 
+
+## Worlds
+
+**Hub tab → Worlds.** Every world in every instance, newest first; the chips at the top show one
+instance's worlds only.
+
+- **Details.** Tap a world for its seed (copy it, or ☆ to save it to Seeds), game mode, play time,
+  size on disk and the version it was last opened in.
+- **Play this world.** Starts the instance straight into that world on Minecraft 1.20 and newer;
+  older versions open at the title screen.
+- **Map.** A top-down picture of the explored area around the spawn point, read from the world's
+  own files (works for worlds from any version, without starting the game).
+- **Back up / Restore.** Backups are zips kept by Verdant. Restoring adds the backup as a new copy
+  next to the world; nothing is overwritten.
+- **Copy to instance**, **Export** (a .zip to share), and **Import** (the download button at the
+  top: pick a world .zip, then the instance).
+
+## Seeds
+
+**Hub tab → Seeds.** Save seeds with a note and, optionally, the version they're for. A seed can
+be a number or any text, as in the game; leave it empty for a random one.
+**Create world with this seed** asks for the instance, the world name and the game mode, then
+either just makes the world or makes it and starts the game straight into it (1.20+).
+
+## Servers
+
+**Hub tab → Servers.** Your saved servers with their icon, message of the day, players online,
+ping and version, refreshed each time you open the page (↻ pings again).
+
+- **+ → Add a server** (address with `:port` if it isn't 25565), or **Import from an instance** to
+  copy an instance's in-game server list.
+- **Tap a server to join it.** The game starts and connects straight away. The first time, choose
+  which instance to join with; Verdant remembers it (change it with ⋮ → Edit).
+
+## Screenshots
+
+**Hub tab → Screenshots.** All screenshots from all instances. Tap one to view it (pinch to zoom),
+then **Share**, **Set as launcher background** (the palette button; change or remove it in
+Settings → Appearance) or **Delete**.
+
+## Play stats
+
+**Hub tab → Play stats.** Total play time, launches (and how many in the last 30 days), your most
+played version, the instance you played last, play time per instance and per version, and the
+last 50 launches. Launch history starts with this version of Verdant.
+
+## Minecraft news
+
+**Hub tab → Minecraft news.** **Versions** shows the newest release and snapshot from Mojang's
+version list and every Java Edition patch note; tap one to read it. **Create instance** opens the
+new-instance sheet with that version already chosen. **News** lists minecraft.net articles for
+Java Edition; tap one to open it in your browser.
+
+## Home screen widgets
+
+**Hub tab → Widgets**, then **Add to home screen** (or long-press your home screen → Widgets →
+Verdant).
+
+- **Continue playing**: the instance you played last; tap to start it.
+- **Quick launch**: your pinned instances (or your most played), each one tap to start.
+- **Skin of the day**: a different skin from your Skin Studio library each day; tap to open it.
+
+Widgets update after each launch and when you leave the app. Turning Widgets off in Settings →
+Features makes placed widgets say so instead of launching anything.

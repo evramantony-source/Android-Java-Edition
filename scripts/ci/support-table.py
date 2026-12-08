@@ -33,7 +33,10 @@ def main(folder):
     for r in rows:
         label = LABEL.get(r["status"], "❌ " + r["status"])
         detail = r.get("detail", "").replace("|", "/")
-        print(f"| {r['version']} | {r['loader']} | {label} | {detail} |")
+        # Feature rows (a resource pack turned on, a seed world opened) name what they add.
+        name = r.get("name", "")
+        extra = next((f" + {k.lower()}" for k in ("Resource pack", "Seed world") if name.startswith(k)), "")
+        print(f"| {r['version']} | {r['loader']}{extra} | {label} | {detail} |")
 
 
 if __name__ == "__main__":

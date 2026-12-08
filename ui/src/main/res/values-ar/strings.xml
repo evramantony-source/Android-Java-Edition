@@ -8,4 +8,6 @@
     <string name="stop">إيقاف</string>
     <string name="arch_title">معالج غير مدعوم</string>
     <string name="arch_body">يبلغ هذا الجهاز عن %1$s. هذا الإصدار مصمم ومختبر لهواتف وأجهزة ARM بمعمارية 64 بت (arm64-v8a)، لذا قد لا تعمل Minecraft هنا.</string>
+    <string name="pick_cancel">إلغاء</string>
+    <string name="pick_no_instances">لا توجد نسخ بعد. أنشئ واحدة أولًا.</string>
 </resources>

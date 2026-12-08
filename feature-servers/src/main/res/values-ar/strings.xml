@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="servers_title">الخوادم</string>
+    <string name="servers_refresh">اختبار الاتصال مجددًا</string>
+    <string name="servers_add">إضافة خادم</string>
+    <string name="servers_import">استيراد من نسخة</string>
+    <string name="servers_import_from">استيراد قائمة خوادم أي نسخة؟</string>
+    <string name="servers_imported">أُضيف %1$d خادم من %2$s.</string>
+    <string name="servers_failed">حدث خطأ: %1$s</string>
+    <string name="servers_empty">لا توجد خوادم محفوظة</string>
+    <string name="servers_empty_body">أضف خادمًا لترى من المتصل وتنضم إليه بلمسة واحدة.</string>
+    <string name="servers_join_with">الانضمام بأي نسخة؟</string>
+    <string name="servers_join_note">اختر نسخة بإصدار ماينكرافت يقبله الخادم. يتذكرها Verdant لهذا الخادم.</string>
+    <string name="servers_delete">إزالة الخادم</string>
+    <string name="servers_delete_body">إزالة %1$s من هذه القائمة؟</string>
+    <string name="servers_cancel">إلغاء</string>
+    <string name="servers_pinging">جارٍ اختبار الاتصال…</string>
+    <string name="servers_status">%1$d/%2$d متصل · %3$d م.ث · %4$s</string>
+    <string name="servers_offline">تعذّر الوصول إلى الخادم: %1$s</string>
+    <string name="servers_join">انضمام</string>
+    <string name="servers_edit">تعديل</string>
+    <string name="servers_name">الاسم</string>
+    <string name="servers_address">العنوان</string>
+    <string name="servers_instance">النسخة المستخدمة للانضمام</string>
+    <string name="servers_ask">اسأل كل مرة</string>
+    <string name="servers_srv_note">اكتب العنوان مع المنفذ إن لم يكن 25565 (host:port). العناوين التي تحتاج سجل SRV قد لا تستجيب لاختبار الاتصال، لكن يمكن الانضمام إليها.</string>
+    <string name="servers_save">حفظ</string>
+</resources>
