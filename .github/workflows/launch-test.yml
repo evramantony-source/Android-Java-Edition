@@ -17,7 +17,7 @@ on:
         type: boolean
         default: false
       versions:
-        description: Instead of the standard rows, launch these versions (comma-separated)
+        description: Instead of the standard rows, launch these (comma-separated; a version or loader:version, e.g. forge:1.20.1)
         type: string
         default: ""
       renderer:
@@ -74,10 +74,14 @@ jobs:
             exit 0
           fi
           if [ -n "$VERSIONS" ]; then
+            # An entry is a version ("1.20.1") or loader:version ("forge:1.20.1", "legacy_fabric:1.12.2").
             matrix=$(jq -nc --arg v "$VERSIONS" --arg r "$RENDERER" '{include: [$v | split(",")[] | gsub("^ +| +$"; "") | select(length > 0) |
-              ((test("^[0-9]+\\.") and (split(".")[0] | tonumber) >= 26) as $new |
-              {name: (. + (if $r != "" then " (" + $r + ")" else "" end) + (if $new then " (to renderer)" else "" end)), version: ., loader: "vanilla", api: "opengl",
-               gpu: (if $new then "swangle_indirect" else "swiftshader_indirect" end), limit: (if $new then "renderer" else "" end), timeout: (if $new then 45 else 30 end), renderer: $r})]}')
+              (if contains(":") then split(":") else ["vanilla", .] end) as [$loader, $ver] |
+              (($ver | test("^[0-9]+\\.")) and ($ver | split(".")[0] | tonumber) >= 26) as $new |
+              {name: ((if $loader != "vanilla" then $loader + " " else "" end) + $ver + (if $r != "" then " (" + $r + ")" else "" end) + (if $new then " (to renderer)" else "" end)),
+               version: $ver, loader: $loader, api: "opengl",
+               gpu: (if $new then "swangle_indirect" else "swiftshader_indirect" end), limit: (if $new then "renderer" else "" end),
+               timeout: (if $loader != "vanilla" then 50 elif $new then 45 else 30 end), renderer: $r}]}')
             echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
             exit 0
           fi
