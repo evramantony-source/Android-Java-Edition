@@ -24,13 +24,8 @@ object Options {
      */
     fun apply(context: Context, gameDir: File, width: Int, height: Int, mcVersion: String, graphicsApi: String = "default_opengl") {
         val file = File(gameDir, "options.txt")
-        if (!file.exists()) runCatching {
-            context.assets.open("game/options.txt").use { i -> file.outputStream().use { i.copyTo(it) } }
-        }
-        val map = LinkedHashMap<String, String>()
-        if (file.exists()) file.readLines().forEach { line ->
-            val i = line.indexOf(':'); if (i > 0) map[line.take(i)] = line.substring(i + 1)
-        }
+        val existing = if (file.exists()) file.readLines() else emptyList()
+        val map = startingOptions(existing) { context.assets.open("game/options.txt").bufferedReader().readLines() }
         map["fullscreen"] = "false"
         map["touchscreen"] = "false"
         if (GameVersions.releasedBefore(mcVersion, RELEASE_1_13)) {
@@ -54,6 +49,22 @@ object Options {
         val tmp = File(file.parentFile, "options.txt.tmp")
         tmp.writeText(map.entries.joinToString("\n") { "${it.key}:${it.value}" })
         if (!tmp.renameTo(file)) { file.writeText(tmp.readText()); tmp.delete() }
+    }
+
+    /**
+     * The options a launch starts from: [existing] lines over the phone defaults when the game
+     * hasn't saved the file yet. The game always saves `renderDistance`; a file without it was
+     * made before the first start (a resource pack turned on, a pack test instance) and would
+     * otherwise leave the game on desktop settings.
+     */
+    internal fun startingOptions(existing: List<String>, defaults: () -> List<String>): LinkedHashMap<String, String> {
+        val map = LinkedHashMap<String, String>()
+        fun read(lines: List<String>) = lines.forEach { line ->
+            val i = line.indexOf(':'); if (i > 0) map[line.take(i)] = line.substring(i + 1)
+        }
+        if (existing.none { it.startsWith("renderDistance:") }) runCatching { read(defaults()) }
+        read(existing)
+        return map
     }
 
     /** 1.11+ uses lowercase language codes. */
