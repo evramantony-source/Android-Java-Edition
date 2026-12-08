@@ -110,8 +110,11 @@ class GameLauncher(
         Options.apply(context, gameDir, width, height, request.instance.mcVersion, graphicsApi)
         LoggerBridge.appendInfo("Graphics API: $graphicsApi; options.txt " +
             (runCatching { File(gameDir, "options.txt").readLines().firstOrNull { it.startsWith("preferredGraphicsBackend:") } }.getOrNull() ?: "has no preferredGraphicsBackend"))
-        // NeoForge's early loading window can't hand over to Minecraft's Vulkan renderer (upstream).
-        if (request.instance.loader.name == "NEOFORGE" && graphicsApi != "opengl") disableFmlEarlyWindow(gameDir)
+        // NeoForge's early loading window can't hand over to Minecraft's Vulkan renderer (upstream), and on
+        // OpenGL its overlay reads the window's texture format back (glGetTexLevelParameteriv), which the GLES
+        // translation answers with 0: "Couldn't find a matching vanilla TextureFormat" (NeoForge 1.21.11, D-107).
+        // Without it NeoForge uses the vanilla loading overlay; the window is only a loading splash.
+        if (request.instance.loader.name == "NEOFORGE") disableFmlEarlyWindow(gameDir)
         compat.applied.forEach { LoggerBridge.appendInfo("Compatibility override: $it") }
 
         val launchArgs = buildGameArgs(clientJar)
@@ -576,6 +579,8 @@ class GameLauncher(
             "classpath_separator" to ":",
             "library_directory" to File(gameHome, "libraries").absolutePath,
             "version_name" to manifest.id,
+            // Modern Forge/NeoForge list the game jar in -DignoreList; the installer appends ${primary_jar_name}.
+            "primary_jar_name" to clientJar.name,
             "natives_directory" to runtimeLibraryPath(),
             "launcher_name" to launcherName,
             "launcher_version" to launcherVersion,
@@ -585,7 +590,9 @@ class GameLauncher(
         val jvm = manifest.arguments?.jvm.orEmpty().mapNotNull { (it as? String) }.map { arg ->
             when {
                 arg.startsWith("-Djava.library.path=") -> "-Djava.library.path=\${natives_directory}"
-                arg.startsWith("-DignoreList=") -> "$arg,$versionId.jar"
+                // The instance may share the parent's jar (versions/1.20.1/1.20.1.jar) instead of a copy named
+                // after the loader version; list both, or the module layer sees two "minecraft" modules.
+                arg.startsWith("-DignoreList=") -> listOf("$versionId.jar", clientJar.name).distinct().fold(arg) { a, n -> "$a,$n" }
                 arg.contains("-Dio.netty.native.workdir") || arg.contains("-Djna.tmpdir") ||
                         arg.contains("-Dorg.lwjgl.system.SharedLibraryExtractPath") ->
                     arg.replace("\${natives_directory}", EnginePaths.cache.absolutePath)

@@ -54,7 +54,13 @@ if grep -qE "^(Error|Exception occurred)" "$OUT/runner.txt"; then
 fi
 
 ci_lines() { grep -a " VerdantCI: " "$OUT/logcat.txt" | sed 's/.* VerdantCI: //'; }
-gamedir() { ci_lines | sed -n 's/^GAMEDIR //p' | tail -1 | tr -d '\r'; }
+# The launcher logs GAMEDIR; logcat has dropped that line once (Legacy Fabric 1.12.2 waited 50 minutes for a
+# latest.log it could not find), so fall back to the one ci-* instance on the emulator.
+gamedir() {
+  local d; d=$(ci_lines | sed -n 's/^GAMEDIR //p' | tail -1 | tr -d '\r')
+  [ -n "$d" ] || d=$(timeout 15 adb shell "ls -d /storage/emulated/0/Android/data/$PKG/files/instances/ci-*" 2>/dev/null | tr -d '\r' | grep -v "No such" | tail -1)
+  echo "$d"
+}
 
 device_ok() { [ "$(timeout 15 adb get-state 2>/dev/null)" = device ]; }
 

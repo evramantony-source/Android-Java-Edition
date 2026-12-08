@@ -22,7 +22,7 @@ LOADERS = [
     ("neoforge", "NeoForge", ["1.21.1", "newest:1.21"]),
     ("optifine", "OptiFine", ["1.8.9", "1.12.2", "1.16.5", "1.20.1"]),
     ("legacy_fabric", "Legacy Fabric", ["1.8.9", "1.12.2"]),
-    ("cleanroom", "Cleanroom", ["1.12.2"]),
+    # Cleanroom is not offered in v1.0 (D-048), so it has no row.
 ]
 # Loader installs run their installer in the emulator; give them longer.
 LOADER_TIMEOUT = 50
