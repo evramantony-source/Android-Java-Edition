@@ -28,6 +28,8 @@ Legend: ✅ verified working · ❌ verified failing · ⚠️ works with issues
 
 ## Emulator launch tests
 
+**Every version (coverage run, 2026-12-08):** 162 of 165 Minecraft versions in Mojang's list and 21 of 22 mod-loader rows reached the game's screen; the rest (26.2–26.4, Fabric 26.4) stopped at the emulator's GPU limit. Results per version, and what each label means: [VERSIONS.md](VERSIONS.md).
+
 `.github/workflows/launch-test.yml` runs on every manual start, every Monday, and inside every
 engine-update pull request. Each row installs the debug APK in an Android emulator (API 34,
 google_apis, x86_64, 4 GB RAM, `-gpu swiftshader_indirect`, or `swangle_indirect` for 26.x), creates the offline account `CITest`

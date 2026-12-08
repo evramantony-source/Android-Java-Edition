@@ -3,6 +3,10 @@
 Short how-tos for the "Minecraft home" tools. Every tool here is optional: **Settings → Features**
 turns each one on or off, and none of them is needed to start the game.
 
+**Which Minecraft versions work?** [VERSIONS.md](VERSIONS.md) lists every version and mod loader
+tested, with the result of each. In short: every version from the 2009 pre-Classic builds to 26.1.2
+reached its screen on the test emulator. 26.2 and newer need a phone GPU the emulator doesn't have.
+
 ## Skin Studio
 
 **Hub tab → Skin Studio.**
