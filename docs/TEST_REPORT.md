@@ -882,3 +882,38 @@ Phase 7 is hardening: no new screens. These steps check the changes that only sh
 
 Reply with pass or fail for each P7 test. Launch rows in the matrix stay **Not verified** until you
 report them.
+
+## "Minecraft home" (Hub) — what is tested automatically, and phone test steps
+
+**Automated (every push):**
+
+| What | How |
+|---|---|
+| Skin/cape editing, model mapping, skin library, PNG import/normalize | `studio-kit` unit tests |
+| Mojang lookup, MineSkin client, Minecraft services cape calls | `core` unit tests against a mock server |
+| Pack format from the jar (every era), pack project, export, `options.txt` enabling | `ResourcePacksTest` |
+| World details, seed, play time, map from 1.18+/1.13–1.17/pre-1.13 chunks, backup/restore, seed world, server ping (modern and legacy), news parsing | `HomeTest` |
+| Phone defaults kept when `options.txt` exists before the first start | `OptionsTest` (engine) |
+| Play stats sums, widget picks (last played, favourites, skin of the day) | `StatsTest`, `HomeWidgetsTest` |
+| Studio on the emulator: skin/cape apply to an offline account, skin library, a seed world read back, backed up and restored, widgets redrawn; Mojang lookup, MineSkin gallery and Mojang news feeds as reported (not failing) checks | Launch test, **P6 checks (studio)** |
+| A resource pack built from the version's jar, installed, turned on: the game's log must list it | Launch test, **Resource pack** rows |
+| A world made from a saved seed, game started straight into it: the game's log must show it preparing that world | Launch test, **Seed world** rows |
+
+**Not testable on the emulator, to check on a phone:**
+
+1. **Skin Studio**: draw on the 3D model with a finger; pinch-zoom and rotate feel; apply a skin to a
+   Microsoft account (needs a real account) and see it in game.
+2. **Cape Studio**: with a Microsoft account that owns capes, **Apply** lists them; pick one and
+   check it in game; **Hide** removes it.
+3. **Skin & Cape Search**: look up a player, **Use this skin** → opens in Skin Studio.
+4. **Resource Pack Creator**: **Test in game** opens the game with the pack; a changed texture shows
+   in the world.
+5. **Worlds**: **Play this world** on a 1.20+ instance opens the world directly; **Map** shows the
+   explored area; **Export** shares a .zip that another launcher can import.
+6. **Servers**: add a public server; it shows players and ping; tapping it joins the server.
+7. **Screenshots**: take one in game (F2 or the screenshot key), it appears; **Set as launcher
+   background** changes the background.
+8. **Widgets**: add all three from **Hub → Widgets**; **Continue playing** starts the last instance;
+   **Skin of the day** opens Skin Studio. Turn Widgets off in Settings → Features: the widgets
+   say so.
+9. **News**: **Create instance** on a patch note opens the new-instance sheet on that version.
