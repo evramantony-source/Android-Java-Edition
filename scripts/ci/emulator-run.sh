@@ -132,13 +132,15 @@ while [ "$(date +%s)" -lt "$deadline" ]; do
     latest=$(timeout 30 adb shell "cat '$gd/logs/latest.log' 2>/dev/null" | tr -d '\r')
     if echo "$latest" | grep -qE "Sound engine started|Created: [0-9]+x[0-9]+x[0-9]+ minecraft:textures/atlas/(blocks|gui)"; then
       log "Title screen reached: $(echo "$latest" | grep -E 'Sound engine started|Created: ' | head -1)"
-      status=pass; sleep 20
+      status=pass
+      first=$latest
+      sleep 20
       # PACK rows: the pack the CI hook made must be among the packs the game loaded.
       if [ -n "${PACK:-}" ]; then
         # The game logs its pack list before the sound engine starts, so the read that saw the
         # title screen already holds it; a later read only helps when it worked (the emulator can drop).
         again=$(timeout 30 adb shell "cat '$gd/logs/latest.log' 2>/dev/null" | tr -d '\r')
-        [ -n "$again" ] && latest=$again
+        [ -n "$again" ] && latest=$again || latest=$first
         if echo "$latest" | grep -E "ResourceManager|resource pack|Reloading" | grep -q "Verdant CI pack"; then
           log "Resource pack loaded: $(echo "$latest" | grep -E 'ResourceManager|Reloading' | grep 'Verdant CI pack' | head -1)"
         else

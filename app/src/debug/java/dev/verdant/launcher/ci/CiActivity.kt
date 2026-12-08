@@ -138,7 +138,7 @@ class CiActivity : ComponentActivity() {
             } ?: inst
             log("GAMEDIR ${gameDir(inst).absolutePath}")
             log("INSTANCE ${inst.id} ${inst.mcVersion} ${inst.loader} ${inst.loaderVersion ?: ""} api=$api")
-            if (e.getString("pack") == "1") inst = resourcePack(inst)
+            e.getString("pack")?.takeIf { it.isNotBlank() }?.let { inst = resourcePack(inst, if (it == "1") setOf("texture", "lang", "model") else it.split(',').toSet()) }
             // Seeds: a world made from a saved seed, opened straight away (quick play).
             val join = if (e.getString("seed") == "1") {
                 val world = dev.verdant.core.home.Worlds.createSeedWorld(gameDir(inst), "Verdant CI seed", dev.verdant.core.home.Worlds.parseSeed("verdant"), 0)
@@ -173,7 +173,7 @@ class CiActivity : ComponentActivity() {
          * download), makes a pack from its own jar with one texture changed, a string and an item
          * model, then installs it into the game folder and turns it on.
          */
-        suspend fun resourcePack(instance: Instance): Instance {
+        suspend fun resourcePack(instance: Instance, parts: Set<String>): Instance {
             val inst = a.games.ensureInstalled(instance, false) { }
             val jarFile = a.paths.clientJar(inst.versionId)
             val store = dev.verdant.core.packs.PackStore(File(context.cacheDir, "ci-packs").apply { deleteRecursively() })
@@ -181,16 +181,20 @@ class CiActivity : ComponentActivity() {
                 val format = jar.format ?: error("no pack format in ${jarFile.name}")
                 val p = store.create("Verdant CI pack", "Made by the CI hook", inst.versionId, format)
                 val tex = jar.textures.first { it.startsWith("block") && it.contains("dirt") }
-                val img = dev.verdant.studio.Png.decode(jar.texture(tex)!!)!!
-                for (y in 0 until img.height) for (x in 0 until img.width) img[x, y] = 0xFFE53935.toInt()
-                p.saveTexture(tex, dev.verdant.studio.Png.encode(img), jar.textureMeta(tex))
-                jar.english()?.let { en -> p.saveLang(dev.verdant.core.packs.Lang(en.code, en.legacy, mapOf(en.entries.keys.first() to "Verdant"))) }
-                jar.itemModelParent(true)?.let { parent -> jar.textures.firstOrNull { it.startsWith("item") && it.contains("stick") }?.let { st -> p.saveItemModel("stick", parent, st.removeSuffix(".png")) } }
+                if ("texture" in parts) {
+                    val img = dev.verdant.studio.Png.decode(jar.texture(tex)!!)!!
+                    for (y in 0 until img.height) for (x in 0 until img.width) img[x, y] = 0xFFE53935.toInt()
+                    val png = dev.verdant.studio.Png.encode(img)
+                    log("PACK texture $tex ${img.width}x${img.height} png=${png.size} bytes head=${png.take(8).joinToString(" ") { "%02x".format(it) }}")
+                    p.saveTexture(tex, png, jar.textureMeta(tex))
+                }
+                if ("lang" in parts) jar.english()?.let { en -> p.saveLang(dev.verdant.core.packs.Lang(en.code, en.legacy, mapOf(en.entries.keys.first() to "Verdant"))) }
+                if ("model" in parts) jar.itemModelParent(true)?.let { parent -> jar.textures.firstOrNull { it.startsWith("item") && it.contains("stick") }?.let { st -> p.saveItemModel("stick", parent, st.removeSuffix(".png")) } }
                 val zip = File(context.cacheDir, "ci-packs/${p.zipName()}")
                 p.export(zip)
                 dev.verdant.core.packs.PackInstaller.install(gameDir(inst), zip, format, enable = true)
                 val opts = File(gameDir(inst), "options.txt").readLines().firstOrNull { it.startsWith("resourcePacks:") }
-                log("PACK format=${format.label} (${format.source}) texture=$tex options: $opts")
+                log("PACK format=${format.label} (${format.source}) parts=$parts options: $opts")
             }
             return inst
         }
