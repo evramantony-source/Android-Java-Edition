@@ -164,6 +164,7 @@ private fun WorldSheet(vm: WorldsViewModel, ui: WorldsUi, w: WorldEntry, instanc
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     var copying by remember { mutableStateOf(false) }
+    val shareFailed = stringResource(R.string.worlds_failed, "")
     var restoring by remember { mutableStateOf(false) }
     val d = ui.details
     ModalBottomSheet(onDismissRequest = vm::closeDetails, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
@@ -199,7 +200,7 @@ private fun WorldSheet(vm: WorldsViewModel, ui: WorldsUi, w: WorldEntry, instanc
                 OutlinedButton({ restoring = true }, enabled = ui.backups.isNotEmpty()) { Text(stringResource(R.string.worlds_restore)) }
                 OutlinedButton({ copying = true }) { Text(stringResource(R.string.worlds_copy_to)) }
                 OutlinedButton({
-                    vm.export(w) { zip -> Share.files(context, listOf(zip), w.info.name, context.getString(R.string.worlds_failed, ""), "application/zip") }
+                    vm.export(w) { zip -> Share.files(context, listOf(zip), w.info.name, shareFailed, "application/zip") }
                 }, enabled = !ui.busy) { Text(stringResource(R.string.worlds_export)) }
             }
             if (ui.backups.isNotEmpty()) Text(stringResource(R.string.worlds_backups_count, ui.backups.size), style = MaterialTheme.typography.bodySmall)

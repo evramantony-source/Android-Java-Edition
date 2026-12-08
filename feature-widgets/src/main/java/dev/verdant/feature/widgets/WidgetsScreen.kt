@@ -28,6 +28,7 @@ import dev.verdant.ui.components.VerdantCard
 @Composable
 fun WidgetsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
+    val unsupported = stringResource(R.string.widgets_pin_unsupported)
     // Opening this page redraws placed widgets, so a feature toggle shows at once.
     LaunchedEffect(Unit) { HomeWidgets.updateAll(context) }
     Column(Modifier.fillMaxSize()) {
@@ -47,7 +48,7 @@ fun WidgetsScreen(onBack: () -> Unit) {
                         Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
                         Text(stringResource(desc), style = MaterialTheme.typography.bodySmall)
                         OutlinedButton({
-                            if (!HomeWidgets.requestPin(context, receiver)) Toast.makeText(context, context.getString(R.string.widgets_pin_unsupported), Toast.LENGTH_LONG).show()
+                            if (!HomeWidgets.requestPin(context, receiver)) Toast.makeText(context, unsupported, Toast.LENGTH_LONG).show()
                         }) { Text(stringResource(R.string.widgets_add)) }
                     }
                 }

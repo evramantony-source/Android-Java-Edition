@@ -97,6 +97,7 @@ fun ScreenshotsScreen(onBack: () -> Unit, vm: ScreenshotsViewModel = hiltViewMod
 private fun Viewer(s: Shot, vm: ScreenshotsViewModel, onClose: () -> Unit) {
     val context = LocalContext.current
     var deleting by remember { mutableStateOf(false) }
+    val shareFailed = stringResource(R.string.shots_failed, "")
     var scale by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
     val zoom = rememberTransformableState { z, pan, _ ->
@@ -111,7 +112,7 @@ private fun Viewer(s: Shot, vm: ScreenshotsViewModel, onClose: () -> Unit) {
                     Text(s.instance.name, color = Color.White, style = MaterialTheme.typography.titleMedium)
                     Text(DateUtils.formatDateTime(context, s.file.lastModified(), DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME), color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.bodySmall)
                 }
-                IconButton({ Share.files(context, listOf(s.file), s.file.name, context.getString(R.string.shots_failed, ""), if (s.file.extension.lowercase() == "png") "image/png" else "image/jpeg") }) {
+                IconButton({ Share.files(context, listOf(s.file), s.file.name, shareFailed, if (s.file.extension.lowercase() == "png") "image/png" else "image/jpeg") }) {
                     Icon(Icons.Share, stringResource(R.string.shots_share), tint = Color.White)
                 }
                 IconButton({ vm.setAsBackground(s) }) { Icon(Icons.Palette, stringResource(R.string.shots_set_background), tint = Color.White) }
