@@ -43,12 +43,18 @@ object Http {
      * exponential backoff (500 ms, 1 s, 2 s …). HTTP 404 skips straight to the next URL.
      * HTTP 429 and 503 (rate limited, busy) get [THROTTLE_EXTRA] more tries, waiting the server's
      * Retry-After or at least 2 s, 4 s, 8 s …: a busy mirror recovers within seconds.
+     * File downloads get [DOWNLOAD_THROTTLE_EXTRA] instead: Maven Central can keep refusing a
+     * shared address (mobile carriers put many phones behind one) for minutes, and waiting
+     * about five minutes beats failing the launch (D-106). Calls a person is watching (searches,
+     * galleries) keep the short limit.
      */
     const val THROTTLE_EXTRA = 4
+    const val DOWNLOAD_THROTTLE_EXTRA = 12
 
     suspend fun <T> withFallback(
         urls: List<String>,
         retries: Int = 3,
+        throttleExtra: Int = THROTTLE_EXTRA,
         block: suspend (url: String) -> T,
     ): T {
         require(urls.isNotEmpty())
@@ -69,7 +75,7 @@ object Http {
                     last = e
                     if (e.code == 404 || e.code == 403) break
                     if (e.throttled) {
-                        limit = retries + THROTTLE_EXTRA
+                        limit = retries + throttleExtra
                         wait = e.retryAfterSeconds?.let { it * 1000 } ?: maxOf(backoff, 2000L)
                     }
                 } catch (e: Exception) {
@@ -120,7 +126,7 @@ object Http {
         sha1: String? = null,
         size: Long = -1,
         onBytes: (Long) -> Unit = {},
-    ) = withFallback(urls) { url ->
+    ) = withFallback(urls, throttleExtra = DOWNLOAD_THROTTLE_EXTRA) { url ->
         withContext(Dispatchers.IO) {
             target.parentFile?.mkdirs()
             val part = File(target.path + ".part")

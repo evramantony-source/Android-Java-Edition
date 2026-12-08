@@ -61,6 +61,15 @@ class HttpTest {
         assertEquals(sha1, f.sha1())
     }
 
+    @Test fun downloadsWaitOutALongRateLimit() = runTest {
+        // Ten 429s: more than an interactive call waits for, within what a file download waits.
+        repeat(10) { a.enqueue(status(429)) }
+        a.enqueue(ok())
+        val f = tmp.newFile("l.bin").also { it.delete() }
+        Http.download(listOf(a.url("/l").toString()), f, sha1)
+        assertEquals(11, a.requestCount)
+    }
+
     @Test fun wrongHashFailsWithVisibleError() = runTest {
         repeat(3) { a.enqueue(ok()) }
         val f = tmp.newFile("w.bin").also { it.delete() }
