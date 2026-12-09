@@ -27,7 +27,7 @@ Why Zalith over PojavLauncher / Fold Craft Launcher:
 ## 3. What is taken, and how
 
 **Pin:** git submodule `third_party/zalith` → `https://github.com/ZalithLauncher/ZalithLauncher2` at commit
-`8a199613428f31df36acbe15b9b0474a46f38c55`.
+`ea0a8a64cc2127be605c49117eeb33fbaaf9a49b`.
 
 Only the `:engine` module and one dependency line in `:app` reference the submodule:
 
