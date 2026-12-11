@@ -64,22 +64,45 @@ Launch test run 47537724449, commit `3ba14bc`, 2026-12-05. Versions were read fr
 manifest that day (latest release 26.3, latest snapshot 26.4-rc-1). Every row installed the APK
 built from that commit.
 
-| Row | Java (chosen from the version JSON) | Emulator GPU | Result |
-|---|---|---|---|
-| 1.20.1 vanilla | 17 | SwiftShader (`swiftshader_indirect`) | ✅ Title screen ("Sound engine started") |
-| 1.21.11 vanilla | 21 | SwiftShader | ✅ Title screen ("Sound engine started") |
-| 26.3 vanilla, Prefer OpenGL | 25 | ANGLE (`swangle_indirect`) | ⚠️ (to renderer) passed: game started; `options.txt` got `"opengl"`; stopped at the GPU limit (fragment-output shader error) |
-| 26.3 vanilla, Prefer Vulkan | 25 | ANGLE | ⚠️ (to renderer) passed: `options.txt` got `"vulkan"`; the game rejected the emulator's Vulkan (missing `VK_EXT_vertex_attribute_divisor` and others), fell back to OpenGL and stopped at the GPU limit |
-| 26.4-rc-1 vanilla, Prefer OpenGL | 25 | ANGLE | ⚠️ (to renderer) passed: stopped at the GPU limit (`GL_EXT_texture_buffer` not supported) |
-| 26.4-rc-1 vanilla, Prefer Vulkan | 25 | ANGLE | ⚠️ (to renderer) passed: `options.txt` got `"vulkan"`; the Vulkan feature check failed as above; stopped at the GPU limit |
-| Fabric on 26.3 | 25 | ANGLE | ⚠️ (to renderer) passed: Fabric Loader 0.20.1 loaded 4 mods; stopped at the GPU limit |
-| P6-1 pre-launch checks (memory warning and fix; Forge mod in a Fabric instance, disabled) | — | SwiftShader | ✅ (on the previous run it found a real crash, fixed in `3ba14bc`, D-087) |
-| P6-5 backups (create, restore over, restore as new) | — | SwiftShader | ✅ |
-| P6-6 update checker (real Modrinth data: Lithium, FerriteCore) | — | SwiftShader | ✅ |
-| P6-7 shortcuts (recent, launch from shortcut, removed on delete) | — | SwiftShader | ✅ |
+| Row | Java (chosen from the version JSON) | Emulator GPU | Result | Real device (Test Lab) |
+|---|---|---|---|---|
+| 1.20.1 vanilla | 17 | SwiftShader (`swiftshader_indirect`) | ✅ Title screen ("Sound engine started") | not run yet |
+| 1.21.11 vanilla | 21 | SwiftShader | ✅ Title screen ("Sound engine started") | — |
+| 26.3 vanilla, Prefer OpenGL | 25 | ANGLE (`swangle_indirect`) | ⚠️ (to renderer) passed: game started; `options.txt` got `"opengl"`; stopped at the GPU limit (fragment-output shader error) | not run yet |
+| 26.3 vanilla, Prefer Vulkan | 25 | ANGLE | ⚠️ (to renderer) passed: `options.txt` got `"vulkan"`; the game rejected the emulator's Vulkan (missing `VK_EXT_vertex_attribute_divisor` and others), fell back to OpenGL and stopped at the GPU limit | not run yet |
+| 26.4-rc-1 vanilla, Prefer OpenGL | 25 | ANGLE | ⚠️ (to renderer) passed: stopped at the GPU limit (`GL_EXT_texture_buffer` not supported) | not run yet |
+| 26.4-rc-1 vanilla, Prefer Vulkan | 25 | ANGLE | ⚠️ (to renderer) passed: `options.txt` got `"vulkan"`; the Vulkan feature check failed as above; stopped at the GPU limit | not run yet |
+| Fabric on 26.3 | 25 | ANGLE | ⚠️ (to renderer) passed: Fabric Loader 0.20.1 loaded 4 mods; stopped at the GPU limit | — |
+| P6-1 pre-launch checks (memory warning and fix; Forge mod in a Fabric instance, disabled) | — | SwiftShader | ✅ (on the previous run it found a real crash, fixed in `3ba14bc`, D-087) | — |
+| P6-5 backups (create, restore over, restore as new) | — | SwiftShader | ✅ | — |
+| P6-6 update checker (real Modrinth data: Lithium, FerriteCore) | — | SwiftShader | ✅ | — |
+| P6-7 shortcuts (recent, launch from shortcut, removed on delete) | — | SwiftShader | ✅ | — |
 
 ✅ = passed fully. ⚠️ = passed as far as the emulator can go; the title screen of 26.x is not checked.
 
+
+### Real devices (Firebase Test Lab)
+
+`.github/workflows/device-test.yml` runs the **arm64** debug APK on real phones in Firebase Test Lab
+every Wednesday: one with an Adreno GPU and one with a Mali GPU, picked from the physical models Test
+Lab offers that day (D-108). The instrumented test `DeviceLaunchTest` presses Play for:
+- 1.20.1;
+- Fabric 1.21.11;
+- 26.1.2;
+- the newest release, once with Prefer OpenGL and once with Prefer Vulkan.
+
+A launch passes only if all three hold:
+- `latest.log` reaches the title screen;
+- the game is still running 20 s later;
+- the screenshot is drawn.
+
+On a real phone there is no "GPU limit" excuse: a blank screen or a renderer crash fails. Each run
+keeps a video, logcat, `latest.log`, crash reports, a screenshot and the phone's reported GPU and
+Vulkan support. The results fill the **Real device** columns here and in [VERSIONS.md](VERSIONS.md).
+Setup and the free-quota schedule: docs/MAINTENANCE.md, section 9.
+
+Status: the workflow is in place and builds. It has not run on a phone yet, because the Firebase
+secrets (`FIREBASE_SA_KEY`, `FIREBASE_PROJECT_ID`) are not set.
 
 ### What the emulator does not prove
 
