@@ -16,6 +16,8 @@ GitHub app or github.com on a phone.
   one, GitHub builds and tests it, then opens a **pull request** for you to merge (section 1).
 - **Launch tests**: every Monday GitHub starts the newest Minecraft versions in an Android emulator
   (section 2).
+- **Device tests**: every Wednesday GitHub starts Minecraft on two real phones in Firebase Test Lab,
+  one with an Adreno GPU and one with a Mali GPU (section 9).
 
 Contents:
 1. Merge an engine-update pull request
@@ -25,6 +27,8 @@ Contents:
 5. `compat/overrides.json`: every field, with examples
 6. When a build or test fails
 7. One-time GitHub settings
+8. Outside services used by the home features
+9. Device tests on real phones (Firebase Test Lab)
 
 ---
 
@@ -395,3 +399,101 @@ affected; the fix is in the file named.
 
 The weekly **Launch test** coverage run (Saturdays) also checks every Minecraft version still
 launches; its "Version support table" job summary lists each version's result.
+
+---
+
+## 9. Device tests on real phones (Firebase Test Lab)
+
+`.github/workflows/device-test.yml` (**Actions → Device test (Firebase Test Lab)**) installs the
+arm64 debug APK on real phones in Google's Firebase Test Lab and presses Play, using the same CI
+hook as the emulator rows. A launch passes when all three hold:
+1. the game's `latest.log` reaches the title screen;
+2. the game is still running 20 seconds later;
+3. a screenshot shows a drawn screen.
+
+**Phones.** Each run reads the list of physical phones Test Lab offers that day
+(`gcloud firebase test android models list`) and picks one with an **Adreno** GPU (Snapdragon) and
+one with a **Mali** GPU (Google Tensor, Exynos or MediaTek). The model list doesn't say which GPU a
+phone has, so `scripts/ci/device-pick.py` knows chips by model ID (`KNOWN`). It also uses naming
+rules: Samsung IDs ending in `q` are Snapdragon, Pixel 6–9 are Tensor/Mali.
+
+The run summary shows the GPU each phone actually reported, and flags a phone that isn't the family
+it was picked for. When Test Lab adds or removes phones, nothing needs changing unless the summary
+flags a wrong GPU or says "none available": then add the model ID with its family to `KNOWN`.
+
+**What runs.** Each run is one phone running one group of versions:
+
+| Group | Versions | Graphics API |
+|---|---|---|
+| older | 1.20.1 (vanilla), 1.21.11 + Fabric | Auto |
+| newer | 26.1.2; the newest release (read from Mojang's manifest on the day) twice | 26.1.2: Auto; newest: Prefer OpenGL, then Prefer Vulkan |
+
+Each version gets up to 13 minutes, inside Test Lab's 45-minute limit for one run on a physical phone.
+
+**Free quota (Spark plan).** Test Lab allows **5 test runs a day on physical phones** (and 10 on
+virtual ones), for the whole Firebase project. One phone running one group counts as one run.
+
+**Schedule.** Every Wednesday at 05:23 UTC: 2 phones × 2 groups = **4 runs**, which leaves 1 run that
+day for a manual retry. Don't start the full workflow (both groups, both phones) again on the same
+day: the fifth run would succeed, and the sixth to eighth would be refused for quota.
+
+To retry one failed row, start the workflow by hand with **groups** = the failed group and
+**phones** = the failed phone: that is 1 run. If a day's quota is used up, Test Lab refuses the run
+and the job fails with a quota message. Start it again the next day; the quota resets daily.
+Upgrading the Firebase project to Blaze removes the limit: then about $5 per phone-hour.
+
+**Start it by hand.** Actions → **Device test (Firebase Test Lab)** → **Run workflow**. Choose
+**groups** (`all`, `older`, `newer`) and **phones** (`both`, `adreno`, `mali`).
+
+**Read the results.**
+- The run's **Summary** page shows a table per phone and a combined "Real-device results" table:
+  version, Graphics API, result, the renderer the launcher chose, and the game's graphics backend.
+- Each run's artifact **device-<phone>-<group>** holds everything Test Lab recorded:
+  - `video.mp4`;
+  - `logcat`;
+  - the test's XML report;
+  - for each version (under `artifacts/sdcard/Download/verdant/<version>/`): `result.txt`, `device.txt`
+    (model, Android version, GPU, Vulkan support), `screen.png`, `latest.log`,
+    `game-launcher.log`, `options.txt`, `crash-reports/` and the launcher's logs.
+- The summary also links to the run in the Firebase console.
+
+**Setup (once).** The workflow needs two repository secrets:
+- `FIREBASE_SA_KEY`: the JSON key of a service account in the Firebase project;
+- `FIREBASE_PROJECT_ID`: the project ID, e.g. `verdant-9cb55`.
+
+Without them it only writes "Device test skipped" in its summary. To set them up from a phone:
+
+1. Enable the APIs. Open each page below in a browser signed in to the project owner's Google
+   account, and tap **Enable**:
+   - `console.cloud.google.com/apis/library/testing.googleapis.com?project=<project>` (Cloud Testing API)
+   - `console.cloud.google.com/apis/library/toolresults.googleapis.com?project=<project>` (Cloud Tool Results API)
+2. Create the service account:
+   1. Open `console.cloud.google.com/iam-admin/serviceaccounts?project=<project>`.
+   2. Tap **Create service account**, name it `github-device-test`, then tap **Create and continue**.
+   3. For the role, choose **Basic → Editor**, then **Continue** and **Done**.
+3. Create its key: tap the account, open **Keys**, tap **Add key → Create new key → JSON**. A `.json`
+   file downloads.
+4. Add the secrets. On GitHub: repository **Settings → Secrets and variables → Actions → New
+   repository secret**.
+   - `FIREBASE_SA_KEY`: the whole content of the `.json` file.
+   - `FIREBASE_PROJECT_ID`: the project ID.
+
+   Then delete the downloaded file.
+
+Why Editor: Google's Test Lab IAM guide says a test started with `gcloud` stores its results in a
+bucket Firebase creates, and "this requires the principal executing the test to have the
+roles/editor role". The narrower pair, **Firebase Test Lab Admin** with **Firebase Analytics
+Viewer**, works only with a results bucket you own (`--results-bucket`), and buckets need the
+Blaze plan. The key exists only as the GitHub secret. To withdraw access, delete the key or the
+service account on the same page.
+
+**When a phone fails.**
+1. Open `device.txt` (which GPU and driver) and `result.txt` (where it stopped).
+2. Open `crash-reports/` or `latest.log`.
+3. Watch `video.mp4` to see what was on screen.
+
+Renderer problems on one GPU family are fixed in `compat/overrides.json`:
+- a `renderer` preference for that version (section 5);
+- or the order in `engine/.../renderer/Renderers.kt` (`order`).
+
+A real phone has no "emulator GPU limit": a blank screen or a renderer crash there is a real failure.
