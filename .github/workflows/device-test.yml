@@ -1,0 +1,244 @@
+name: Device test (Firebase Test Lab)
+
+# Launches Minecraft on real phones in Firebase Test Lab: one Adreno (Snapdragon) and one Mali
+# phone, picked from the physical models Test Lab offers that day (scripts/ci/device-pick.py).
+# The arm64 debug APK and its instrumented test (app/src/androidTest, DeviceLaunchTest) press
+# Play through the same CI hook as the emulator rows, and pass when the game's log reaches the
+# title screen, the game keeps running and the screenshot shows a drawn screen.
+#
+# Quota (Spark plan): 5 physical-device test runs a day. One run = one phone running one group:
+#   older: 1.20.1 vanilla, 1.21.11 + Fabric
+#   newer: 26.1.2, the newest release with Graphics API "Prefer OpenGL" and "Prefer Vulkan"
+# Two phones x two groups = 4 runs, so the weekly run fits in one day and leaves one run for a
+# manual retry (pick one group and one phone). See docs/MAINTENANCE.md, "Device tests".
+#
+# Needs the repository secrets FIREBASE_SA_KEY (service account JSON key) and
+# FIREBASE_PROJECT_ID. Without them the workflow says so in its summary and does nothing.
+
+on:
+  workflow_dispatch:
+    inputs:
+      groups:
+        description: "Versions: all (both groups), older (1.20.1, Fabric 1.21.11), newer (26.1.2, newest OpenGL + Vulkan)"
+        type: choice
+        options: [all, older, newer]
+        default: all
+      phones:
+        description: "Phones: both, adreno or mali (each phone x group is one of the 5 daily runs)"
+        type: choice
+        options: [both, adreno, mali]
+        default: both
+      ref:
+        description: Commit or branch to test (empty = the one this runs from)
+        type: string
+        default: ""
+  schedule:
+    - cron: "23 5 * * 3" # Wednesdays 05:23 UTC: 4 of the day's 5 physical-device runs
+
+concurrency:
+  group: device-test
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    name: Pick phones and versions
+    runs-on: ubuntu-latest
+    outputs:
+      enabled: ${{ steps.secrets.outputs.enabled }}
+      matrix: ${{ steps.pick.outputs.matrix }}
+    env:
+      HAS_KEY: ${{ secrets.FIREBASE_SA_KEY != '' }}
+      PROJECT: ${{ secrets.FIREBASE_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+      - id: secrets
+        run: |
+          if [ "$HAS_KEY" != true ] || [ -z "$PROJECT" ]; then
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            { echo "### Device test skipped"
+              echo "Add the repository secrets **FIREBASE_SA_KEY** and **FIREBASE_PROJECT_ID** (docs/MAINTENANCE.md, \"Device tests\")."; } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.secrets.outputs.enabled == 'true'
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SA_KEY }}
+      - if: steps.secrets.outputs.enabled == 'true'
+        uses: google-github-actions/setup-gcloud@v2
+      - id: pick
+        if: steps.secrets.outputs.enabled == 'true'
+        env:
+          GROUPS_IN: ${{ inputs.groups || 'all' }}
+          PHONES_IN: ${{ inputs.phones || 'both' }}
+        run: |
+          gcloud firebase test android models list --project "$PROJECT" --filter="form=PHYSICAL" --format=json > models.json
+          fams=$([ "$PHONES_IN" = both ] && echo "adreno mali" || echo "$PHONES_IN")
+          # shellcheck disable=SC2086
+          picks=$(python3 scripts/ci/device-pick.py models.json $fams)
+          latest=$(curl -fsSL --retry 5 https://piston-meta.mojang.com/mc/game/version_manifest_v2.json | jq -r .latest.release)
+          older="1.20.1/vanilla/auto/1.20.1+1.21.11/fabric/auto/fabric-1.21.11"
+          newer="26.1.2/vanilla/auto/26.1.2+$latest/vanilla/opengl/$latest-opengl+$latest/vanilla/vulkan/$latest-vulkan"
+          matrix=$(jq -nc --argjson p "$picks" --arg g "$GROUPS_IN" --arg older "$older" --arg newer "$newer" '
+            {include: [ $p | to_entries[] | select(.value != null) | .value as $d |
+              ({older: $older, newer: $newer} | to_entries[] | select($g == "all" or $g == .key)) as $grp |
+              {name: ($d.name + " (" + $d.family + "), " + $grp.key), family: $d.family, model: $d.model,
+               version: $d.version, group: $grp.key, configs: $grp.value} ]}')
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Phones picked from Test Lab's physical models"
+            echo "$picks" | jq -r 'to_entries[] | "- **\(.key)**: " + (if .value then "\(.value.name) (`\(.value.model)`, API \(.value.version))" else "none available" end)'
+            echo
+            echo "Newest release: **$latest**. Runs: $(jq '.include | length' <<<"$matrix") of the 5 physical-device runs a day."
+            echo
+            echo "<details><summary>All physical models offered today</summary>"
+            echo
+            jq -r '.[] | "- `\(.id)` \(.name) (\(.manufacturer // "")), API \(.supportedVersionIds | join(", "))"' models.json
+            echo "</details>"
+          } >> "$GITHUB_STEP_SUMMARY"
+          [ "$(jq '.include | length' <<<"$matrix")" -gt 0 ] || { echo "::error::No phone found for: $fams"; exit 1; }
+
+  build:
+    name: Build arm64 APK and its test
+    needs: plan
+    if: needs.plan.outputs.enabled == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      NDK_VERSION: "25.2.9519653"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+          submodules: recursive
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: |
+            17
+            21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install Android SDK platform and NDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;${NDK_VERSION}" "platforms;android-37.2" "platform-tools" > /dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
+      - run: ./gradlew --stacktrace assembleArm64Debug assembleArm64DebugAndroidTest
+      - run: |
+          mkdir apks
+          cp app/build/outputs/apk/arm64/debug/*.apk apks/app.apk
+          cp app/build/outputs/apk/androidTest/arm64/debug/*.apk apks/test.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: device-apks
+          path: apks
+          if-no-files-found: error
+          retention-days: 7
+
+  run:
+    name: ${{ matrix.name }}
+    needs: [plan, build]
+    if: needs.plan.outputs.enabled == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      PROJECT: ${{ secrets.FIREBASE_PROJECT_ID }}
+      RUN: ${{ matrix.family }}-${{ matrix.group }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: device-apks
+          path: apks
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SA_KEY }}
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Run on ${{ matrix.model }} (API ${{ matrix.version }}) in Test Lab
+        id: lab
+        run: |
+          dir="device-test/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}/$RUN"
+          echo "dir=$dir" >> "$GITHUB_OUTPUT"
+          set +e
+          # Three versions at up to 13 minutes each fit in Test Lab's 45-minute limit for a physical phone.
+          gcloud firebase test android run --project "$PROJECT" --type instrumentation \
+            --app apks/app.apk --test apks/test.apk \
+            --device "model=${{ matrix.model }},version=${{ matrix.version }},locale=en,orientation=landscape" \
+            --timeout 45m --no-use-orchestrator --num-flaky-test-attempts 0 --record-video \
+            --environment-variables "configs=${{ matrix.configs }},minutesPerVersion=13" \
+            --directories-to-pull /sdcard/Download/verdant \
+            --results-dir "$dir" 2>&1 | tee gcloud.txt
+          code=${PIPESTATUS[0]}
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          bucket=$(grep -oE "test-lab-[a-z0-9_-]+" gcloud.txt | head -1)
+          echo "bucket=$bucket" >> "$GITHUB_OUTPUT"
+          echo "console=$(grep -oE 'https://console\.firebase\.google\.com/[^] ]+' gcloud.txt | head -1)" >> "$GITHUB_OUTPUT"
+          # gcloud exit codes: 0 passed, 10 a test failed, 15 unknown, 18 incompatible device, 19 cancelled, 20 Test Lab error.
+          exit 0
+      - name: Download logs, screenshots and video from Test Lab
+        if: steps.lab.outputs.bucket != ''
+        run: |
+          mkdir -p "results/$RUN"
+          gsutil -m cp -r "gs://${{ steps.lab.outputs.bucket }}/${{ steps.lab.outputs.dir }}/*" "results/$RUN/" || echo "::warning::Couldn't download all results"
+          cp gcloud.txt "results/$RUN/" 2>/dev/null || true
+          find results -type f | sed 's/^/  /' | head -80
+      - name: Summary
+        id: sum
+        run: |
+          {
+            echo "### ${{ matrix.name }}"
+            echo "Test Lab: ${{ steps.lab.outputs.console || 'no link (see the job log)' }} · gcloud exit code ${{ steps.lab.outputs.code }}"
+            echo
+            python3 scripts/ci/device-summary.py results || true
+            echo
+            echo "Logs, latest.log, crash reports, screenshots and the video: artifact **device-$RUN**."
+          } >> "$GITHUB_STEP_SUMMARY"
+          python3 scripts/ci/device-summary.py results > /dev/null && echo "ok=true" >> "$GITHUB_OUTPUT" || echo "ok=false" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: device-${{ env.RUN }}
+          path: results
+          retention-days: 30
+      - name: Result
+        run: |
+          code="${{ steps.lab.outputs.code }}"
+          [ "$code" = 0 ] && [ "${{ steps.sum.outputs.ok }}" = true ] && exit 0
+          echo "::error::${{ matrix.name }}: gcloud exit code $code; see the summary and the device-$RUN artifact"
+          exit 1
+
+  summary:
+    name: Real-device results
+    needs: [plan, run]
+    if: always() && needs.plan.outputs.enabled == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: device-*-*
+          path: all
+          merge-multiple: true
+      - run: |
+          python3 scripts/ci/device-summary.py all --json device-results.json > table.md || true
+          { echo "## Real-device results"; echo; cat table.md; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: device-results
+          path: |
+            device-results.json
+            table.md
+          retention-days: 90

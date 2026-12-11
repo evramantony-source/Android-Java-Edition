@@ -66,7 +66,8 @@ class CiActivity : ComponentActivity() {
         // once); two runs of one scenario would race on the same instance folder.
         // It must stay open (Android 14 freezes a process with no visible activity); it just
         // doesn't start the scenario again.
-        if (!started.add(scenario)) {
+        // "run" tells two deliberate starts apart (the device test launches several versions in one process).
+        if (!started.add(scenario + (extras.getString("run") ?: ""))) {
             Log.i(TAG, "scenario $scenario already running, not starting it again")
             return
         }
