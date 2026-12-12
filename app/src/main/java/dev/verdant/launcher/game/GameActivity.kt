@@ -120,6 +120,7 @@ class GameActivity : ComponentActivity(), TextureView.SurfaceTextureListener {
     internal val input = object : GameInput {
         override fun key(glfw: Int, pressed: Boolean) {
             val m = mods.onKey(glfw, pressed)
+            noteSent("key $glfw ${if (pressed) "down" else "up"}")
             engine.sendInput(InputEvent.Key(glfw, pressed, m))
         }
         override fun char(c: Char) = engine.sendInput(InputEvent.Text(c))
@@ -617,6 +618,7 @@ class GameActivity : ComponentActivity(), TextureView.SurfaceTextureListener {
                     dev.verdant.core.model.MouseMode.entries.firstOrNull { it.name == m }?.let { mode -> updateControls { it.copy(mouseMode = mode) } }
                 }
                 if (intent.getBooleanExtra("clear", false)) synchronized(sentLog) { sentLog.clear() }
+                intent.getStringExtra("gesture")?.let { ciGesture(it) }
                 lifecycleScope.launch { delay(300); writeDiagnostics() }
             }
         }
@@ -625,6 +627,47 @@ class GameActivity : ComponentActivity(), TextureView.SurfaceTextureListener {
     }
 
     private var ciReceiver: android.content.BroadcastReceiver? = null
+
+    /**
+     * Input that `adb shell input` can't make on Android 14 (it has no scroll command and only one
+     * finger), sent through the activity's own handlers as Android would deliver it:
+     * "scroll2" two fingers dragged down the middle of the screen (the touch layer's scroll gesture),
+     * "wheel" a mouse wheel turn.
+     */
+    private fun ciGesture(name: String) {
+        val w = root.width.toFloat(); val h = root.height.toFloat()
+        val d = resources.displayMetrics.density
+        when (name) {
+            "scroll2" -> lifecycleScope.launch {
+                val t0 = android.os.SystemClock.uptimeMillis()
+                val props = Array(2) { i -> MotionEvent.PointerProperties().apply { id = i; toolType = MotionEvent.TOOL_TYPE_FINGER } }
+                val coords = Array(2) { i -> MotionEvent.PointerCoords().apply { x = w * (0.42f + 0.16f * i); y = h * 0.35f; pressure = 1f; size = 1f } }
+                fun send(action: Int, count: Int, time: Long) {
+                    val e = MotionEvent.obtain(t0, time, action, count, props, coords, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0)
+                    dispatchTouchEvent(e); e.recycle()
+                }
+                send(MotionEvent.ACTION_DOWN, 1, t0)
+                send(MotionEvent.ACTION_POINTER_DOWN or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), 2, t0 + 20)
+                // 12 steps of 12 dp: 144 dp, three of the touch layer's 40 dp scroll steps.
+                for (i in 1..12) {
+                    delay(16)
+                    coords.forEach { it.y += 12 * d }
+                    send(MotionEvent.ACTION_MOVE, 2, t0 + 20 + i * 16L)
+                }
+                delay(16)
+                val tEnd = android.os.SystemClock.uptimeMillis()
+                send(MotionEvent.ACTION_POINTER_UP or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), 2, tEnd)
+                send(MotionEvent.ACTION_UP, 1, tEnd + 10)
+            }
+            "wheel" -> {
+                val props = arrayOf(MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_MOUSE })
+                val coords = arrayOf(MotionEvent.PointerCoords().apply { x = w / 2; y = h / 2; setAxisValue(MotionEvent.AXIS_VSCROLL, -2f) })
+                val now = android.os.SystemClock.uptimeMillis()
+                val e = MotionEvent.obtain(now, now, MotionEvent.ACTION_SCROLL, 1, props, coords, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_MOUSE, 0)
+                dispatchGenericMotionEvent(e); e.recycle()
+            }
+        }
+    }
 
     override fun onDestroy() {
         ciReceiver?.let { runCatching { unregisterReceiver(it) } }

@@ -181,11 +181,20 @@ display_test() { # after the title screen, on versions the emulator draws
   adb shell input swipe $ax $ay $ex $ey 800
   diag click 2
   dstep "direct touch: tap clicks under the finger, drag holds and releases there" $DCHECK click "$OUT/display-click.txt" $tx $ty $ex $ey
-  # Mouse wheel (a physical mouse's scroll; two-finger scrolling can't be injected with adb).
-  ci_game --ez clear true; sleep 1
-  adb shell input mouse scroll $((W/2)) $((H/2)) --axis VSCROLL,-2 >/dev/null 2>&1 || true
-  diag scroll 2
-  dstep "mouse wheel reaches the game" $DCHECK scroll "$OUT/display-scroll.txt"
+  # A default layout button where it is drawn: F3 (pressed twice, so the debug screen goes away again).
+  ci_game --es mouseMode SLIDE --ez clear true; sleep 1
+  read -r bx by < <($DCHECK boxcentre "$OUT/display-start.txt" F3)
+  adb shell input tap "$bx" "$by"; sleep 1; adb shell input tap "$bx" "$by"
+  diag button 2
+  dstep "default button F3 works where it is drawn" $DCHECK key "$OUT/display-button.txt" 292
+  # Scrolling: Android 14's adb "input" has no scroll command and only one finger, so the debug
+  # build sends these through the activity's own touch and mouse handlers (GameActivity.ciGesture).
+  ci_game --ez clear true --es gesture scroll2
+  diag scroll2 3
+  dstep "two-finger scroll reaches the game" $DCHECK scroll "$OUT/display-scroll2.txt"
+  ci_game --ez clear true --es gesture wheel
+  diag wheel 2
+  dstep "mouse wheel reaches the game" $DCHECK scroll "$OUT/display-wheel.txt"
   ci_game --es mouseMode SLIDE --ez clear true
 }
 display_test_sdl() { # 26.x rows the emulator can't draw: orientation and sizes from the last record

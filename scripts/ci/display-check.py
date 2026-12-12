@@ -11,7 +11,9 @@ orientation, view/framebuffer/window sizes, control boxes and the recent input i
                                                        finger's movement, then a tap clicked where it was
   display-check.py click after.txt TX TY EX EY         direct touch (click): a tap at TX,TY clicked there and a
                                                        drag ending at EX,EY held the button down and released it there
-  display-check.py scroll after.txt                    a mouse wheel scroll reached the game
+  display-check.py scroll after.txt                    a scroll (two fingers or mouse wheel) reached the game
+  display-check.py key after.txt GLFWKEY               a layout button's key was pressed and released
+  display-check.py boxcentre display.txt LABEL         prints the screen px centre of the control LABEL
 
 Positions are screen px; every one the game got must equal the screen position times the
 framebuffer/surface factor (the resolution scale). Exits 1 with the reasons when a check fails.
@@ -171,8 +173,27 @@ def scroll(after):
     need(any(abs(float(s.split()[1].split(",")[1])) > 0 for s in sc), f"scroll reached the game: {sc[-2:]}")
 
 
+def key(after, code):
+    _, sent, _ = read(after)
+    keys = [s for s in sent if s.startswith(f"key {code} ")]
+    need(any(s.endswith("down") for s in keys) and any(s.endswith("up") for s in keys), f"key {code} pressed and released: {keys}")
+
+
+def boxcentre(path, label):
+    kv, _, boxes = read(path)
+    l, t, r, b = (int(v) for v in (kv.get("cutout") or "0,0,0,0").split(","))
+    for line in boxes:
+        m = re.match(r"(\S+)\[[^]]*\] (-?\d+),(-?\d+) (\d+)x(\d+)", line)
+        if m and m.group(1) == label:
+            x, y, w, h = map(int, m.groups()[1:])
+            print(l + x + w // 2, t + y + h // 2); return
+    sys.exit(f"no control {label}")
+
+
 def main():
     cmd = sys.argv[1]
+    if cmd == "boxcentre":
+        boxcentre(sys.argv[2], sys.argv[3]); return
     if cmd == "size":
         kv, _, _ = read(sys.argv[2]); print(*wh(kv.get("view"))); return
     if cmd == "layout":
@@ -185,6 +206,8 @@ def main():
         click(sys.argv[2], *map(int, sys.argv[3:7]))
     elif cmd == "scroll":
         scroll(sys.argv[2])
+    elif cmd == "key":
+        key(sys.argv[2], int(sys.argv[3]))
     else:
         sys.exit(f"unknown check {cmd}")
     sys.exit(1 if errors else 0)
