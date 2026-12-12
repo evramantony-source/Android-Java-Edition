@@ -81,6 +81,33 @@ built from that commit.
 ✅ = passed fully. ⚠️ = passed as far as the emulator can go; the title screen of 26.x is not checked.
 
 
+### Display and touch (emulator display test)
+
+These rows reproduce the conditions of a phone report (Galaxy S25 Ultra, 26.4 Fabric: portrait
+picture in the bottom-left corner, overlapping buttons, dead virtual mouse; fixes in D-109). The
+emulator starts in **portrait with rotation lock on**. Each row presses Play and then checks
+(D-110, `scripts/ci/display-check.py`):
+
+| Check | How |
+|---|---|
+| Landscape | the activity's configuration is landscape, and its requested orientation is still `sensorLandscape` after SDL asked for its own |
+| Framebuffer = surface × scale | the view (= window) size times the resolution scale, rounded to even numbers, equals the framebuffer, the size sent to the game, the GLFW window size and, for 26.x, the SDL window size |
+| Picture fills the screen | the screenshot is landscape and none of its 16 cells is all black |
+| Controls | exactly one control overlay; no two control boxes that can show together overlap |
+| Virtual mouse (slide) | a drag moves the pointer by the finger's movement; a tap clicks the left button where the pointer is, at pointer × scale in game pixels |
+| Direct touch (click) | a tap clicks at the finger; a drag holds the left button, follows the finger and releases where it ends |
+| Scroll | a mouse-wheel scroll reaches the game (two-finger scrolling can't be injected with `adb`) |
+
+| Row | Scale | Result |
+|---|---|---|
+| 1.20.1 (GLFW) | 50 % | first run in progress (Launch test run 49014893138) |
+| 1.20.1 (GLFW) | 100 % | first run in progress (Launch test run 49014893138) |
+| newest 1.21.x (GLFW) | 75 % | first run in progress (Launch test run 49014893138) |
+| newest release (SDL window; the emulator can't draw it, so orientation and sizes only) | 75 % | first run in progress (Launch test run 49014893138) |
+
+The default layout is also checked without an emulator: `LayoutGeometryTest` covers 12 landscape
+screens from 540×320 dp (a 5" phone minus a cutout) to a 13" tablet, at 4 densities.
+
 ### Real devices (Firebase Test Lab)
 
 `.github/workflows/device-test.yml` runs the **arm64** debug APK on real phones in Firebase Test Lab

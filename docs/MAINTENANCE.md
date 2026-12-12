@@ -29,6 +29,7 @@ Contents:
 7. One-time GitHub settings
 8. Outside services used by the home features
 9. Device tests on real phones (Firebase Test Lab)
+10. Display and touch problems (orientation, picture size, controls)
 
 ---
 
@@ -497,3 +498,29 @@ Renderer problems on one GPU family are fixed in `compat/overrides.json`:
 - or the order in `engine/.../renderer/Renderers.kt` (`order`).
 
 A real phone has no "emulator GPU limit": a blank screen or a renderer crash there is a real failure.
+
+## 10. Display and touch problems (orientation, picture size, controls)
+
+**On a phone.** In the game menu, open **Controls** and turn on **Touch debug**. It shows:
+- a cross where each touch lands;
+- that touch in screen pixels and in game pixels;
+- the last cursor position and button event sent to the game;
+- the surface and framebuffer sizes.
+
+Game pixels must equal screen pixels times the resolution scale. The framebuffer must equal the
+surface times the scale. Ask the reporter for a screenshot with it on.
+
+**In CI.** The Launch test's "Display …" rows start the emulator in portrait with rotation lock on.
+They check orientation, sizes, controls and touch input (TEST_REPORT, "Display and touch").
+
+To rerun only those checks for another version or scale, run the emulator script locally with
+`DISPLAY_SCALE=<percent>` set. Their files are in the row's artifact:
+- `display-*.txt`: what the game reported at each step;
+- `display-checks.txt`: each check and its result;
+- `display-screen.png`: the screenshot used for the fill check.
+
+**Default controls.** The default layout is generated: edit `scripts/controls/default-layout.py`,
+run it, and commit `controls/src/main/assets/controls/verdant_default.json`.
+`LayoutGeometryTest` fails if any two buttons overlap, or a button leaves the screen, on screens
+from 540×320 dp to a 13" tablet. A default that a player never changed is replaced on update. One
+they edited is left alone.
