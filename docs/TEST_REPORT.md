@@ -101,10 +101,12 @@ emulator starts in **portrait with rotation lock on**. Each row presses Play and
 
 | Row | Scale | Result |
 |---|---|---|
-| 1.20.1 (GLFW) | 50 % | first run in progress (Launch test run 49014893138) |
-| 1.20.1 (GLFW) | 100 % | first run in progress (Launch test run 49014893138) |
-| newest 1.21.x (GLFW) | 75 % | first run in progress (Launch test run 49014893138) |
-| newest release (SDL window; the emulator can't draw it, so orientation and sizes only) | 75 % | first run in progress (Launch test run 49014893138) |
+| 1.20.1 (GLFW) | 50 % | ✅ all checks (framebuffer 320×160 for a 640×320 view) |
+| 1.20.1 (GLFW) | 100 % | ✅ all checks |
+| newest 1.21.x (GLFW) | 75 % | ✅ all checks (1.21.11; framebuffer 480×240) |
+| newest release (SDL window; the emulator can't draw it, so orientation and sizes only) | 75 % | ✅ (26.4): SDL asked for sensor-portrait (7), the activity stayed sensor-landscape (6); SDL window 480×240 = framebuffer; start-up log hidden by the first frame |
+
+Launch test run 49016320039, commit `3e470b5`, 2026-12-12; the emulator is 640×320 px at density 1. The first run (49014893138) passed every check but the mouse wheel, which `adb` on Android 14 can't send.
 
 The default layout is also checked without an emulator: `LayoutGeometryTest` covers 12 landscape
 screens from 540×320 dp (a 5" phone minus a cutout) to a 13" tablet, at 4 densities.
