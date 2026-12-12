@@ -96,7 +96,8 @@ emulator starts in **portrait with rotation lock on**. Each row presses Play and
 | Controls | exactly one control overlay; no two control boxes that can show together overlap |
 | Virtual mouse (slide) | a drag moves the pointer by the finger's movement; a tap clicks the left button where the pointer is, at pointer × scale in game pixels |
 | Direct touch (click) | a tap clicks at the finger; a drag holds the left button, follows the finger and releases where it ends |
-| Scroll | a mouse-wheel scroll reaches the game (two-finger scrolling can't be injected with `adb`) |
+| Default button | a tap on the drawn box of the default layout's F3 button sends F3 down and up |
+| Scroll | a two-finger drag and a mouse-wheel turn each send a scroll to the game. Android 14's `adb shell input` has no scroll command and only one finger, so the debug build sends these two through the activity's own touch and mouse handlers |
 
 | Row | Scale | Result |
 |---|---|---|
