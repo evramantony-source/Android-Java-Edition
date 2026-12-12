@@ -1189,6 +1189,9 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
     /**
      * This can be overridden
      */
+    /** The orientation SDL last asked for (for the CI display test); -1 when it never asked. */
+    public static volatile int lastRequestedOrientation = -1;
+
     public static void setOrientationBis(int w, int h, boolean resizable, String hint)
     {
         int orientation_landscape = -1;
@@ -1254,6 +1257,8 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
         }
 
         Log.v(TAG, "setOrientation() requestedOrientation=" + req + " width=" + w +" height="+ h +" resizable=" + resizable + " hint=" + hint);
+        lastRequestedOrientation = req;
+        // Verdant's GameActivity turns every request into sensorLandscape (the game is always landscape).
         mSingleton.setRequestedOrientation(req);
     }
 

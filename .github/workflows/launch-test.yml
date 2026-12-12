@@ -106,7 +106,11 @@ jobs:
             {name: ($r + " release, Vulkan (to renderer)"),    version: $r,       loader: "vanilla", api: "vulkan", gpu: "swangle_indirect",     limit: "renderer", timeout: 45},
             {name: ($s + " snapshot, OpenGL (to renderer)"),   version: $s,       loader: "vanilla", api: "opengl", gpu: "swangle_indirect",     limit: "renderer", timeout: 45},
             {name: ($s + " snapshot, Vulkan (to renderer)"),   version: $s,       loader: "vanilla", api: "vulkan", gpu: "swangle_indirect",     limit: "renderer", timeout: 45},
-            {name: ("Fabric " + $r + " (to renderer)"),        version: $r,       loader: "fabric",  api: "opengl", gpu: "swangle_indirect",     limit: "renderer", timeout: 45}
+            {name: ("Fabric " + $r + " (to renderer)"),        version: $r,       loader: "fabric",  api: "opengl", gpu: "swangle_indirect",     limit: "renderer", timeout: 45},
+            {name: "Display 1.20.1, portrait start, 50%",      version: "1.20.1", loader: "vanilla", api: "opengl", gpu: "swiftshader_indirect", limit: "", timeout: 45, display: "50"},
+            {name: "Display 1.20.1, portrait start, 100%",     version: "1.20.1", loader: "vanilla", api: "opengl", gpu: "swiftshader_indirect", limit: "", timeout: 45, display: "100"},
+            {name: ("Display " + $v + ", portrait start, 75%"), version: $v,      loader: "vanilla", api: "opengl", gpu: "swiftshader_indirect", limit: "", timeout: 45, display: "75"},
+            {name: ("Display " + $r + " SDL window, portrait start, 75% (to renderer)"), version: $r, loader: "vanilla", api: "opengl", gpu: "swangle_indirect", limit: "renderer", timeout: 45, display: "75"}
           ]}')
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
 
@@ -213,12 +217,12 @@ jobs:
           # pipe checksum is off there: with swangle it aborted the emulator on a texture upload.
           emulator-options: -no-snapshot-save ${{ matrix.gpu != 'swiftshader_indirect' && '-no-snapshot-load -feature GLESDynamicVersion,-GLPipeChecksum' || '' }} -no-window -gpu ${{ matrix.gpu }} -no-boot-anim -camera-back none
           disable-animations: true
-          script: LIMIT="${{ matrix.limit }}" API="${{ matrix.api }}" PACK="${{ matrix.pack }}" SEED="${{ matrix.seed }}" RENDERER="${{ matrix.renderer }}" scripts/ci/emulator-run.sh "$(ls apk/*.apk | head -1)" out ${{ matrix.timeout || 45 }} launch --es version "${{ matrix.version }}" --es loader "${{ matrix.loader }}" --es api "${{ matrix.api }}"
+          script: LIMIT="${{ matrix.limit }}" API="${{ matrix.api }}" PACK="${{ matrix.pack }}" SEED="${{ matrix.seed }}" RENDERER="${{ matrix.renderer }}" DISPLAY_SCALE="${{ matrix.display }}" scripts/ci/emulator-run.sh "$(ls apk/*.apk | head -1)" out ${{ matrix.timeout || 45 }} launch --es version "${{ matrix.version }}" --es loader "${{ matrix.loader }}" --es api "${{ matrix.api }}"
       - name: Upload artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: launch-${{ matrix.version }}-${{ matrix.loader }}-${{ matrix.api }}-${{ matrix.gpu }}
+          name: launch-${{ matrix.version }}-${{ matrix.loader }}-${{ matrix.api }}-${{ matrix.gpu }}${{ matrix.pack && '-pack' || '' }}${{ matrix.seed && '-seed' || '' }}${{ matrix.display && format('-display{0}', matrix.display) || '' }}
           path: out
           if-no-files-found: warn
           retention-days: 14

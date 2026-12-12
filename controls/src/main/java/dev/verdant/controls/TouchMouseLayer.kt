@@ -61,8 +61,14 @@ fun TouchMouseLayer(
     onTouch: () -> Unit,
     onLongPress: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Where this layer's top left is on the overlay (it can sit inside the safe area). */
+    origin: Offset = Offset.Zero,
+    /** The overlay's size, which the pointer stays inside; this layer's own size when null. */
+    area: androidx.compose.ui.unit.IntSize? = null,
 ) {
     val s by rememberUpdatedState(settings)
+    val at by rememberUpdatedState(origin)
+    val room by rememberUpdatedState(area)
     val currentInput by rememberUpdatedState(input)
     val moveOnly by rememberUpdatedState(isMoveOnlyPointer)
     val occupy by rememberUpdatedState(onOccupiedPointer)
@@ -80,7 +86,11 @@ fun TouchMouseLayer(
                 val scrollPair = HashSet<PointerId>()
                 var scrollRest = 0f
 
-                fun bounds(p: Offset) = Offset(p.x.coerceIn(0f, size.width.toFloat()), p.y.coerceIn(0f, size.height.toFloat()))
+                fun bounds(p: Offset): Offset {
+                    val w = room?.width ?: size.width
+                    val h = room?.height ?: size.height
+                    return Offset(p.x.coerceIn(0f, w.toFloat()), p.y.coerceIn(0f, h.toFloat()))
+                }
 
                 fun movePointer(to: Offset) {
                     pointer.value = bounds(to)
@@ -131,7 +141,7 @@ fun TouchMouseLayer(
                                                 buzz()
                                             }
                                         }
-                                        if (!grabbing && s.mouseMode == MouseMode.CLICK) movePointer(c.position)
+                                        if (!grabbing && s.mouseMode == MouseMode.CLICK) movePointer(c.position + at)
                                     } else if (!grabbing && s.scrollGesture && scrollPair.isEmpty() && first != null &&
                                         !first.moveOnly && !first.dragging && !first.longPressed && c.uptimeMillis - first.downTime <= SCROLL_PAIR_MS
                                     ) {
@@ -161,7 +171,7 @@ fun TouchMouseLayer(
                                                 }
                                                 MouseMode.CLICK -> {
                                                     if (t.longPressed) currentInput.mouseButton(Glfw.MOUSE_LEFT, false)
-                                                    else { movePointer(c.position); currentInput.click(Glfw.MOUSE_LEFT) }
+                                                    else { movePointer(c.position + at); currentInput.click(Glfw.MOUSE_LEFT) }
                                                 }
                                             }
                                         }
@@ -195,7 +205,7 @@ fun TouchMouseLayer(
                                     }
                                     else -> {
                                         if (!t.longPressed && t.dragging) { t.longPressed = true; currentInput.mouseButton(Glfw.MOUSE_LEFT, true) }
-                                        movePointer(c.position)
+                                        movePointer(c.position + at)
                                     }
                                 }
                                 c.consume()

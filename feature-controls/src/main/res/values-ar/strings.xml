@@ -42,6 +42,8 @@
     <string name="c_show_memory">عرض استخدام الذاكرة</string>
     <string name="c_perf_overlay">لوحة الأداء</string>
     <string name="c_perf_overlay_sum">رسم الإطارات، زمن الإطار، الذاكرة، البطارية والحرارة</string>
+    <string name="c_touch_debug">تصحيح اللمس</string>
+    <string name="c_touch_debug_sum">يعرض موضع كل لمسة على الشاشة وفي اللعبة، وحجم السطح</string>
     <string name="c_show_menu_ball">عرض زر القائمة</string>
     <string name="c_show_menu_ball_sum">عند الإيقاف، تفتح إيماءة الرجوع قائمة اللعبة.</string>
     <string name="c_menu_ball_opacity">شفافية زر القائمة</string>

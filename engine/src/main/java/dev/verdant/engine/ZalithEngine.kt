@@ -212,6 +212,7 @@ class ZalithEngine(
         }
         ZLBridge.setupBridgeWindow(surface)
         CallbackBridge.sendUpdateWindowSize(width, height)
+        lastSize = width to height
         Thread({
             val code = try {
                 GameLauncher(context, request, width, height, launcherName, launcherVersion).launch()
@@ -241,7 +242,32 @@ class ZalithEngine(
         }
     }
 
-    override fun resize(width: Int, height: Int) = CallbackBridge.sendUpdateWindowSize(width, height)
+    /**
+     * Tells the game its window and framebuffer are now [width]×[height] (as upstream VMActivity's
+     * refreshWindowSize). The GLFW path fires the window and framebuffer size callbacks on the render
+     * thread; Minecraft 26.x opens its window with SDL, which only learns a new size from the SDL
+     * surface, so that is resized too. Both make the game set its viewport to the new size.
+     * Main thread only.
+     */
+    override fun resize(width: Int, height: Int) {
+        if (width <= 0 || height <= 0) return
+        com.movtery.zalithlauncher.bridge.ZLBridgeStates.onWindowChange()
+        CallbackBridge.sendUpdateWindowSize(width, height)
+        if (com.movtery.zalithlauncher.game.sdl.SdlBridge.sdlEnabled) {
+            org.libsdl.app.SDLActivity.getSDLSurface()?.let { surface ->
+                surface.surfaceChanged()
+                surface.nativeResize(width, height)
+            }
+        }
+        lastSize = width to height
+    }
+
+    /** The size last sent with [resize] or [launch], for diagnostics. */
+    @Volatile var lastSize: Pair<Int, Int> = 0 to 0
+        private set
+
+    /** Is the game window an SDL window (Minecraft 26.x) rather than GLFW? */
+    val usesSdl: Boolean get() = com.movtery.zalithlauncher.game.sdl.SdlBridge.sdlEnabled
 
     override fun sendInput(event: InputEvent) {
         when (event) {

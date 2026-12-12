@@ -14,13 +14,14 @@ import java.io.File
 class LayoutStoreTest {
     @get:Rule val tmp = TemporaryFolder()
     private val upstream = File("../third_party/zalith/ZalithLauncher/src/main/assets/default_layout.json")
+    private val verdant = File("src/main/assets/controls/verdant_default.json")
     private lateinit var store: LayoutStore
     private lateinit var dir: File
 
     @Before fun setUp() {
         assertTrue("submodule checkout needed", upstream.isFile)
         dir = tmp.newFolder("layouts")
-        store = LayoutStore(dir) { upstream.inputStream() }
+        store = LayoutStore(dir, { upstream.inputStream() }) { verdant.inputStream() }
     }
 
     @Test fun defaultLayoutIsInstalledAndReadable() {
@@ -67,6 +68,23 @@ class LayoutStoreTest {
         // Deleting the default puts upstream's copy back.
         store.delete(LayoutStore.DEFAULT)
         assertTrue(store.exists(LayoutStore.DEFAULT))
+    }
+
+    @Test fun untouchedZalithDefaultIsReplacedAndKept() {
+        upstream.copyTo(File(dir, LayoutStore.DEFAULT))
+        val list = store.list()
+        assertTrue(File(dir, LayoutStore.DEFAULT).readBytes().contentEquals(verdant.readBytes()))
+        val kept = list.first { it.fileName.startsWith("zalith-default") }
+        assertEquals("Zalith default", kept.name)
+        assertTrue(File(dir, kept.fileName).readBytes().contentEquals(upstream.readBytes()))
+    }
+
+    @Test fun editedDefaultIsLeftAlone() {
+        val edited = upstream.readText().replace("\"Esc\"", "\"Escape\"")
+        File(dir, LayoutStore.DEFAULT).writeText(edited)
+        store.list()
+        assertEquals(edited, File(dir, LayoutStore.DEFAULT).readText())
+        assertFalse(dir.list()!!.any { it.startsWith("zalith-default") })
     }
 
     @Test fun safeNames() {

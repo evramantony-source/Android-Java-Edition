@@ -18,6 +18,14 @@
 # the game loaded "Verdant CI pack".
 # RENDERER (environment): a renderer id or name for the instance (else the launcher's choice).
 #
+# DISPLAY_SCALE (environment, a resolution scale in percent): the display test. The emulator starts
+# in portrait with rotation locked; after the title screen, scripts/ci/display-check.py checks the
+# game turned landscape, its framebuffer is the surface size times the scale (GLFW and SDL), the
+# picture fills the screen, there is one control overlay with no overlapping buttons, and touches
+# reach the game at the right coordinates (virtual mouse: drag and tap; direct touch: tap and drag;
+# mouse wheel). With LIMIT=renderer (26.x, which the emulator can't draw) only the orientation and
+# sizes are checked, from the last record the game wrote.
+#
 # Versions before 1.7 write no logs/latest.log. For those the row passes with status "screen" when
 # the game process has run for two minutes, the game's output (launcher_latest.log) shows no crash,
 # and a screenshot shows a drawn screen in the middle of the display (scripts/ci/screen-check.py).
@@ -41,12 +49,19 @@ if ! echo "$inst" | grep -q '^Success'; then
   echo "install failed" > "$OUT/status.txt"; echo "::error title=Install failed::$(basename "$OUT"): the APK under test did not install"
   kill "${LOGCAT_PID:-0}" 2>/dev/null; exit 1
 fi
+DISPLAY_SCALE="${DISPLAY_SCALE:-}"
+if [ -n "$DISPLAY_SCALE" ]; then
+  # As on the phone that showed the bug: portrait, rotation lock on.
+  adb shell settings put system accelerometer_rotation 0
+  adb shell settings put system user_rotation 0
+  log "Display test: portrait with rotation locked, resolution scale ${DISPLAY_SCALE}%"
+fi
 adb logcat -c
 adb logcat -v threadtime > "$OUT/logcat.txt" 2>&1 &
 LOGCAT_PID=$!
 
 # An empty extra value would be dropped by the shell, so PACK is only passed when set.
-adb shell am start -W -n "$PKG/dev.verdant.launcher.ci.CiActivity" --es scenario "$SCENARIO" "$@" ${PACK:+--es pack "$PACK"} ${SEED:+--es seed "$SEED"} ${RENDERER:+--es renderer "$RENDERER"} 2>&1 | tee -a "$OUT/runner.txt"
+adb shell am start -W -n "$PKG/dev.verdant.launcher.ci.CiActivity" --es scenario "$SCENARIO" "$@" ${PACK:+--es pack "$PACK"} ${SEED:+--es seed "$SEED"} ${RENDERER:+--es renderer "$RENDERER"} ${DISPLAY_SCALE:+--es scale "$DISPLAY_SCALE"} 2>&1 | tee -a "$OUT/runner.txt"
 # A rejected start (bad arguments, missing activity) would otherwise wait out the whole timeout.
 if grep -qE "^(Error|Exception occurred)" "$OUT/runner.txt"; then
   log "The test activity did not start"; echo "STATUS: start-failed" >> "$OUT/runner.txt"
@@ -126,6 +141,57 @@ frozen_at_limit() { # $1 = latest.log text
   echo "$1" | grep -q "Reloading ResourceManager" || return 1
   grep -q "called unimplemented OpenGL ES API" "$OUT/logcat.txt" || return 1
   froze=1
+}
+
+# ------------------------------------------------------------------ display test (DISPLAY_SCALE)
+DCHECK="python3 $(dirname "$0")/display-check.py"
+diag() { # $1 = name: saves the game's display record as display-<name>.txt
+  sleep "${2:-2}"
+  timeout 20 adb shell "cat /data/data/$PKG/files/ci/display.txt" 2>/dev/null | tr -d '\r' > "$OUT/display-$1.txt"
+  [ -s "$OUT/display-$1.txt" ]
+}
+ci_game() { timeout 20 adb shell am broadcast -a dev.verdant.launcher.CI_GAME -p "$PKG" "$@" >/dev/null 2>&1; }
+display_ok=1
+dstep() { # $1 = title, rest = check
+  local t="$1"; shift
+  log "Display check: $t"
+  local rc
+  "$@" > "$OUT/.dstep" 2>&1; rc=$?
+  tee -a "$OUT/runner.txt" "$OUT/display-checks.txt" < "$OUT/.dstep"; rm -f "$OUT/.dstep"
+  [ "$rc" = 0 ] || { display_ok=0; log "  FAILED: $t"; }
+}
+display_test() { # after the title screen, on versions the emulator draws
+  diag start 3 || { log "Display check: the game wrote no display record"; display_ok=0; return; }
+  dstep "orientation, sizes, controls" $DCHECK layout "$OUT/display-start.txt" "$DISPLAY_SCALE"
+  timeout 30 adb exec-out screencap -p > "$OUT/display-screen.png" 2>/dev/null
+  dstep "picture fills the screen" $DCHECK fill "$OUT/display-screen.png"
+  read -r W H < <($DCHECK size "$OUT/display-start.txt")
+  [ "${W:-0}" -gt 0 ] || { display_ok=0; return; }
+  # Virtual mouse (slide): drag in the free middle of the screen, then tap anywhere free.
+  ci_game --es mouseMode SLIDE --ez clear true; diag slide0 2
+  local x1=$((W*40/100)) y1=$((H*55/100)) x2=$((W*70/100)) y2=$((H*65/100))
+  adb shell input swipe $x1 $y1 $x2 $y2 600; sleep 1
+  adb shell input tap $((W*50/100)) $((H*45/100))
+  diag slide 2
+  dstep "virtual mouse: drag moves the pointer, tap clicks there" $DCHECK slide "$OUT/display-slide0.txt" "$OUT/display-slide.txt" $((x2-x1)) $((y2-y1))
+  # Direct touch (click): tap left of the title buttons, then drag there.
+  ci_game --es mouseMode CLICK --ez clear true; sleep 2
+  local tx=$((W*15/100)) ty=$((H*75/100)) ax=$((W*20/100)) ay=$((H*80/100)) ex=$((W*30/100)) ey=$((H*90/100))
+  adb shell input tap $tx $ty; sleep 1
+  adb shell input swipe $ax $ay $ex $ey 800
+  diag click 2
+  dstep "direct touch: tap clicks under the finger, drag holds and releases there" $DCHECK click "$OUT/display-click.txt" $tx $ty $ex $ey
+  # Mouse wheel (a physical mouse's scroll; two-finger scrolling can't be injected with adb).
+  ci_game --ez clear true; sleep 1
+  adb shell input mouse scroll $((W/2)) $((H/2)) --axis VSCROLL,-2 >/dev/null 2>&1 || true
+  diag scroll 2
+  dstep "mouse wheel reaches the game" $DCHECK scroll "$OUT/display-scroll.txt"
+  ci_game --es mouseMode SLIDE --ez clear true
+}
+display_test_sdl() { # 26.x rows the emulator can't draw: orientation and sizes from the last record
+  timeout 20 adb shell "cat /data/data/$PKG/files/ci/display.txt" 2>/dev/null | tr -d '\r' > "$OUT/display-sdl.txt"
+  [ -s "$OUT/display-sdl.txt" ] || { log "Display check: the game wrote no display record"; display_ok=0; return; }
+  dstep "orientation and sizes with an SDL window" $DCHECK layout "$OUT/display-sdl.txt" "$DISPLAY_SCALE" sdl
 }
 
 deadline=$(( $(date +%s) + TIMEOUT_MIN * 60 ))
@@ -236,6 +302,12 @@ while [ "$(date +%s)" -lt "$deadline" ]; do
   echo "$lines" | tail -1 | sed 's/^/  last: /'
 done
 [ -n "$status" ] || { log "Timed out after $TIMEOUT_MIN minutes"; status=timeout; }
+if [ -n "$DISPLAY_SCALE" ] && device_ok; then
+  if [ "$status" = pass ] && [ "$LIMIT" != renderer ]; then display_test
+  elif [ "$status" = pass ] || [ "$status" = renderer ]; then display_test_sdl
+  fi
+  if [ "$display_ok" = 1 ]; then log "Display test passed"; else log "Display test failed (display-checks.txt)"; status=fail; fi
+fi
 collect
 echo "$status" > "$OUT/status.txt"
 log "STATUS: $status"

@@ -134,6 +134,8 @@ class CiActivity : ComponentActivity() {
             inst = a.instances.update(inst.id) {
                 it.copy(settings = it.settings.copy(
                     graphicsApi = api, ramMb = e.getString("ram")?.toIntOrNull() ?: 2048,
+                    // Display test: the instance's resolution scale in percent (else the global one).
+                    resolutionScale = e.getString("scale")?.toIntOrNull(),
                     // A renderer's id or name (e.g. "GL4ES"); stored as the uniqueId the settings use.
                     renderer = e.getString("renderer")?.ifBlank { null }?.let { r ->
                         dev.verdant.engine.renderer.Renderers.all.firstOrNull { it.uniqueId == r || it.id == r || it.name.equals(r, true) || it.name.startsWith("$r ", true) }?.uniqueId ?: r

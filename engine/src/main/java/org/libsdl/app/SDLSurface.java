@@ -239,7 +239,12 @@ public class SDLSurface extends SurfaceView implements SurfaceHolder.Callback,
         SDLActivity.handleNativeState();
     }
 
+    /** The last size given to SDL's window (for the CI display test). */
+    public static volatile int lastResizeWidth, lastResizeHeight;
+
     public void nativeResize(int w, int h){
+        lastResizeWidth = w;
+        lastResizeHeight = h;
         DisplayMetrics realMetrics = new DisplayMetrics();
         mDisplay.getRealMetrics( realMetrics );
         SDLActivity.nativeSetScreenResolution(w, h, w, h, (float)realMetrics.densityDpi / 160.0f, mDisplay.getRefreshRate());

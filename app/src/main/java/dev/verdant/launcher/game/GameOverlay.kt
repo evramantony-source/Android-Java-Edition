@@ -99,6 +99,7 @@ internal fun GameOverlay(host: GameActivity) {
         if (editing == null) InputMagnifier(host, settings.imeMagnifier)
         if (editing == null) Stats(host, settings)
         if (editing == null && settings.perfOverlay) PerformanceOverlay(host)
+        if (editing == null && settings.touchDebug) TouchDebug(host, settings)
         if (editing == null && settings.showMenuBall) MenuBall(host, settings, screenW, screenH)
         if (host.menuOpen.value && editing == null) GameMenu(host, settings)
 
@@ -116,6 +117,43 @@ internal fun GameOverlay(host: GameActivity) {
         }
 
         host.exited.value?.let { code -> ExitBox(host, code) }
+    }
+}
+
+/**
+ * Touch debug (Controls settings): a cross where the last touch landed and, top left, that touch
+ * in screen pixels and in the game's framebuffer pixels, the last cursor position and event sent
+ * to the game, and the surface and framebuffer sizes. Draws only; touches go through it.
+ */
+@Composable
+private fun TouchDebug(host: GameActivity, s: ControlSettings) {
+    val touch = host.lastTouch.value
+    val density = LocalDensity.current
+    if (touch != null) {
+        val arm = with(density) { 14.dp.toPx() }
+        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+            val c = Color(0xFFFF4081)
+            drawLine(c, Offset(touch.x - arm, touch.y), Offset(touch.x + arm, touch.y), strokeWidth = 3f)
+            drawLine(c, Offset(touch.x, touch.y - arm), Offset(touch.x, touch.y + arm), strokeWidth = 3f)
+        }
+    }
+    val surface = host.surfaceSize.value
+    val game = host.gameSize.value
+    val g = touch?.let { host.gamePoint(it.x, it.y) }
+    val cursor = host.lastGameCursor.value
+    val lines = buildList {
+        add("touch " + (touch?.let { "${it.x.toInt()},${it.y.toInt()} px → game ${g!!.x.toInt()},${g.y.toInt()}" } ?: "-"))
+        add("cursor sent " + (cursor?.let { "${it.x.toInt()},${it.y.toInt()}" } ?: "-") + " · pointer ${host.pointer.value.x.toInt()},${host.pointer.value.y.toInt()} px")
+        add("last event: ${host.lastGameEvent.value.ifBlank { "-" }}")
+        add("surface ${surface.width}x${surface.height} → framebuffer ${game.width}x${game.height} · ${s.mouseMode.name.lowercase()} mouse")
+    }
+    Box(Modifier.fillMaxSize()) {
+        Text(
+            lines.joinToString("\n"),
+            Modifier.align(Alignment.TopCenter).padding(top = 24.dp)
+                .background(Color(0x99000000), RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 4.dp),
+            color = Color.White, fontSize = 10.sp, fontFamily = FontFamily.Monospace, lineHeight = 12.sp,
+        )
     }
 }
 

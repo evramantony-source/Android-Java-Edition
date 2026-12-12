@@ -6,6 +6,8 @@ import android.annotation.SuppressLint
 import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ActivityInfo
+import android.content.res.Configuration
 import android.graphics.SurfaceTexture
 import android.os.Build
 import android.os.Bundle
@@ -88,6 +90,15 @@ class GameActivity : ComponentActivity(), TextureView.SurfaceTextureListener {
     internal val menuOpen = mutableStateOf(false)
     internal val imeShowing = mutableStateOf(false)
     internal val fps = mutableIntStateOf(0)
+    /** The game view's size in screen pixels (the surface the game draws into fills it). */
+    internal val surfaceSize = mutableStateOf(IntSize.Zero)
+    /** Touch debug: the last touch on screen and the game coordinates the last cursor event used. */
+    internal val lastTouch = mutableStateOf<Offset?>(null)
+    internal val lastGameCursor = mutableStateOf<Offset?>(null)
+    internal val lastGameEvent = mutableStateOf("")
+    private var framesDrawn = 0L
+    /** Recent input sent to the game, newest last, for the CI display test (debug builds). */
+    private val sentLog = ArrayDeque<String>()
     /** The layout open in the in-game editor, or null. */
     internal val editing = mutableStateOf<EditingLayout?>(null)
 
@@ -101,21 +112,51 @@ class GameActivity : ComponentActivity(), TextureView.SurfaceTextureListener {
     private val mods = Modifiers()
     private var mouseSeen = false
 
-    /** Input from every source goes through here; screen pixels are scaled to the game's resolution. */
+    /**
+     * Input from every source goes through here. Overlay positions are screen pixels in the game view;
+     * they are scaled by the same factors the surface was sized with ([computeSize]), so a touch maps
+     * to the same spot in the game's framebuffer at any resolution scale.
+     */
     internal val input = object : GameInput {
         override fun key(glfw: Int, pressed: Boolean) {
             val m = mods.onKey(glfw, pressed)
             engine.sendInput(InputEvent.Key(glfw, pressed, m))
         }
         override fun char(c: Char) = engine.sendInput(InputEvent.Text(c))
-        override fun mouseButton(button: Int, pressed: Boolean) = engine.sendInput(InputEvent.MouseButton(button, pressed))
-        override fun cursor(x: Float, y: Float) = engine.sendInput(InputEvent.CursorPos(x * scaleX, y * scaleY))
-        override fun cursorDelta(dx: Float, dy: Float) = engine.sendInput(InputEvent.CursorDelta(dx * scaleX, dy * scaleY))
-        override fun scroll(dx: Double, dy: Double) = engine.sendInput(InputEvent.Scroll(dx, dy))
+        override fun mouseButton(button: Int, pressed: Boolean) {
+            val at = lastGameCursor.value
+            noteSent("button $button ${if (pressed) "down" else "up"} @${at?.let { "${it.x.toInt()},${it.y.toInt()}" } ?: "-"}")
+            engine.sendInput(InputEvent.MouseButton(button, pressed))
+        }
+        override fun cursor(x: Float, y: Float) {
+            val g = gamePoint(x, y)
+            lastGameCursor.value = g
+            noteSent("cursor ${g.x.toInt()},${g.y.toInt()}")
+            engine.sendInput(InputEvent.CursorPos(g.x, g.y))
+        }
+        override fun cursorDelta(dx: Float, dy: Float) {
+            noteSent("delta ${"%.1f".format(dx * scaleX)},${"%.1f".format(dy * scaleY)}")
+            engine.sendInput(InputEvent.CursorDelta(dx * scaleX, dy * scaleY))
+        }
+        override fun scroll(dx: Double, dy: Double) {
+            noteSent("scroll $dx,$dy")
+            engine.sendInput(InputEvent.Scroll(dx, dy))
+        }
+    }
+
+    /** A point in the game view (screen pixels) in the game's framebuffer pixels. */
+    internal fun gamePoint(x: Float, y: Float) = Offset(x * scaleX, y * scaleY)
+
+    private fun noteSent(e: String) {
+        lastGameEvent.value = e
+        if (!BuildConfig.DEBUG) return
+        synchronized(sentLog) { sentLog.addLast(e); while (sentLog.size > 60) sentLog.removeFirst() }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Landscape whatever the rotation lock or the launcher's orientation (also in the manifest).
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         request = Json.decodeFromString(LaunchRequest.serializer(), intent.getStringExtra(EXTRA_REQUEST) ?: run { finish(); return })
         engine = ZalithEngine(applicationContext, BuildConfig.APP_NAME, BuildConfig.VERSION_NAME)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -124,15 +165,16 @@ class GameActivity : ComponentActivity(), TextureView.SurfaceTextureListener {
         if (request.global.sustainedPerformance) runCatching { window.setSustainedPerformanceMode(true) }
         requestMaxRefreshRate()
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        WindowInsetsControllerCompat(window, window.decorView).apply {
-            hide(WindowInsetsCompat.Type.systemBars())
-            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            // Draw under a camera cutout on the short edges; the controls keep out of it (ControlOverlay).
+            window.attributes = window.attributes.apply { layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES }
         }
+        hideSystemBars()
         runCatching { startForegroundService(Intent(this, GameService::class.java)) }
 
         val controlsDir = File(request.controlsDir ?: File(filesDir, "controls").path)
         controls = ControlSettingsStore(controlsDir)
-        layouts = LayoutStore(File(controlsDir, "layouts")) { assets.open(LayoutStore.ASSET) }
+        layouts = LayoutStore(File(controlsDir, "layouts"), { assets.open(LayoutStore.UPSTREAM_ASSET) }) { assets.open(LayoutStore.ASSET) }
         options = McOptions(File(request.gameDir))
         session = ControlSession(layouts, input, options, lifecycleScope) { grabbing.value }
         session.onToggleIme = ::toggleIme
@@ -191,9 +233,55 @@ class GameActivity : ComponentActivity(), TextureView.SurfaceTextureListener {
             while (true) {
                 fps.intValue = engine.fps()
                 updateCapture()
+                if (BuildConfig.DEBUG) writeDiagnostics()
                 delay(1000)
             }
         }
+        if (BuildConfig.DEBUG) registerCiReceiver()
+    }
+
+    /**
+     * SDL (Minecraft 26.x) asks for an orientation when it creates its window, from the window's
+     * size and its own hints, which can turn the game portrait. The game is always landscape, so
+     * every request becomes sensorLandscape (as upstream's VMActivity does).
+     */
+    override fun setRequestedOrientation(requestedOrientation: Int) {
+        super.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE)
+    }
+
+    private fun hideSystemBars() {
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            hide(WindowInsetsCompat.Type.systemBars())
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // Rotation and size changes are handled here (manifest configChanges), so the game keeps
+        // running; the view is laid out again and onSurfaceTextureSizeChanged resizes the game.
+        hideSystemBars()
+        root.post { refreshSize() }
+    }
+
+    override fun onPostResume() {
+        super.onPostResume()
+        if (started) refreshSize()
+    }
+
+    /** Sends the game view's current size (times the resolution scale) to the game again. */
+    private fun refreshSize() {
+        if (!::textureView.isInitialized || !started) return
+        val st = textureView.surfaceTexture ?: return
+        if (textureView.width <= 0 || textureView.height <= 0) return
+        applySize(st, textureView.width, textureView.height)
+    }
+
+    private fun applySize(st: SurfaceTexture, width: Int, height: Int): IntSize {
+        val size = computeSize(width, height)
+        st.setDefaultBufferSize(size.width, size.height)
+        if (started) engine.resize(size.width, size.height)
+        return size
     }
 
     private fun requestMaxRefreshRate() {
@@ -204,11 +292,16 @@ class GameActivity : ComponentActivity(), TextureView.SurfaceTextureListener {
         window.attributes = window.attributes.apply { preferredDisplayModeId = best.modeId }
     }
 
+    /**
+     * The game's framebuffer size for a [w]×[h] view, and the factors that turn view pixels into
+     * framebuffer pixels (also used for every touch and cursor position).
+     */
     private fun computeSize(w: Int, h: Int): IntSize {
         val size = gameResolution(request, w, h)
         scaleX = size.width / w.coerceAtLeast(1).toFloat()
         scaleY = size.height / h.coerceAtLeast(1).toFloat()
         gameSize.value = size
+        surfaceSize.value = IntSize(w, h)
         return size
     }
 
@@ -283,13 +376,19 @@ class GameActivity : ComponentActivity(), TextureView.SurfaceTextureListener {
     }
 
     override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, width: Int, height: Int) {
-        val size = computeSize(width, height)
-        st.setDefaultBufferSize(size.width, size.height)
-        engine.resize(size.width, size.height)
+        applySize(st, width, height)
     }
 
     override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean { engine.onSurfaceDestroyed(st); return true }
-    override fun onSurfaceTextureUpdated(st: SurfaceTexture) {}
+
+    /**
+     * A new frame from the game. The first one hides the start-up log: the engine's own "graphic
+     * output" signal only comes from GLFW's buffer swap, so with SDL (Minecraft 26.x) the log stayed
+     * over the game and took the touches meant for the virtual mouse.
+     */
+    override fun onSurfaceTextureUpdated(st: SurfaceTexture) {
+        if (framesDrawn++ == 0L && showLog.value) showLog.value = false
+    }
 
     val gameDir: String get() = request.gameDir
     val instanceName: String get() = request.instance.name
@@ -409,6 +508,7 @@ class GameActivity : ComponentActivity(), TextureView.SurfaceTextureListener {
     }
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (ev.actionMasked != MotionEvent.ACTION_UP && ev.actionMasked != MotionEvent.ACTION_CANCEL) lastTouch.value = Offset(ev.x, ev.y)
         // A mouse's clicks also arrive as touches; they're handled as mouse input, not by the touch layer.
         if (ev.isFromSource(InputDevice.SOURCE_MOUSE) && !menuOpen.value && controls.current.physicalMouse) return onMouse(ev)
         return super.dispatchTouchEvent(ev)
@@ -455,7 +555,84 @@ class GameActivity : ComponentActivity(), TextureView.SurfaceTextureListener {
         else -> null
     }
 
+    // CI display test (debug builds only) --------------------------------------------------
+
+    /**
+     * Writes what the CI display test checks to files/ci/display.txt: the orientation, the view,
+     * framebuffer and window sizes the game was given, where the controls are and whether any
+     * overlap, and the recent input sent to the game (scripts/ci/display-check.py reads it).
+     */
+    private fun writeDiagnostics() {
+        if (!::textureView.isInitialized) return
+        runCatching {
+            val density = resources.displayMetrics.density
+            val cut = androidx.core.view.ViewCompat.getRootWindowInsets(root)?.getInsets(WindowInsetsCompat.Type.displayCutout())
+            val l = cut?.left ?: 0; val t = cut?.top ?: 0; val r = cut?.right ?: 0; val b = cut?.bottom ?: 0
+            val layout = session.layout?.pack()
+            val boxes = layout?.let { dev.verdant.controls.LayoutGeometry.boxes(it, root.width - l - r, root.height - t - b, density) }.orEmpty()
+            val overlaps = dev.verdant.controls.LayoutGeometry.overlaps(boxes)
+            val text = buildString {
+                appendLine("orientation=${if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) "landscape" else "portrait"}")
+                appendLine("requested=$requestedOrientation")
+                appendLine("rotation=${display?.rotation}")
+                appendLine("view=${textureView.width}x${textureView.height}")
+                appendLine("root=${root.width}x${root.height}")
+                appendLine("buffer=${gameSize.value.width}x${gameSize.value.height}")
+                appendLine("scale=${request.instance.settings.resolutionScale ?: request.global.resolutionScale}")
+                appendLine("custom=${request.global.customResolution}")
+                appendLine("engine=${engine.lastSize.first}x${engine.lastSize.second}")
+                appendLine("glfw=${org.lwjgl.glfw.CallbackBridge.windowWidth}x${org.lwjgl.glfw.CallbackBridge.windowHeight}")
+                appendLine("sdl=${engine.usesSdl}")
+                appendLine("sdlSize=${org.libsdl.app.SDLSurface.lastResizeWidth}x${org.libsdl.app.SDLSurface.lastResizeHeight}")
+                appendLine("sdlAsked=${org.libsdl.app.SDLActivity.lastRequestedOrientation}")
+                appendLine("frames=$framesDrawn")
+                appendLine("log=${showLog.value}")
+                appendLine("grabbing=${grabbing.value}")
+                appendLine("pointer=${pointer.value.x.toInt()},${pointer.value.y.toInt()}")
+                appendLine("density=$density")
+                appendLine("cutout=$l,$t,$r,$b")
+                appendLine("overlays=${dev.verdant.controls.activeOverlays.get()}")
+                appendLine("layout=${session.layoutName}")
+                appendLine("controls=${boxes.size}")
+                appendLine("overlaps=${overlaps.size}${overlaps.joinToString("") { " | ${it.first} x ${it.second}" }}")
+                boxes.forEach { appendLine("box $it ${it.visibility}") }
+                appendLine("mouseMode=${controls.current.mouseMode}")
+                synchronized(sentLog) { sentLog.forEach { appendLine("sent $it") } }
+            }
+            val dir = File(filesDir, "ci").apply { mkdirs() }
+            val tmp = File(dir, "display.txt.tmp")
+            tmp.writeText(text)
+            tmp.renameTo(File(dir, "display.txt"))
+        }
+    }
+
+    /**
+     * Lets the CI display test change the mouse mode and clear the input record while the game runs:
+     * `am broadcast -a dev.verdant.launcher.CI_GAME --es mouseMode CLICK --ez clear true`.
+     */
+    private fun registerCiReceiver() {
+        val receiver = object : android.content.BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                intent.getStringExtra("mouseMode")?.let { m ->
+                    dev.verdant.core.model.MouseMode.entries.firstOrNull { it.name == m }?.let { mode -> updateControls { it.copy(mouseMode = mode) } }
+                }
+                if (intent.getBooleanExtra("clear", false)) synchronized(sentLog) { sentLog.clear() }
+                lifecycleScope.launch { delay(300); writeDiagnostics() }
+            }
+        }
+        androidx.core.content.ContextCompat.registerReceiver(this, receiver, android.content.IntentFilter(CI_ACTION), androidx.core.content.ContextCompat.RECEIVER_EXPORTED)
+        ciReceiver = receiver
+    }
+
+    private var ciReceiver: android.content.BroadcastReceiver? = null
+
+    override fun onDestroy() {
+        ciReceiver?.let { runCatching { unregisterReceiver(it) } }
+        super.onDestroy()
+    }
+
     companion object {
+        const val CI_ACTION = "dev.verdant.launcher.CI_GAME"
         const val EXTRA_REQUEST = "request"
         const val EXTRA_EXIT_CODE = "exit_code"
         const val EXTRA_EXIT_SIGNAL = "exit_signal"

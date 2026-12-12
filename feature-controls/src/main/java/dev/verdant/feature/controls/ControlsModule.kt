@@ -15,5 +15,5 @@ import javax.inject.Singleton
 object ControlsModule {
     @Provides
     @Singleton
-    fun layoutStore(paths: LauncherPaths, @ApplicationContext context: Context): LayoutStore = LayoutStore(paths.controlLayouts) { context.assets.open(LayoutStore.ASSET) }
+    fun layoutStore(paths: LauncherPaths, @ApplicationContext context: Context): LayoutStore = LayoutStore(paths.controlLayouts, { context.assets.open(LayoutStore.UPSTREAM_ASSET) }) { context.assets.open(LayoutStore.ASSET) }
 }

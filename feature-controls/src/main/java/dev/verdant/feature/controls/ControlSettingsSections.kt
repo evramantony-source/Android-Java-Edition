@@ -67,6 +67,7 @@ fun ControlSectionContent(section: ControlSection, s: ControlSettings, update: C
             SwitchRow(stringResource(R.string.c_show_fps), s.showFps, { v -> update { it.copy(showFps = v) } })
             SwitchRow(stringResource(R.string.c_show_memory), s.showMemory, { v -> update { it.copy(showMemory = v) } })
             SwitchRow(stringResource(R.string.c_perf_overlay), s.perfOverlay, { v -> update { it.copy(perfOverlay = v) } }, summary = stringResource(R.string.c_perf_overlay_sum))
+            SwitchRow(stringResource(R.string.c_touch_debug), s.touchDebug, { v -> update { it.copy(touchDebug = v) } }, summary = stringResource(R.string.c_touch_debug_sum))
             SwitchRow(stringResource(R.string.c_show_menu_ball), s.showMenuBall, { v -> update { it.copy(showMenuBall = v) } }, summary = stringResource(R.string.c_show_menu_ball_sum))
             if (s.showMenuBall) SliderRow(stringResource(R.string.c_menu_ball_opacity), s.menuBallOpacity, 20..100, { v -> update { it.copy(menuBallOpacity = v) } }, step = 5, format = ::pct)
             SliderRow(stringResource(R.string.c_log_text_size), s.logTextSize, 8..20, { v -> update { it.copy(logTextSize = v) } }, format = { "$it sp" })

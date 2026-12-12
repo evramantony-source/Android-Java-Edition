@@ -69,7 +69,7 @@
             android:theme="@style/Theme.Verdant.Game"
             android:screenOrientation="sensorLandscape"
             android:windowSoftInputMode="adjustNothing"
-            android:configChanges="keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout|keyboard|navigation|uiMode" />
+            android:configChanges="keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout|keyboard|navigation|uiMode|density|fontScale|locale|layoutDirection|colorMode|touchscreen|mcc|mnc|fontWeightAdjustment|grammaticalGender" />
 
         <service
             android:name=".game.GameService"

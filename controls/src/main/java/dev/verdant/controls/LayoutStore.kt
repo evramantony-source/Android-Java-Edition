@@ -24,13 +24,28 @@ data class LayoutEntry(
 
 /**
  * Control layouts as files in `controls/layouts/`, in Zalith Launcher 2's format, so layouts
- * made there import here unchanged. `default.json` is upstream's default layout and is put back
- * if it goes missing; [defaultLayout] opens upstream's copy (the [ASSET] in the app's assets).
+ * made there import here unchanged. `default.json` is Verdant's default layout ([ASSET]: Zalith's
+ * default with sizes in dp, laid out so no buttons overlap on any landscape screen) and is put back
+ * if it goes missing. A `default.json` that is still the untouched Zalith default an earlier version
+ * installed ([previousDefault], upstream's [UPSTREAM_ASSET]) is kept as `zalith-default.json` and
+ * replaced with the new one.
  */
-class LayoutStore(private val dir: File, private val defaultLayout: () -> InputStream) {
+class LayoutStore(
+    private val dir: File,
+    private val previousDefault: () -> InputStream? = { null },
+    private val defaultLayout: () -> InputStream,
+) {
+    @Volatile private var migrated = false
 
     fun ensureDefault() {
         val f = File(dir, DEFAULT)
+        if (f.isFile && !migrated) {
+            migrated = true
+            val old = runCatching { previousDefault()?.use { it.readBytes() } }.getOrNull()
+            if (old != null && f.length() == old.size.toLong() && f.readBytes().contentEquals(old)) {
+                f.renameTo(File(dir, freeName("zalith-default")))
+            }
+        }
         if (f.isFile) return
         dir.mkdirs()
         defaultLayout().use { input -> f.outputStream().use { input.copyTo(it) } }
@@ -45,7 +60,9 @@ class LayoutStore(private val dir: File, private val defaultLayout: () -> InputS
 
     private fun entry(f: File): LayoutEntry = try {
         val l = loadLayoutFromFile(f)
-        LayoutEntry(f.name, l.info.name.text().ifBlank { f.nameWithoutExtension }, l.info.author.text(), l.info.description.text(), l.info.versionName)
+        // The Zalith default kept by the migration is still called "default" inside the file.
+        val title = if (f.name.startsWith("zalith-default")) "Zalith default" else l.info.name.text().ifBlank { f.nameWithoutExtension }
+        LayoutEntry(f.name, title, l.info.author.text(), l.info.description.text(), l.info.versionName)
     } catch (e: Exception) {
         LayoutEntry(f.name, f.nameWithoutExtension, "", "", "", e.message ?: e.javaClass.simpleName)
     }
@@ -60,7 +77,7 @@ class LayoutStore(private val dir: File, private val defaultLayout: () -> InputS
         val f = file(name)
         if (f.isFile && f.name != DEFAULT) runCatching { return f.name to loadLayoutFromFile(f) }
         return DEFAULT to runCatching { loadLayoutFromFile(File(dir, DEFAULT)) }.getOrElse {
-            // A broken default is replaced by upstream's copy.
+            // A broken default is replaced by the bundled copy.
             File(dir, DEFAULT).delete(); ensureDefault(); loadLayoutFromFile(File(dir, DEFAULT))
         }
     }
@@ -101,7 +118,7 @@ class LayoutStore(private val dir: File, private val defaultLayout: () -> InputS
         return copy
     }
 
-    /** Deleting the default restores upstream's copy. */
+    /** Deleting the default restores the bundled copy. */
     fun delete(name: String) {
         file(name).delete()
         ensureDefault()
@@ -116,7 +133,9 @@ class LayoutStore(private val dir: File, private val defaultLayout: () -> InputS
 
     companion object {
         const val DEFAULT = "default.json"
-        const val ASSET = "controls/default_layout.json"
+        const val ASSET = "controls/verdant_default.json"
+        /** Zalith Launcher 2's own default layout, which earlier versions installed as default.json. */
+        const val UPSTREAM_ASSET = "controls/default_layout.json"
 
         fun safeBase(s: String): String =
             s.trim().replace(Regex("[^A-Za-z0-9 ._-]"), "_").replace(' ', '_').trim('.', '_').take(48).ifBlank { "layout" }
