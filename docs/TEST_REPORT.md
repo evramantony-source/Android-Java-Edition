@@ -111,6 +111,35 @@ Launch test run 49016320039, commit `3e470b5`, 2026-12-12; the emulator is 640×
 The default layout is also checked without an emulator: `LayoutGeometryTest` covers 12 landscape
 screens from 540×320 dp (a 5" phone minus a cutout) to a 13" tablet, at 4 densities.
 
+### Vulkan driver, graphics backend and OSHI (D-111, D-112, D-113)
+
+From a phone report (Galaxy S25 Ultra, Adreno 830, 26.4 Fabric, Graphics API Vulkan): Turnip was
+given to Minecraft's Vulkan renderer and found no GPU, so the game fell back to OpenGL without
+saying so; MioLibPatcher's OSHI stub failed under Fabric; Java printed two warnings about the
+launcher's `--add-exports`. Every launch-test row that starts the game now also checks:
+
+| Check | Fails the row when |
+|---|---|
+| OSHI stub | `OshiLibcFunctionsStub` appears in `latest.log` or the launch log |
+| Java warnings | "Unknown module: net.fabricmc… specified to --add-exports" (or another loader's main package) or "package sun.security.action not in java.base" |
+| Vulkan driver logged | the game picked a backend but the launch log has no `Vulkan driver:` line |
+| Backend result logged | the game picked a backend but the launch log has no `Graphics backend:` line ("Vulkan active", "Vulkan failed → OpenGL fallback (reason)" or "OpenGL; Vulkan not tried") |
+| Prefer OpenGL | a Graphics API OpenGL row tried Vulkan first |
+
+| Row (emulator) | Result |
+|---|---|
+| Fabric 26.4, OpenGL | ✅ no OSHI error; 0 "Failed retrieving info for group" warnings (before: 14, CPU and memory missing); started on OpenGL (`--graphicsBackend opengl`) |
+| 26.4, OpenGL | ✅ "Graphics backend forced to opengl"; `Graphics backend: OpenGL (OpenGL); Vulkan not tried` |
+| 26.4 and newest release candidate, Vulkan | ✅ `Vulkan driver: System driver (system-first: system driver lacks VK_KHR_dynamic_rendering, …; Turnip can't run on this GPU)`; native loader loaded the system `libvulkan.so`; `Graphics backend: Vulkan failed → OpenGL fallback (Device missing capabilities; driver: system libvulkan.so)`, the expected result on the emulator's GPU |
+| NeoForge 26.4 | ✅ no OSHI errors |
+| Forge 26.4 | ✅ no stub error; ⚠️ its system report still says "No SystemInfoProvider found" (hardware, software). A separate problem in ForgeBootstrap's module layer; the game runs |
+| Quilt 26.4 | not testable: Quilt has no loader for 26.4 yet. Quilt uses the same Knot class loader as Fabric |
+
+Runs 49822831660, 49822883259 (commit `040b9c7`) and 49827011870 (`c5a339e`), 2026-12-16.
+**Not verified on an Adreno phone yet**: whether the S25 Ultra's own driver now gives
+"Vulkan active". The device test's Vulkan rows on an Adreno phone check the chosen driver (section
+below), once the Firebase secrets are set.
+
 ### Real devices (Firebase Test Lab)
 
 `.github/workflows/device-test.yml` runs the **arm64** debug APK on real phones in Firebase Test Lab
