@@ -438,10 +438,16 @@ launches; its "Version support table" job summary lists each version's result.
 
 `.github/workflows/device-test.yml` (**Actions → Device test (Firebase Test Lab)**) installs the
 arm64 debug APK on real phones in Google's Firebase Test Lab and presses Play, using the same CI
-hook as the emulator rows. A launch passes when all three hold:
+hook as the emulator rows. A launch passes when all of these hold:
 1. the game's `latest.log` reaches the title screen;
 2. the game is still running 20 seconds later;
-3. a screenshot shows a drawn screen.
+3. a screenshot shows a drawn screen;
+4. `latest.log` has no `OshiLibcFunctionsStub` error (D-112);
+5. on an Adreno phone, a Prefer Vulkan row got the Vulkan driver the rule asks for: the system
+   driver when it has everything Minecraft needs, and the native loader didn't load Turnip anyway
+   (D-111). `result.txt` records `vulkan_driver`, `vulkan_loaded`, `vulkan_result` ("Vulkan active"
+   or "Vulkan failed → OpenGL fallback (reason)") and `driver_check`. The summary has a table of
+   them.
 
 **Phones.** Each run reads the list of physical phones Test Lab offers that day
 (`gcloud firebase test android models list`) and picks one with an **Adreno** GPU (Snapdragon) and
@@ -523,6 +529,9 @@ service account on the same page.
 1. Open `device.txt` (which GPU and driver) and `result.txt` (where it stopped).
 2. Open `crash-reports/` or `latest.log`.
 3. Watch `video.mp4` to see what was on screen.
+
+A wrong Vulkan driver for one GPU or phone is fixed with a `vulkanDriver` rule matched by `gpus` or
+`devices` (section 5, "Vulkan driver").
 
 Renderer problems on one GPU family are fixed in `compat/overrides.json`:
 - a `renderer` preference for that version (section 5);
