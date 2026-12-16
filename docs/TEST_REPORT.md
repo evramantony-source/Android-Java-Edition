@@ -133,9 +133,9 @@ launcher's `--add-exports`. Every launch-test row that starts the game now also 
 | 26.4 and newest release candidate, Vulkan | ✅ `Vulkan driver: System driver (system-first: system driver lacks VK_KHR_dynamic_rendering, …; Turnip can't run on this GPU)`; native loader loaded the system `libvulkan.so`; `Graphics backend: Vulkan failed → OpenGL fallback (Device missing capabilities; driver: system libvulkan.so)`, the expected result on the emulator's GPU |
 | NeoForge 26.4 | ✅ no OSHI errors |
 | Forge 26.4 | ✅ no stub error; ⚠️ its system report still says "No SystemInfoProvider found" (hardware, software). A separate problem in ForgeBootstrap's module layer; the game runs |
-| Quilt 26.4 | not testable: Quilt has no loader for 26.4 yet. Quilt uses the same Knot class loader as Fabric |
+| Quilt 26.4 / 26.4-pre-1 | not testable: Quilt has no loader for 26.4, and Quilt Loader 0.24.0 stops on 26.4-pre-1 before the game starts ("Unsupported class file major version 69": its ASM can't read Java 25 classes). The stub jar was on the class path; Quilt uses the same Knot class loader as Fabric |
 
-Runs 49822831660, 49822883259 (commit `040b9c7`) and 49827011870 (`c5a339e`), 2026-12-16.
+Runs 49822831660, 49822883259 (commit `040b9c7`), 49827011870 and 49827007510 (`c5a339e`), 2026-12-16.
 **Not verified on an Adreno phone yet**: whether the S25 Ultra's own driver now gives
 "Vulkan active". The device test's Vulkan rows on an Adreno phone check the chosen driver (section
 below), once the Firebase secrets are set.
