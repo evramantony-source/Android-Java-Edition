@@ -196,10 +196,11 @@ jobs:
         run: rm -f "$RUNNER_TEMP/release.jks"
 
   # Every build of main replaces the files of one release, "Latest build", so the newest APK is
-  # always at the same link: https://github.com/<owner>/<repo>/releases/tag/latest-build
+  # always at the same link: https://github.com/<owner>/<repo>/releases/tag/latest-build. A manual run
+  # of Build on main publishes too (for when the newest main commit carried [skip ci]).
   latest:
     needs: build
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
