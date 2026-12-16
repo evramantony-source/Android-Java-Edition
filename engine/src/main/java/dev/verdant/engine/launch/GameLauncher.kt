@@ -82,6 +82,7 @@ class GameLauncher(
     private val versionId = request.instance.versionId
     private val versionDir = File(gameHome, "versions/$versionId")
 
+    private var launchGraphicsApi: String? = null
     private val runtimeHome: String by lazy { RuntimesManager.getRuntimeHome(runtime.name).absolutePath }
     private fun javaHome() = if (runtime.isJDK8) "$runtimeHome/jre" else runtimeHome
     private val is64 get() = Architecture.is64BitsDevice
@@ -107,6 +108,7 @@ class GameLauncher(
         gameDir.mkdirs()
         disableSplash(gameDir)
         val graphicsApi = request.resolvedGraphicsApi ?: request.instance.settings.graphicsApi ?: request.global.graphicsApi
+        launchGraphicsApi = graphicsApi
         Options.apply(context, gameDir, width, height, request.instance.mcVersion, graphicsApi)
         LoggerBridge.appendInfo("Graphics API: $graphicsApi; options.txt " +
             (runCatching { File(gameDir, "options.txt").readLines().firstOrNull { it.startsWith("preferredGraphicsBackend:") } }.getOrNull() ?: "has no preferredGraphicsBackend"))
@@ -466,9 +468,33 @@ class GameLauncher(
                 list += "--quickPlayMultiplayer"; list += "$host:$port"
             } else { list += "--server"; list += host; list += "--port"; list += port }
         }
-        request.instance.settings.gameArgs?.let { list += it.splitPreservingQuotes() }
+        val userGameArgs = request.instance.settings.gameArgs?.splitPreservingQuotes().orEmpty()
+        graphicsBackendArg(clientJar)?.takeIf { "--graphicsBackend" !in userGameArgs && "--graphicsBackend" !in compat.gameArgs }?.let {
+            list += "--graphicsBackend"; list += it
+            LoggerBridge.appendInfo("Graphics API: passing --graphicsBackend $it")
+        }
+        list += userGameArgs
         list += compat.gameArgs
         return list
+    }
+
+    /**
+     * Minecraft 26.x reads "Prefer OpenGL/Vulkan" from options.txt, but a launch on the emulator
+     * showed the game starting with "default" (which tries Vulkan first) although the launcher had
+     * just written "opengl". The game's own launch argument --graphicsBackend decides the order
+     * reliably ([GL, Vulkan] for opengl, [Vulkan, GL] for vulkan; the other one stays the fallback),
+     * so it is passed when the Graphics API is Vulkan or OpenGL and the version's Main knows it.
+     * "default" leaves the choice to the game and its options screen.
+     */
+    private fun graphicsBackendArg(clientJar: File): String? {
+        val api = launchGraphicsApi?.takeIf { it == "vulkan" || it == "opengl" } ?: return null
+        val knows = runCatching {
+            java.util.zip.ZipFile(clientJar).use { z ->
+                val e = z.getEntry("net/minecraft/client/main/Main.class") ?: return@use false
+                String(z.getInputStream(e).use { it.readBytes() }, Charsets.ISO_8859_1).contains("graphicsBackend")
+            }
+        }.getOrDefault(false)
+        return if (knows) api else null
     }
 
     private fun mainClassOnModulePath(): Boolean =

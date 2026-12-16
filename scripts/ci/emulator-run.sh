@@ -335,6 +335,10 @@ if [ "$status" = pass ] || [ "$status" = renderer ]; then
     log "Java warned about the launcher's --add-exports: $(grep -h -m1 -E "$EXPORT_WARN_RE" "$OUT/game-launcher.log" "$OUT/logcat.txt" 2>/dev/null | head -1 | cut -c1-200)"; status=fail
   fi
   if grep -q "Using graphics backend" "$OUT/latest.log" 2>/dev/null; then
+    # Prefer OpenGL must start on OpenGL (--graphicsBackend opengl), not try Vulkan first.
+    if [ "$API" = opengl ] && grep -q "Failed to create backend Vulkan" "$OUT/latest.log"; then
+      log "Graphics API OpenGL, but the game tried Vulkan first"; status=fail
+    fi
     if ! grep -q "Vulkan driver: " "$OUT/game-launcher.log" 2>/dev/null; then log "The launch log doesn't say which Vulkan driver was chosen"; status=fail
     else log "$(grep -h -m1 -o "Vulkan driver: .*" "$OUT/game-launcher.log" | cut -c1-240)"; fi
     if ! grep -q "Graphics backend: " "$OUT/game-launcher.log" 2>/dev/null; then log "The launch log has no \"Graphics backend:\" result"; status=fail

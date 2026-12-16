@@ -19,6 +19,9 @@ The game draws through LWJGL, the library Minecraft uses for its window and grap
   rule is `vulkanDriver` in `compat/overrides.json` and can be changed per GPU or phone
   (docs/MAINTENANCE.md, "Vulkan driver"). The launch log and the Graphics compatibility screen say
   "Vulkan active" or "Vulkan failed → OpenGL fallback (reason)".
+- **Prefer Vulkan / Prefer OpenGL** are passed to the game as its launch argument
+  `--graphicsBackend` (D-113), which sets the order it tries the two backends in; the other one
+  stays the fallback. **Default** leaves it to the game's own option.
 
 Verdant uses upstream Zalith's Vulkan path as it is, as you asked ("use theirs rather than a parallel
 implementation", D-084). Verdant adds the parts around it:
