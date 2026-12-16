@@ -59,6 +59,8 @@ def main(folder, json_out=None):
             "api": r.get("api", ""), "pass": ok, "result": result, "detail": r.get("detail", ""),
             "launcher": r.get("launcher", ""), "backend": r.get("backend", ""), "screen": verdict,
             "gpu_mismatch": bool(mismatch), "label": d.name,
+            "vulkan_driver": r.get("vulkan_driver", ""), "vulkan_loaded": r.get("vulkan_loaded", ""),
+            "vulkan_result": r.get("vulkan_result", ""), "driver_check": r.get("driver_check", ""),
         })
     passed = sum(r["pass"] for r in rows)
     print(f"**{passed} of {len(rows)} real-device launches reached a drawn title screen.**\n")
@@ -77,6 +79,14 @@ def main(folder, json_out=None):
     for r in rows:
         detail = " ".join(x for x in (r["detail"], r["launcher"], r["backend"]) if x).replace("|", "/")[:300]
         print(f"| {r['device']} | {r['version']} | {r['loader']} | {r['api']} | {r['result']} | {detail} |")
+    vk = [r for r in rows if r["api"] == "vulkan" or r["vulkan_result"]]
+    if vk:
+        print("\n**Vulkan driver and result** (system driver first; Turnip only when it fails):\n")
+        print("| Device | Version | Graphics API | Driver chosen | Driver loaded | Result | Driver check |")
+        print("|---|---|---|---|---|---|---|")
+        for r in vk:
+            cells = [r["device"], r["version"], r["api"], r["vulkan_driver"][:120], r["vulkan_loaded"], r["vulkan_result"][:160], r["driver_check"][:160]]
+            print("| " + " | ".join(c.replace("|", "/") for c in cells) + " |")
     if json_out:
         pathlib.Path(json_out).write_text(json.dumps(rows, indent=1))
     return 0 if rows and passed == len(rows) else 1

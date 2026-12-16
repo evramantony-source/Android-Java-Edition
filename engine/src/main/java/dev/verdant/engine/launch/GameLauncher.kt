@@ -365,7 +365,13 @@ class GameLauncher(
         env["ALSOFT_DRIVERS"] = "opensl"
         val driver = Plugins.driver(request.instance.settings.driver ?: request.global.vulkanDriver.ifBlank { null })
         env["DRIVER_PATH"] = driver.path // bundled Turnip (the app's own library folder) or a driver plugin's
-        env["POJAV_ZINK_PREFER_SYSTEM_DRIVER"] = if (request.global.zinkPreferSystemDriver) "1" else "0"
+        // Which Vulkan driver the native loader hands to Minecraft's Vulkan renderer and Zink ("1" = the
+        // system libvulkan.so, "0" = Turnip first); prepare() decided it (VulkanDriverPolicy).
+        val vk = request.vulkanDriver
+        env["POJAV_ZINK_PREFER_SYSTEM_DRIVER"] = if (vk?.preferSystem ?: request.global.zinkPreferSystemDriver) "1" else "0"
+        vk?.gpu?.let { LoggerBridge.appendInfo("GPU (for compat rules): $it, model ${Build.MODEL}") }
+        LoggerBridge.appendInfo(if (vk != null) "Vulkan driver: ${vk.driver} (${vk.reason})"
+            else "Vulkan driver: ${if (request.global.zinkPreferSystemDriver) "System driver" else driver.name} (Zink setting; no choice from prepare)")
         if (request.global.dumpShaders) env["LIBGL_VGPU_DUMP"] = "1"
 
         if (runtime.javaVersion >= 11) {
@@ -441,7 +447,11 @@ class GameLauncher(
         val list = mutableListOf<String>()
         list += ResolvedCompat.removeArgs(launchJavaArgs(clientJar) + minecraftJvmArgs(clientJar), compat.removeJvmArgs, withValue = false)
         list += compat.jvmArgs
-        if (runtime.javaVersion > 8) {
+        // Opens the main class's package to mio.Wrapper (on the class path), which calls main reflectively.
+        // "module/package" only names a module when the main class is on a module path (Forge's
+        // BootstrapLauncher, whose module and package share a name); for a class-path main class such as
+        // Fabric's KnotClient there is no such module, and Java only warns "Unknown module".
+        if (runtime.javaVersion > 8 && mainClassOnModulePath()) {
             val pkg = manifest.mainClass.substringBeforeLast('.')
             list += "--add-exports"; list += "$pkg/$pkg=ALL-UNNAMED"
         }
@@ -460,6 +470,9 @@ class GameLauncher(
         list += compat.gameArgs
         return list
     }
+
+    private fun mainClassOnModulePath(): Boolean =
+        manifest.arguments?.jvm.orEmpty().mapNotNull { it as? String }.any { it == "-p" || it == "--module-path" || it.startsWith("--module-path=") }
 
     /** The version's own arguments offer --quickPlayMultiplayer (read from the JSON, not the version number). */
     private fun supportsQuickPlay(flag: String = "--quickPlayMultiplayer"): Boolean =
@@ -517,7 +530,9 @@ class GameLauncher(
             a += "-javaagent:${EnginePaths.cacio17Agent.absolutePath}"
             listOf("java.desktop/java.awt", "java.desktop/java.awt.peer", "java.desktop/sun.awt.image", "java.desktop/sun.java2d",
                 "java.desktop/java.awt.dnd.peer", "java.desktop/sun.awt", "java.desktop/sun.awt.event", "java.desktop/sun.awt.datatransfer",
-                "java.desktop/sun.font", "java.base/sun.security.action").forEach { a += "--add-exports=$it=ALL-UNNAMED" }
+                "java.desktop/sun.font").forEach { a += "--add-exports=$it=ALL-UNNAMED" }
+            // Newer Java (24+) has no java.base/sun.security.action: exporting it only prints a warning.
+            if (runtime.javaVersion < 24) a += "--add-exports=java.base/sun.security.action=ALL-UNNAMED"
             listOf("java.base/java.util", "java.desktop/java.awt", "java.desktop/sun.font", "java.desktop/sun.java2d",
                 "java.base/java.lang.reflect", "java.base/java.net").forEach { a += "--add-opens=$it=ALL-UNNAMED" }
         }
@@ -573,8 +588,19 @@ class GameLauncher(
                 listOfNotNull(clientJar.takeIf { it.exists() }?.absolutePath)
     }
 
+    /** MioLibPatcher's OSHI stub as a class-path jar, so Knot and module layers can load it ([AgentStubs]). */
+    private fun agentStubJar(): String? {
+        if (!AgentStubs.needed(manifest.libraries.orEmpty().mapNotNull { it.name })) return null
+        val jar = runCatching { AgentStubs.extract(EnginePaths.mioLibPatcher, File(EnginePaths.engineHome, "agent-stubs/verdant-oshi-stub.jar")) }
+            .onFailure { Logger.warning(TAG, "Couldn't extract MioLibPatcher's OSHI stub", it) }.getOrNull()
+        LoggerBridge.appendInfo(if (jar != null) "OSHI: MioLibPatcher's stub is on the class path (${jar.name})"
+            else "OSHI: MioLibPatcher has no stub classes; OSHI may not read CPU and memory")
+        return jar?.absolutePath
+    }
+
     private fun minecraftJvmArgs(clientJar: File): List<String> {
-        val classPath = (listOf(lwjglClassPath(), EnginePaths.mioLaunchWrapper.absolutePath) + libraryClassPath(clientJar)).joinToString(":")
+        val classPath = (listOf(lwjglClassPath(), EnginePaths.mioLaunchWrapper.absolutePath) + listOfNotNull(agentStubJar()) +
+            libraryClassPath(clientJar)).joinToString(":")
         val vars = mapOf(
             "classpath_separator" to ":",
             "library_directory" to File(gameHome, "libraries").absolutePath,

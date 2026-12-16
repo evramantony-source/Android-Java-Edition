@@ -21,7 +21,9 @@ import java.io.File
  *
  * Each configuration presses Play through the debug CI hook (`CiActivity`, the same path the
  * emulator rows use) and passes when the game's own `latest.log` reaches the title screen and the
- * game is still running 20 seconds later. Everything needed to judge a result is written to
+ * game is still running 20 seconds later, MioLibPatcher's OSHI stub loaded, and, for a Vulkan row
+ * on an Adreno phone, the launcher gave Minecraft the system Vulkan driver when that driver has
+ * everything Minecraft needs (Turnip otherwise). Everything needed to judge a result is written to
  * `/sdcard/Download/verdant/<label>/`, which the workflow pulls: `result.txt`, `device.txt` (GPU,
  * Vulkan support), `screen.png`, `latest.log`, the launcher's log, crash reports and `options.txt`.
  *
@@ -126,9 +128,37 @@ class DeviceLaunchTest(private val cfg: Config) {
         val backend = File(out, "latest.log").readTextOrEmpty().let { t -> BACKEND.findAll(t).map { it.value.trim() }.distinct().joinToString("; ") }
         val renderer = File(out, "game-launcher.log").readTextOrEmpty().lineSequence()
             .filter { it.contains("Renderer:") || it.contains("Graphics API:") }.map { it.trim() }.distinct().joinToString("; ")
+        // Vulkan driver (D-111): which driver the launcher chose, which one the native loader loaded,
+        // and how Minecraft's Vulkan renderer did. On an Adreno phone whose own driver has everything
+        // Minecraft needs, a Vulkan row must use the system driver, not the bundled Turnip.
+        val launcherLog = File(out, "game-launcher.log").readTextOrEmpty()
+        val chosen = launcherLog.lineSequence().firstOrNull { "Vulkan driver: " in it }?.substringAfter("Vulkan driver: ")?.trim().orEmpty()
+        val loaded = when {
+            "AdrenoSupp: Loaded Turnip" in launcherLog -> "Turnip"
+            "OSMDroid: Loaded Vulkan" in launcherLog -> "system libvulkan.so"
+            else -> "none"
+        }
+        val vkResult = launcherLog.lineSequence().firstOrNull { "Graphics backend: " in it }?.substringAfter("Graphics backend: ")?.trim().orEmpty()
+        var driverCheck = "not checked (not a Vulkan row on an Adreno phone)"
+        val gpu = runCatching { DeviceProbe.glRenderer() }.getOrNull().orEmpty()
+        if (cfg.api == "vulkan" && gpu.contains("Adreno", ignoreCase = true)) {
+            val systemOk = runCatching { GraphicsSupport.check(ctx, null).supported }.getOrDefault(false)
+            val expected = if (systemOk) "System driver" else null
+            driverCheck = when {
+                chosen.isEmpty() -> "fail: the launch log doesn't say which Vulkan driver was chosen"
+                expected != null && !chosen.startsWith(expected) -> "fail: system driver has everything Minecraft needs, but the launcher chose $chosen"
+                expected != null && loaded == "Turnip" -> "fail: the launcher chose the system driver, but the native loader loaded Turnip"
+                else -> "pass: chose $chosen; loaded $loaded"
+            }
+            if (driverCheck.startsWith("fail") && pass) { pass = false; detail = "Vulkan driver check $driverCheck" }
+        }
+        if (latestHasOshiError(File(out, "latest.log")) && pass) {
+            pass = false; detail = "MioLibPatcher's OSHI stub didn't load (OshiLibcFunctionsStub in latest.log)"
+        }
         File(out, "result.txt").writeText(
             "status=${if (pass) "pass" else "fail"}\nversion=${cfg.version}\nloader=${cfg.loader}\napi=${cfg.api}\n" +
-                "detail=$detail\nlauncher=$renderer\nbackend=$backend\n"
+                "detail=$detail\nlauncher=$renderer\nbackend=$backend\n" +
+                "vulkan_driver=$chosen\nvulkan_loaded=$loaded\nvulkan_result=$vkResult\ndriver_check=$driverCheck\n"
         )
         shell("cp -r ${out.absolutePath}/. $SHARED/${cfg.label}/")
         log("RESULT ${cfg.label} ${if (pass) "PASS" else "FAIL"} $detail")
@@ -168,6 +198,8 @@ class DeviceLaunchTest(private val cfg: Config) {
         if (!src.exists()) return
         runCatching { dir.mkdirs(); src.copyRecursively(File(dir, name), overwrite = true) }
     }
+
+    private fun latestHasOshiError(f: File) = f.readTextOrEmpty().contains("OshiLibcFunctionsStub")
 
     private fun log(msg: String) { Log.i(TAG, msg) }
     private fun File.readTextOrEmpty() = runCatching { if (isFile) readText() else "" }.getOrDefault("")

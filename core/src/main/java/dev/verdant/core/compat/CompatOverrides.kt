@@ -45,6 +45,13 @@ data class CompatRule(
     val lwjgl: String? = null,
     /** Library swaps: a library whose name starts with [LibraryPatch.match] is replaced or removed. */
     val libraries: List<LibraryPatch> = emptyList(),
+    /**
+     * Which Vulkan driver Minecraft's own Vulkan renderer gets: "system-first" (the device's
+     * libvulkan.so; the bundled Turnip only when the system driver finds no GPU or lacks what Minecraft
+     * needs) or "turnip-first" (Turnip on Adreno, the system driver when Turnip can't load). The Zink
+     * renderer keeps its own setting. Usually matched by [Match.gpus] or [Match.devices].
+     */
+    val vulkanDriver: String? = null,
 )
 
 @Serializable
@@ -61,6 +68,10 @@ data class Match(
     val types: List<String> = emptyList(),
     /** Loaders, e.g. ["vanilla", "fabric", "neoforge"]. */
     val loaders: List<String> = emptyList(),
+    /** Regular expressions for the GPU (OpenGL ES renderer string, e.g. "Adreno \\(TM\\) 830"), case ignored. */
+    val gpus: List<String> = emptyList(),
+    /** Phone models (Android's Build.MODEL, e.g. "SM-S938B"); a model starting with one of these matches. */
+    val devices: List<String> = emptyList(),
 )
 
 @Serializable
@@ -127,6 +138,7 @@ data class ResolvedCompat(
     val graphicsApi: String? = null,
     val lwjgl: String? = null,
     val libraries: List<LibraryPatch> = emptyList(),
+    val vulkanDriver: String? = null,
     /** The matching rules' comments, for the launch log. */
     val applied: List<String> = emptyList(),
 ) {
@@ -139,6 +151,7 @@ data class ResolvedCompat(
                 gameArgs = acc.gameArgs + r.gameArgs, removeGameArgs = acc.removeGameArgs + r.removeGameArgs,
                 env = acc.env + r.env, java = r.java ?: acc.java, renderer = r.renderer ?: acc.renderer,
                 graphicsApi = r.graphicsApi ?: acc.graphicsApi, lwjgl = r.lwjgl ?: acc.lwjgl,
+                vulkanDriver = r.vulkanDriver ?: acc.vulkanDriver,
                 libraries = acc.libraries + r.libraries, applied = acc.applied + (r.comment ?: "(rule without comment)"),
             )
         }

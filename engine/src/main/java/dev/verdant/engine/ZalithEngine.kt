@@ -5,6 +5,10 @@ import dev.verdant.engine.api.InstalledPlugin
 import dev.verdant.engine.plugin.Plugins
 import dev.verdant.engine.compat.CompatMatcher
 import dev.verdant.engine.compat.GraphicsSupport
+import dev.verdant.engine.compat.VulkanBackendWatcher
+import dev.verdant.engine.compat.VulkanDriverChoice
+import dev.verdant.engine.compat.VulkanDriverPolicy
+import dev.verdant.engine.compat.VulkanStatusStore
 import dev.verdant.engine.runtime.JavaDownloader
 import dev.verdant.engine.versions.GameVersions
 
@@ -77,6 +81,7 @@ class ZalithEngine(
             glesVersion = "${gl shr 16}.${gl and 0xffff}", vulkanVersion = r.apiVersion, vulkanDriver = r.driver, minVulkan = r.minApi,
             requirements = r.items.map { Triple(it.name, it.kind, it.present) }, vulkanSupported = r.supported,
             autoChoice = if (r.supported) "vulkan" else "opengl",
+            lastVulkanLaunch = VulkanStatusStore.load()?.let { o -> o.text + (o.version?.let { v -> " — Minecraft $v" } ?: "") },
         )
     }
 
@@ -139,7 +144,7 @@ class ZalithEngine(
             GameVersions.gameHome = gameHome
             val notes = mutableListOf<String>()
             // compat/overrides.json rules for this version and loader.
-            val compat = CompatMatcher.resolve(compatProvider(), inst.mcVersion, inst.loader.name.lowercase())
+            val compat = CompatMatcher.resolve(compatProvider(), inst.mcVersion, inst.loader.name.lowercase(), device)
             if (!compat.isEmpty) Logger.info("ZalithEngine", "Compatibility overrides for ${inst.mcVersion}: ${compat.applied.joinToString("; ")}")
 
             // Java: only what the version's JSON asks for (javaVersion.majorVersion), or an override.
@@ -193,18 +198,43 @@ class ZalithEngine(
                 GraphicsSupport.check(context, compatProvider().vulkan, driver.path.takeIf { !driver.bundled }, driver.name)
             }
             if (auto) Logger.info("ZalithEngine", "Graphics API Auto -> $api")
-            PrepareResult.Ready(request.copy(resolvedRuntime = runtime, resolvedRenderer = renderer.uniqueId, compat = compat.takeIf { !it.isEmpty }, resolvedGraphicsApi = api), notes)
+            val vulkanDriver = chooseVulkanDriver(request, api, renderer, compat.vulkanDriver)
+            Logger.info("ZalithEngine", "Vulkan driver: ${vulkanDriver.driver} (${vulkanDriver.reason})")
+            PrepareResult.Ready(request.copy(resolvedRuntime = runtime, resolvedRenderer = renderer.uniqueId, compat = compat.takeIf { !it.isEmpty },
+                resolvedGraphicsApi = api, vulkanDriver = vulkanDriver), notes)
         } catch (e: Exception) {
             Logger.error("ZalithEngine", "prepare failed", e)
             PrepareResult.Failed(e.message ?: e.toString(), null)
         }
     }
 
+    /** This phone, for compat rules that match "devices" or "gpus" (the GPU name needs an EGL context, so once). */
+    private val device by lazy { CompatMatcher.Device(android.os.Build.MODEL, dev.verdant.core.device.DeviceProbe.glRenderer()) }
+
+    /** Which Vulkan driver the game gets ([VulkanDriverPolicy]). */
+    private fun chooseVulkanDriver(request: LaunchRequest, api: String, renderer: dev.verdant.engine.renderer.Renderer, rule: String?): VulkanDriverChoice {
+        Plugins.load(context)
+        val driver = Plugins.driver(request.instance.settings.driver ?: request.global.vulkanDriver.ifBlank { null })
+        val zink = renderer.needsZinkDriverOverride || renderer.id.contains("zink") || renderer.id == "custom_gallium"
+        return VulkanDriverPolicy.choose(
+            api = api, zinkRenderer = zink, zinkPreferSystem = request.global.zinkPreferSystemDriver, rule = rule,
+            turnipName = driver.name,
+            turnipCanRun = VulkanDriverPolicy.turnipCanRun(device.gpu, android.os.Build.VERSION.SDK_INT, File(driver.path, "libvulkan_freedreno.so").isFile),
+        ) { GraphicsSupport.check(context, compatProvider().vulkan, null, "System driver") }.copy(gpu = device.gpu)
+    }
+
     override fun launch(request: LaunchRequest, surface: Surface, width: Int, height: Int, callbacks: GameCallbacks) {
         // The native logger opens the file without O_CREAT, so it has to exist already.
         val logFile = File(request.gameDir, "logs/launcher_latest.log").apply { parentFile?.mkdirs(); if (!exists()) createNewFile() }
         LoggerBridge.start(logFile.absolutePath)
-        LoggerBridge.setListener { callbacks.onLog(it) }
+        val watcher = VulkanBackendWatcher(request.instance.mcVersion) { outcome ->
+            // Not from inside the native log callback: appending would re-enter the logger.
+            Thread({
+                LoggerBridge.appendInfo("Graphics backend: ${outcome.text}")
+                VulkanStatusStore.save(outcome)
+            }, "vulkan-status").start()
+        }
+        LoggerBridge.setListener { line -> watcher.feed(line); callbacks.onLog(line) }
         CallbackBridge.setGraphicOutputListener { callbacks.onGraphicOutput() }
         ZLNativeInvoker.onExitCallback = { code, sig -> callbacks.onExit(code, sig) }
         scope.launch {

@@ -4,7 +4,8 @@ name: Device test (Firebase Test Lab)
 # phone, picked from the physical models Test Lab offers that day (scripts/ci/device-pick.py).
 # The arm64 debug APK and its instrumented test (app/src/androidTest, DeviceLaunchTest) press
 # Play through the same CI hook as the emulator rows, and pass when the game's log reaches the
-# title screen, the game keeps running and the screenshot shows a drawn screen.
+# title screen, the game keeps running and the screenshot shows a drawn screen. Vulkan rows on an
+# Adreno phone also check the Vulkan driver the launcher chose (system driver first, D-111).
 #
 # Quota (Spark plan): 5 physical-device test runs a day. One run = one phone running one group:
 #   older: 1.20.1 vanilla, 1.21.11 + Fabric

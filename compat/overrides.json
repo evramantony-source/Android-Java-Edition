@@ -1,6 +1,11 @@
 {
   "schema": 1,
-  "rules": [],
+  "rules": [
+    {
+      "comment": "Vulkan driver for Minecraft's own Vulkan renderer: the system driver first, the bundled Turnip only when the system driver fails (D-111)",
+      "vulkanDriver": "system-first"
+    }
+  ],
   "javaSources": [
     {
       "type": "github-release",

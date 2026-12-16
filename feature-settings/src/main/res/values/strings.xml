@@ -154,6 +154,9 @@
     <string name="graphics_verdict_yes">Minecraft\'s Vulkan renderer: supported</string>
     <string name="graphics_verdict_no">Minecraft\'s Vulkan renderer: not supported on this device</string>
     <string name="graphics_auto">Graphics API "Auto" picks: %1$s</string>
+    <string name="graphics_last_vulkan">Last launch with Vulkan: %1$s</string>
+    <string name="graphics_last_vulkan_none">Last launch with Vulkan: none yet. Launch Minecraft 26.2 or newer with Graphics API Vulkan to test it.</string>
+    <string name="graphics_driver_rule">Minecraft\'s Vulkan renderer uses the system Vulkan driver first and the bundled Turnip only when the system driver fails (compat/overrides.json \"vulkanDriver\").</string>
     <string name="graphics_note">Requirements come from compat/overrides.json and can change without an app update. OpenGL works through the bundled renderers on every device.</string>
     <string name="close_dialog">Close</string>
     <string name="s_features">Features</string>

@@ -55,6 +55,8 @@ data class GraphicsReport(
     val vulkanSupported: Boolean,
     /** What Graphics API "Auto" picks on this device. */
     val autoChoice: String,
+    /** How Minecraft's Vulkan renderer did in the last launch that tried it ("Vulkan active (…)" or "Vulkan failed → OpenGL fallback (…)"). */
+    val lastVulkanLaunch: String? = null,
 )
 
 /** A Vulkan driver choice; [id] "" is the bundled Turnip. */

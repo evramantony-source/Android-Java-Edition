@@ -34,6 +34,17 @@ internal fun GraphicsCompatDialog(r: GraphicsReport, onDismiss: () -> Unit) {
                     color = if (r.vulkanSupported) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
                 )
                 Text(stringResource(R.string.graphics_auto, if (r.autoChoice == "vulkan") "Vulkan" else "OpenGL"))
+                val last = r.lastVulkanLaunch
+                Text(
+                    if (last != null) stringResource(R.string.graphics_last_vulkan, last) else stringResource(R.string.graphics_last_vulkan_none),
+                    fontWeight = if (last != null) FontWeight.SemiBold else null,
+                    color = when {
+                        last == null -> MaterialTheme.colorScheme.onSurfaceVariant
+                        last.startsWith("Vulkan active") -> MaterialTheme.colorScheme.primary
+                        else -> MaterialTheme.colorScheme.error
+                    },
+                )
+                Text(stringResource(R.string.graphics_driver_rule), style = MaterialTheme.typography.bodySmall)
                 r.requirements.forEach { (name, kind, ok) ->
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(if (ok) "✓" else "✗", color = if (ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)

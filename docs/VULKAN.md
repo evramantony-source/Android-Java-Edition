@@ -12,6 +12,13 @@ The game draws through LWJGL, the library Minecraft uses for its window and grap
 - **Vulkan** goes straight to the phone's Vulkan driver. The engine's LWJGL 3.4.1 (from Zalith
   Launcher 2, D-002) creates the Vulkan window surface with Android's own extension,
   `VK_KHR_android_surface`, on the game's screen. No renderer sits in between.
+- **Which Vulkan driver** (D-111): the phone's own driver (`libvulkan.so`) first. The bundled
+  Turnip is used only when the phone's driver finds no GPU or lacks something Minecraft needs, and
+  only on Adreno. Before, upstream's loader gave Turnip to every Adreno phone, and on an Adreno 830
+  (Galaxy S25 Ultra) Turnip found no GPU, so Minecraft fell back to OpenGL without saying so. The
+  rule is `vulkanDriver` in `compat/overrides.json` and can be changed per GPU or phone
+  (docs/MAINTENANCE.md, "Vulkan driver"). The launch log and the Graphics compatibility screen say
+  "Vulkan active" or "Vulkan failed → OpenGL fallback (reason)".
 
 Verdant uses upstream Zalith's Vulkan path as it is, as you asked ("use theirs rather than a parallel
 implementation", D-084). Verdant adds the parts around it:
@@ -58,8 +65,10 @@ requirement, add its name to the list in `compat/overrides.json` (docs/MAINTENAN
 - **The driver decides.** Many phones from 2020 on have Vulkan 1.1 or 1.3, but not all of them offer
   push descriptors or dynamic rendering. Older Mali drivers often miss push descriptors; Adreno 6xx
   and newer usually have both. The Graphics compatibility screen shows the answer for your phone.
-- **Turnip** (bundled, for Adreno 6xx/7xx) often supports more than Qualcomm's own driver. If the
-  phone's driver misses a requirement, try **Vulkan driver → Turnip** and check the screen again.
+- **Turnip** (bundled, for Adreno 6xx/7xx) sometimes supports more than Qualcomm's own driver, and
+  the launcher switches to it by itself when the phone's driver misses a requirement. It doesn't
+  support the newest Adreno GPUs (the 830 has no device under it); a `turnip-first` rule in
+  `compat/overrides.json` can send particular GPUs to it first.
 - **Driver bugs** (black screen, missing textures, a crash on start) are not caught by the check.
   Switch the instance to **Prefer OpenGL**; Auto keeps working for everything else.
 - None of this has been tested on a real phone yet (TEST_REPORT, "What the emulator does not prove").

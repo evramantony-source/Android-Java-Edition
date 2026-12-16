@@ -158,6 +158,9 @@
     <string name="graphics_verdict_yes">أداة عرض Vulkan في ماينكرافت: مدعومة</string>
     <string name="graphics_verdict_no">أداة عرض Vulkan في ماينكرافت: غير مدعومة على هذا الجهاز</string>
     <string name="graphics_auto">الوضع التلقائي يختار: %1$s</string>
+    <string name="graphics_last_vulkan">آخر تشغيل باستخدام Vulkan: %1$s</string>
+    <string name="graphics_last_vulkan_none">آخر تشغيل باستخدام Vulkan: لا يوجد بعد. شغّل Minecraft 26.2 أو أحدث مع واجهة الرسوميات Vulkan لاختباره.</string>
+    <string name="graphics_driver_rule">يستخدم عارض Vulkan في Minecraft تعريف Vulkan الخاص بالنظام أولاً، ولا يستخدم Turnip المضمّن إلا إذا فشل تعريف النظام (compat/overrides.json \"vulkanDriver\").</string>
     <string name="graphics_note">تأتي المتطلبات من compat/overrides.json ويمكن تغييرها دون تحديث التطبيق. يعمل OpenGL عبر أدوات العرض المضمّنة على كل جهاز.</string>
     <string name="close_dialog">إغلاق</string>
     <string name="s_features">الميزات</string>

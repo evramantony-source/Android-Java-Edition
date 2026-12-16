@@ -160,7 +160,7 @@ skipped and noted in the launcher log; the other rules still apply.
 
 A rule has a `match` that says which launches it applies to, and one or more changes. Every rule
 whose `match` fits is applied, in file order. For single values (`java`, `renderer`, `graphicsApi`,
-`lwjgl`) the later rule wins; lists add up.
+`lwjgl`, `vulkanDriver`) the later rule wins; lists add up.
 
 **`match`** (every field optional; all the fields you give must fit; an empty `match` applies to
 every launch):
@@ -173,6 +173,8 @@ every launch):
 | `to` | this version and every older one | `"26.1"` |
 | `types` | Mojang's version types: `release`, `snapshot` (snapshots, pre-releases and release candidates), `old_beta`, `old_alpha` | `["snapshot"]` |
 | `loaders` | `vanilla`, `fabric`, `quilt`, `forge`, `neoforge`, `optifine`, `legacy_fabric` | `["fabric", "quilt"]` |
+| `gpus` | patterns for the phone's GPU name as OpenGL ES reports it (regular expressions, case ignored; the launch log's `GPU (for compat rules):` line shows it) | `["Adreno \\(TM\\) 8[0-9]{2}"]` = Adreno 800 series |
+| `devices` | phone models (Android's model name, as in the launch log's `GPU (for compat rules):` line); a model that starts with one of these matches | `["SM-S938"]` = Galaxy S25 Ultra |
 
 A version that came out after the app last downloaded Mojang's list counts as the newest, so `from`
 reaches it and `to` doesn't. A `from` or `to` name that doesn't exist matches nothing, so a typo
@@ -193,6 +195,7 @@ can't affect every version.
 | `graphicsApi` | `"opengl"` or `"vulkan"`, used when the instance's Graphics API is **Auto** |
 | `lwjgl` | which bundled LWJGL to use: `"3.3.3"` or `"3.4.1"` (or a newer one a future engine bundles) |
 | `libraries` | swap or remove a library (below) |
+| `vulkanDriver` | Vulkan driver for Minecraft's own Vulkan renderer: `"system-first"` (the phone's driver; the bundled Turnip only when the phone's driver finds no GPU or lacks something Minecraft needs) or `"turnip-first"` (Turnip on Adreno, the phone's driver when Turnip can't load). Zink keeps its own setting. See "Vulkan driver" below |
 
 **`libraries`** entries:
 
@@ -340,6 +343,34 @@ releases and whether GitHub publishes a checksum for it.
 specification). The **Graphics compatibility** screen checks the phone against this list, and
 **Auto** uses Vulkan only when everything is present. If Mojang announces a new requirement, add its
 name here. docs/VULKAN.md has more.
+
+### Vulkan driver (`vulkanDriver`)
+
+The file starts with one rule for every launch: `"vulkanDriver": "system-first"`. Each launch's
+log (`launcher_latest.log`, or the log panel) then shows:
+
+- `Vulkan driver: System driver (system-first: system driver has Vulkan 1.3.284 and everything
+  Minecraft needs)`, or the Turnip driver with the reason the phone's driver was passed over;
+- `AdrenoSupp: Loaded Turnip` or `OSMDroid: Loaded Vulkan`: what the native loader really loaded;
+- `Graphics backend: Vulkan active (system libvulkan.so)` or `Graphics backend: Vulkan failed →
+  OpenGL fallback (<reason>; driver: …)`. The **Graphics compatibility** screen shows the same as
+  "Last launch with Vulkan".
+
+To send one GPU or phone to Turnip first (for example if its own driver crashes Minecraft), add a
+rule **after** the first one; the later rule wins:
+
+```json
+{
+  "comment": "Example: Adreno 600 series, Turnip first",
+  "match": { "gpus": ["Adreno \\(TM\\) 6[0-9]{2}"] },
+  "vulkanDriver": "turnip-first"
+}
+```
+
+Turnip only drives Adreno GPUs; on other GPUs `turnip-first` still ends up with the phone's driver.
+This choice affects only Graphics API **Vulkan** (and **Default**, where the game may try Vulkan).
+With **OpenGL**, only the Zink renderer uses Vulkan, and it follows **Settings → Zink: prefer system
+driver**.
 
 ## 6. When a build or test fails
 

@@ -318,6 +318,31 @@ if [ -n "$DISPLAY_SCALE" ] && device_ok; then
   if [ "$display_ok" = 1 ]; then log "Display test passed"; else log "Display test failed (display-checks.txt)"; status=fail; fi
 fi
 collect
+# Checks on the logs of every row that started the game (D-111, D-112):
+#  - MioLibPatcher's OSHI stub must load (Fabric's and Quilt's Knot refused it before: no CPU or
+#    memory in the system report);
+#  - Java must not warn about the launcher's own --add-exports (an unknown module, or
+#    sun.security.action on Java 24+);
+#  - when the game picked a graphics backend, the launcher must have logged the Vulkan driver it
+#    chose and the backend result ("Graphics backend: ...").
+# The launcher's own exports only: a version's JSON may export from modules an Android Java lacks.
+EXPORT_WARN_RE="Unknown module: (net\.fabricmc|org\.quiltmc|net\.minecraft|net\.neoforged|cpw\.mods|com\.mojang)[^ ]* specified to --add-exports|package sun.security.action not in java.base"
+if [ "$status" = pass ] || [ "$status" = renderer ]; then
+  if grep -q "OshiLibcFunctionsStub" "$OUT/latest.log" "$OUT/game-launcher.log" 2>/dev/null; then
+    log "MioLibPatcher's OSHI stub didn't load: $(grep -h -m1 "OshiLibcFunctionsStub" "$OUT/latest.log" "$OUT/game-launcher.log" 2>/dev/null | head -1 | cut -c1-200)"; status=fail
+  fi
+  if grep -qE "$EXPORT_WARN_RE" "$OUT/game-launcher.log" "$OUT/logcat.txt" 2>/dev/null; then
+    log "Java warned about the launcher's --add-exports: $(grep -h -m1 -E "$EXPORT_WARN_RE" "$OUT/game-launcher.log" "$OUT/logcat.txt" 2>/dev/null | head -1 | cut -c1-200)"; status=fail
+  fi
+  if grep -q "Using graphics backend" "$OUT/latest.log" 2>/dev/null; then
+    if ! grep -q "Vulkan driver: " "$OUT/game-launcher.log" 2>/dev/null; then log "The launch log doesn't say which Vulkan driver was chosen"; status=fail
+    else log "$(grep -h -m1 -o "Vulkan driver: .*" "$OUT/game-launcher.log" | cut -c1-240)"; fi
+    if ! grep -q "Graphics backend: " "$OUT/game-launcher.log" 2>/dev/null; then log "The launch log has no \"Graphics backend:\" result"; status=fail
+    else log "$(grep -h -m1 -o "Graphics backend: .*" "$OUT/game-launcher.log" | cut -c1-240)"; fi
+  fi
+  oshi_warn=$(grep -c "Failed retrieving info for group" "$OUT/latest.log" 2>/dev/null || true)
+  log "System report: ${oshi_warn:-0} \"Failed retrieving info for group\" warnings in latest.log ($(grep -h -m3 -oE "Failed retrieving info for group [a-z]+" "$OUT/latest.log" 2>/dev/null | sort -u | tr '\n' ' '))"
+fi
 echo "$status" > "$OUT/status.txt"
 log "STATUS: $status"
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
