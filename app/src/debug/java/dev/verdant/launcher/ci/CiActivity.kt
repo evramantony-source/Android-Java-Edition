@@ -225,7 +225,9 @@ class CiActivity : ComponentActivity() {
                 "instance ${inst.mcVersion} ${inst.loader}, pack ${info.mcVersion} ${info.loader} ${info.loaderVersion ?: ""}")
             check("modpack-loader-version", info.loader == LoaderType.VANILLA || inst.loaderVersion != null, "loader version ${inst.loaderVersion}")
             check("modpack-mods", mods.isNotEmpty(), "${mods.size} mod files")
-            check("modpack-game-installed", a.paths.clientJar(inst.versionId).isFile, "client jar for ${inst.versionId}")
+            // Fabric/Quilt profiles reuse the vanilla version's jar; Forge/NeoForge make their own profile too.
+            check("modpack-game-installed", a.paths.versionJson(inst.versionId).isFile && a.paths.clientJar(inst.mcVersion).isFile,
+                "profile ${inst.versionId} and the ${inst.mcVersion} client jar")
             result("modpack-install", true, "${v.versionNumber}: ${mods.size} mods, ${inst.loader} ${inst.loaderVersion ?: ""}")
             return inst
         }
