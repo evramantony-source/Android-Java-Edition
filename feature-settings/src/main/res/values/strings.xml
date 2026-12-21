@@ -187,10 +187,14 @@
     <string name="f_quick_settings">In-game quick settings</string>
     <string name="f_quick_settings_sum">FPS, render distance, GUI scale and more from the game menu, applied while you play where the game allows</string>
     <string name="s_controller">Controller</string>
+    <string name="s_sync">Backup &amp; sync</string>
+    <string name="s_sync_sum">Worlds and settings to Google Drive, OneDrive, Dropbox or any folder; restore on another device</string>
     <string name="s_controller_sum">Presets for Xbox, PlayStation and Switch controllers, remapping, sticks</string>
     <string name="f_controller">Controller presets</string>
     <string name="f_controller_sum">Recognises Xbox, PlayStation and Switch controllers, with remappable profiles per instance. Off: the fixed default mapping.</string>
     <string name="f_mod_profiles">Mod profiles</string>
+    <string name="f_sync">Backup &amp; sync</string>
+    <string name="f_sync_sum">Back up worlds and settings to Google Drive, OneDrive, Dropbox or any folder, and restore them on another device.</string>
     <string name="f_mod_advice">Smart mod advice</string>
     <string name="f_mod_advice_sum">Before installing and before Play, check for missing or clashing mods, mods for another Minecraft version and mods known to fail on Android, with one-tap fixes.</string>
     <string name="f_mod_profiles_sum">Switch between sets of mods, packs and shaders (Performance, Shaders, All mods) from the instance page or by long-pressing Play.</string>

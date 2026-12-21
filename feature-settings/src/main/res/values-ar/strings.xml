@@ -191,10 +191,14 @@
     <string name="f_quick_settings">إعدادات سريعة داخل اللعبة</string>
     <string name="f_quick_settings_sum">الإطارات ومسافة العرض وحجم الواجهة وغيرها من قائمة اللعبة، تُطبَّق أثناء اللعب حيث تسمح اللعبة</string>
     <string name="s_controller">يد التحكم</string>
+    <string name="s_sync">النسخ الاحتياطي والمزامنة</string>
+    <string name="s_sync_sum">العوالم والإعدادات إلى Google Drive أو OneDrive أو Dropbox أو أي مجلد؛ والاستعادة على جهاز آخر</string>
     <string name="s_controller_sum">إعدادات جاهزة لأيدي Xbox و PlayStation و Switch، وإعادة تعيين الأزرار، والعصي</string>
     <string name="f_controller">إعدادات يد التحكم الجاهزة</string>
     <string name="f_controller_sum">تتعرف على أيدي Xbox و PlayStation و Switch، مع ملفات قابلة للتعديل لكل نسخة. عند الإيقاف: التعيين الافتراضي الثابت.</string>
     <string name="f_mod_profiles">ملفات المودات</string>
+    <string name="f_sync">النسخ الاحتياطي والمزامنة</string>
+    <string name="f_sync_sum">انسخ العوالم والإعدادات إلى Google Drive أو OneDrive أو Dropbox أو أي مجلد، واستعدها على جهاز آخر.</string>
     <string name="f_mod_advice">نصائح المودات الذكية</string>
     <string name="f_mod_advice_sum">قبل التثبيت وقبل اللعب، يتحقق من المودات الناقصة أو المتعارضة، والمودات المخصصة لإصدار آخر من ماينكرافت، والمودات المعروف أنها لا تعمل على أندرويد، مع إصلاح بنقرة واحدة.</string>
     <string name="f_mod_profiles_sum">التبديل بين مجموعات المودات والحزم والظلال (الأداء، الظلال، كل المودات) من صفحة النسخة أو بالضغط المطول على زر اللعب.</string>

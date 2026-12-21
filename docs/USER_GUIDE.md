@@ -103,6 +103,33 @@ If a needed mod isn't on Modrinth, the fix tells you so and offers a Browse sear
 
 Turn the feature off in **Settings → Features → Smart mod advice**. The wrong-loader and duplicate checks stay on.
 
+## Backup & sync
+
+Back up your worlds and settings to Google Drive, OneDrive, Dropbox or any folder, and bring them to another device, such as a tablet. Verdant uses Android's own folder picker, so there's no extra sign-in and no account linking: if the cloud app is installed and signed in, its drive shows up in the picker.
+
+**Set up:** **Settings → Backup & sync → Choose folder**. In the picker, open the menu (☰) and pick your cloud drive, then a folder. Verdant puts everything in a **Verdant backups** folder inside it.
+
+**What a backup holds:** for each instance, its settings (instance options, `options.txt`, the `config` folder) and its worlds. Optionally its mods, resource packs and shader packs (**Include mods and packs**; much bigger). Also, unless you turn it off, the launcher's own settings: theme, language, default game options and features. **Accounts and passwords are never backed up.**
+
+**Backing up:**
+- **Back up now**: pick the instances;
+- **After each play session**: when the game closes, that instance is backed up in the background. Nothing is uploaded when nothing changed;
+- **Keep N backups**: this device keeps its newest N backups of each instance and deletes older ones. It never deletes another device's backups.
+
+**Restoring (for example on a tablet):** pick the same cloud folder, tap **Find backups**, and choose an instance. You can pick an older backup with **Other backups**. Then choose what to bring over:
+- an instance that isn't on this device yet is created with its settings (its game files download on first Play). This device keeps its own memory, Java and renderer choices;
+- each world shows how it compares with this device's copy:
+  - **Not on this device** and **Newer in the backup** are restored if ticked;
+  - **Same** needs nothing;
+  - **Changed on this device since the backup** and **Changed on both devices** are never replaced unless you choose. Pick **Keep this device's copy**, **Use the copy from …**, or **Keep both** (the backup's copy is added next to yours with the device name after it);
+- when a world is replaced, this device's previous copy is kept in the instance's `.verdant/sync-replaced` folder;
+- **Add missing mods and packs** only adds files; it never removes or overwrites any, and mods you turned off stay off;
+- **Restore launcher settings from …** applies the newest saved launcher settings. This device keeps its memory setting, storage folder, background picture and accounts.
+
+If you play on two devices without restoring in between, the next backup says so ("also changed on …"). Both copies stay in the folder, and restoring lets you choose.
+
+Turn the feature off in **Settings → Features → Backup & sync**. The instance page's own local backups (⋮ → Backups) are separate and stay available.
+
 ## Skin Studio
 
 **Hub tab → Skin Studio.**

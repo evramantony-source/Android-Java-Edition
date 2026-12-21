@@ -57,6 +57,7 @@ class CiActivity : ComponentActivity() {
     @Inject lateinit var contentInstaller: ContentInstaller
     @Inject lateinit var updates: UpdateChecker
     @Inject lateinit var paths: dev.verdant.core.paths.LauncherPaths
+    @Inject lateinit var sync: dev.verdant.feature.sync.SyncManager
     @Inject lateinit var modpacks: dev.verdant.core.content.modpack.ModpackInstaller
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -120,6 +121,7 @@ class CiActivity : ComponentActivity() {
                 "updates" -> updates()
                 "shortcuts" -> shortcuts()
                 "studio" -> studio()
+                "sync" -> syncTest()
                 else -> result(scenario, false, "unknown scenario")
             }
         }
@@ -401,6 +403,57 @@ class CiActivity : ComponentActivity() {
             check("advice-android-disable", File(mods, "ci-physics.jar.disabled").isFile, "Physics Mod disabled")
             log("ADVICE ok: ${sodiumJar()?.name}")
             result("precheck", true, "all checks passed")
+        }
+
+        // --------------------------------------------------------------- Q5 backup & sync (D-119)
+
+        suspend fun syncTest() {
+            val folder = File(context.cacheDir, "ci-sync").apply { deleteRecursively(); mkdirs() }
+            a.sync.setFolderPath(folder.absolutePath)
+            a.sync.update { it.copy(autoAfterSession = false, keep = 3, includeLauncherSettings = true) }
+            val inst = instance("ci-sync", e2eVersion())
+            val game = gameDir(inst)
+            fun world(data: String) {
+                val w = File(game, "saves/CI World").apply { mkdirs() }
+                File(w, "level.dat").writeText("level")
+                File(w, "region").mkdirs(); File(w, "region/r.0.0.mca").writeText(data)
+            }
+            world("v1")
+            val lines = a.sync.backup(listOf(inst.id))
+            val root = File(folder, dev.verdant.feature.sync.SyncManager.ROOT)
+            check("sync-backup", File(root, "instances/${inst.id}").listFiles { f -> f.name.endsWith(".zip") }.orEmpty().size == 1, lines.joinToString(" | "))
+            check("sync-launcher-settings", File(root, "launcher").listFiles().orEmpty().any { it.name.startsWith("settings-") }, "launcher settings saved")
+            check("sync-skip-unchanged", a.sync.backup(listOf(inst.id)).first().contains("nothing changed"), "second backup skipped")
+
+            // A second device writing into the same folder: same instance, a different change.
+            val stateFile = File(a.instances.folder(inst.id), dev.verdant.feature.sync.SyncEngine.STATE)
+            val phoneState = stateFile.readText()
+            val tablet = dev.verdant.feature.sync.SyncEngine(dev.verdant.feature.sync.FileSyncFolder(root), a.instances, "citablet", "CI Tablet", File(context.cacheDir, "ci-sync-cache"))
+            world("v2-tablet")
+            tablet.backup(inst, a.settings.current().game, includeMods = false, keep = 3)
+            stateFile.writeText(phoneState) // this device never saw the tablet's copy
+            world("v3-phone")
+            val remote = a.sync.remote().first { it.syncId == inst.id }
+            val tabletSnap = remote.snapshots.first { it.deviceId == "citablet" }
+            val plan = a.sync.plan(tabletSnap)
+            val status = plan.worlds.firstOrNull()?.status
+            check("sync-conflict-detected", status == dev.verdant.feature.sync.WorldStatus.CONFLICT, "status $status")
+            // Not choosing leaves this device's copy alone; "keep both" adds the tablet's copy beside it.
+            a.sync.restore(plan, emptyMap(), settingsToo = false, mods = false)
+            check("sync-no-silent-overwrite", File(game, "saves/CI World/region/r.0.0.mca").readText() == "v3-phone", "local world kept")
+            a.sync.restore(plan, mapOf("CI World" to dev.verdant.feature.sync.WorldChoice.KEEP_BOTH), settingsToo = false, mods = false)
+            check("sync-keep-both", File(game, "saves/CI World (CI Tablet)/region/r.0.0.mca").readText() == "v2-tablet" &&
+                File(game, "saves/CI World/region/r.0.0.mca").readText() == "v3-phone", "both copies present")
+
+            // Automatic backup after a play session.
+            a.sync.update { it.copy(autoAfterSession = true) }
+            val before = File(root, "instances/${inst.id}").listFiles { f -> f.name.endsWith(".zip") }.orEmpty().size
+            world("v4-after-session")
+            a.sync.afterSession(inst.id)
+            withTimeout(60_000) { while (File(root, "instances/${inst.id}").listFiles { f -> f.name.endsWith(".zip") }.orEmpty().size <= before) kotlinx.coroutines.delay(500) }
+            check("sync-auto-after-session", true, "snapshot added after the session")
+            a.sync.update { it.copy(autoAfterSession = false, folder = null) }
+            result("sync", true, "all checks passed")
         }
 
         // --------------------------------------------------------------- P6-5 backups

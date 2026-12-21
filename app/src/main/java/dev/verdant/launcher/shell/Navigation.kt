@@ -167,6 +167,7 @@ fun VerdantNavHost(vm: MainViewModel, crash: CrashRoute?, onCrashShown: () -> Un
                     about = { back -> AboutScreen(BuildConfig.APP_NAME, BuildConfig.VERSION_NAME, BuildConfig.GIT_SHA, back) },
                     controls = { back -> ControlsScreen(onBack = back) },
                     controller = { back -> dev.verdant.feature.gamepad.ControllerScreen(onBack = back) },
+                    sync = { back -> dev.verdant.feature.sync.SyncScreen(onBack = back) },
                     onEngineTest = { nav.navigate(EngineTestRoute) },
                 )
             }

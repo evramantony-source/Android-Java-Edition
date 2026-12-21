@@ -291,7 +291,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scenario: [precheck, backup, updates, shortcuts, studio]
+        scenario: [precheck, backup, updates, shortcuts, studio, sync]
     steps:
       - uses: actions/checkout@v4
         with:

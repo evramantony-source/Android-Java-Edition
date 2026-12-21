@@ -62,6 +62,7 @@ class LaunchCoordinator @Inject constructor(
     private val renderers: dev.verdant.engine.api.RendererCatalog,
     private val compat: dev.verdant.core.compat.CompatStore,
     private val modFixer: dev.verdant.feature.modadvice.ModFixer,
+    private val sync: dev.verdant.feature.sync.SyncManager,
 ) : LaunchController {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val _state = MutableStateFlow<LaunchState>(LaunchState.Idle)
@@ -321,9 +322,13 @@ class LaunchCoordinator @Inject constructor(
     private fun watchGame() {
         watcher?.cancel()
         watcher = scope.launch {
+            // Which instance this session plays; refreshRunning() may clear _running before this loop notices the exit.
+            val ended = _running.value
             delay(5000) // the game process takes a moment to appear
             while (isActive && gamePid() != null) delay(2000)
             _running.value = null
+            // Backup & sync: back the instance up after the session if the player asked for it (never throws).
+            if (isActive && ended != null) sync.afterSession(ended)
         }
     }
 

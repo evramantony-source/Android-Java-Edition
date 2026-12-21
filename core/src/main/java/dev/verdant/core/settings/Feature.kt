@@ -20,7 +20,8 @@ enum class Feature(val id: String) {
     QUICK_SETTINGS("quick-settings"),
     CONTROLLER_PRESETS("controller-presets"),
     MOD_PROFILES("mod-profiles"),
-    MOD_ADVICE("mod-advice");
+    MOD_ADVICE("mod-advice"),
+    BACKUP_SYNC("backup-sync");
 
     companion object {
         fun enabled(settings: LauncherSettings, f: Feature) = f.id !in settings.disabledFeatures

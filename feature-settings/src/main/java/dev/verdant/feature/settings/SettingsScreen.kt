@@ -72,6 +72,7 @@ private enum class Section(val title: Int, val summary: Int, val icon: ImageVect
     GAME(R.string.s_game, R.string.s_game_sum, Icons.Game),
     CONTROLS(R.string.s_controls, R.string.s_controls_sum, Icons.Touch),
     CONTROLLER(R.string.s_controller, R.string.s_controller_sum, Icons.Gamepad),
+    SYNC(R.string.s_sync, R.string.s_sync_sum, Icons.Backup),
     JAVA(R.string.s_java, R.string.s_java_sum, Icons.Memory),
     DOWNLOADS(R.string.s_downloads, R.string.s_downloads_sum, Icons.Download),
     DIAGNOSTICS(R.string.s_diagnostics, R.string.s_diagnostics_sum, Icons.Bug),
@@ -89,6 +90,7 @@ fun SettingsScreen(
     about: @Composable (onBack: () -> Unit) -> Unit,
     controls: @Composable (onBack: () -> Unit) -> Unit,
     controller: @Composable (onBack: () -> Unit) -> Unit,
+    sync: @Composable (onBack: () -> Unit) -> Unit = { },
     onEngineTest: () -> Unit,
     vm: SettingsViewModel = hiltViewModel(),
 ) {
@@ -98,12 +100,13 @@ fun SettingsScreen(
     if (s == Section.ABOUT) { about { section = null }; return }
     if (s == Section.CONTROLS) { controls { section = null }; return }
     if (s == Section.CONTROLLER) { controller { section = null }; return }
+    if (s == Section.SYNC) { sync { section = null }; return }
     val launcher by vm.settings.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
         if (s == null) {
             SectionTitle(stringResource(R.string.settings))
             VerdantCard(Modifier.fillMaxWidth()) {
-                Column { Section.entries.filter { it != Section.CONTROLLER || Feature.enabled(launcher, Feature.CONTROLLER_PRESETS) }.forEach { e -> SettingRow(stringResource(e.title), stringResource(e.summary), onClick = { section = e }, leading = e.icon) } }
+                Column { Section.entries.filter { (it != Section.CONTROLLER || Feature.enabled(launcher, Feature.CONTROLLER_PRESETS)) && (it != Section.SYNC || Feature.enabled(launcher, Feature.BACKUP_SYNC)) }.forEach { e -> SettingRow(stringResource(e.title), stringResource(e.summary), onClick = { section = e }, leading = e.icon) } }
             }
         } else {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -117,7 +120,7 @@ fun SettingsScreen(
                 Section.DOWNLOADS -> Downloads(vm)
                 Section.DIAGNOSTICS -> Diagnostics(vm, onEngineTest)
                 Section.FEATURES -> Features(vm)
-                Section.ABOUT, Section.CONTROLS, Section.CONTROLLER -> Unit
+                Section.ABOUT, Section.CONTROLS, Section.CONTROLLER, Section.SYNC -> Unit
             }
         }
     }
@@ -142,6 +145,7 @@ private val FEATURE_LABELS = listOf(
     Triple(Feature.CONTROLLER_PRESETS, R.string.f_controller, R.string.f_controller_sum),
     Triple(Feature.MOD_PROFILES, R.string.f_mod_profiles, R.string.f_mod_profiles_sum),
     Triple(Feature.MOD_ADVICE, R.string.f_mod_advice, R.string.f_mod_advice_sum),
+    Triple(Feature.BACKUP_SYNC, R.string.f_sync, R.string.f_sync_sum),
     Triple(Feature.SKIN_SEARCH, R.string.f_skin_search, R.string.f_skin_search_sum),
     Triple(Feature.CAPES, R.string.f_capes, R.string.f_capes_sum),
     Triple(Feature.RESOURCE_PACKS, R.string.f_packs, R.string.f_packs_sum),

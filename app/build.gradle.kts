@@ -210,6 +210,7 @@ dependencies {
     implementation(project(":feature-gamepad"))
     implementation(project(":feature-modprofiles"))
     implementation(project(":feature-modadvice"))
+    implementation(project(":feature-sync"))
     implementation(project(":studio-kit"))
 
     implementation(libs.androidx.core.ktx)
