@@ -18,7 +18,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.verdant.ui.components.SliderRow
@@ -65,10 +65,10 @@ fun QuickSettingsPanel(host: QuickSettingsHost) {
     var errors by remember { mutableStateOf(emptyMap<String, String>()) }
     var savedNote by remember { mutableStateOf(false) }
     val shaderKind = remember(host.gameDir) { Shaders.detect(host.gameDir) }
-    val ctx = LocalContext.current
+    val res = LocalResources.current
     val unlimitedText = stringResource(R.string.qs_unlimited)
     val autoText = stringResource(R.string.qs_auto)
-    val chunks: (Int) -> String = { n -> ctx.getString(R.string.qs_chunks, n) }
+    val chunks: (Int) -> String = { n -> res.getString(R.string.qs_chunks, n) }
 
     LaunchedEffect(host.gameDir) {
         // Starting values: options.txt with the changes already kept for the next launch over it.
