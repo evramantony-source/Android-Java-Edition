@@ -63,6 +63,26 @@ In menus, A clicks, B goes back, X right-clicks, LB/RB scroll and the d-pad move
 
 Turn the whole feature off in **Settings → Features → Controller presets**: controllers then use the fixed default buttons above, with the sliders in **Settings → Controls**.
 
+## Mod profiles
+
+A mod profile remembers which mods, resource packs and shader packs are switched on in an instance, which shader pack is active, and a few video settings (render distance, frame limit, graphics, clouds, particles and resource pack order). Switching profiles only turns files on and off. Nothing is copied or deleted, so switching is instant and uses no space.
+
+**Starter profiles.** The first time you open an instance with mods, Verdant makes:
+- **My setup**: everything as it was, so you can always go back;
+- **Performance**: all mods on except shader mods and heavy visual mods (Distant Horizons, physics, 3D skin layers, animation mods and similar); shaders off. Sodium, Lithium and other performance mods stay on, and libraries other mods need are never turned off;
+- **Shaders**: everything on with a shader pack selected. This appears only if Iris, Oculus or OptiFine and at least one shader pack are installed;
+- **All mods**: every mod, resource pack and shader pack switched on.
+
+**Switching:**
+- on the instance page, the **Mod profile** card at the top of the Content tab shows the active profile; tap it to switch or manage;
+- **long-press Play** (on the instance page or on a home or library card) to switch in one tap.
+
+After a switch, a message says how many files were turned on and off. It also lists any new mods that aren't in the profile (they stay as they are) and any files the profile lists that are no longer installed. Close the game before switching: profiles can't change while it runs.
+
+**Your own profiles:** **Save current setup as new profile**; **⋮ → Save current setup into this profile**, **Rename**, **Delete** (deleting a profile leaves the files as they are now). If you turn mods on or off by hand, the active profile keeps those changes when you switch away. After installing new mods, **Make starter profiles again** rebuilds Performance, Shaders and All mods.
+
+Turn the feature off in **Settings → Features → Mod profiles**.
+
 ## Skin Studio
 
 **Hub tab → Skin Studio.**

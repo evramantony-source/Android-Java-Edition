@@ -190,4 +190,6 @@
     <string name="s_controller_sum">Presets for Xbox, PlayStation and Switch controllers, remapping, sticks</string>
     <string name="f_controller">Controller presets</string>
     <string name="f_controller_sum">Recognises Xbox, PlayStation and Switch controllers, with remappable profiles per instance. Off: the fixed default mapping.</string>
+    <string name="f_mod_profiles">Mod profiles</string>
+    <string name="f_mod_profiles_sum">Switch between sets of mods, packs and shaders (Performance, Shaders, All mods) from the instance page or by long-pressing Play.</string>
 </resources>

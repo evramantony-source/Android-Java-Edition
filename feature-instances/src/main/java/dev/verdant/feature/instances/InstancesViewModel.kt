@@ -14,6 +14,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
@@ -36,6 +38,12 @@ class InstancesViewModel @Inject constructor(
     private val tasks: dev.verdant.core.tasks.TaskQueue,
 ) : ViewModel() {
     val instances: StateFlow<List<Instance>> = repo.instances
+    private val profilesOn = settings.settings
+        .map { dev.verdant.core.settings.Feature.enabled(it, dev.verdant.core.settings.Feature.MOD_PROFILES) to it.game }
+        .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, null)
+
+    /** The game folder whose mod profiles the Play long-press shows, or null when mod profiles are off. */
+    fun profilesDir(i: Instance): java.io.File? = profilesOn.value?.takeIf { it.first }?.let { repo.gameDirFor(i, it.second) }
     private val _library = MutableStateFlow(LibraryUi())
     val library: StateFlow<LibraryUi> = _library.asStateFlow()
     private val _recentWorlds = MutableStateFlow<List<RecentWorld>>(emptyList())

@@ -61,4 +61,61 @@ class ModMetadataTest {
         assertEquals("15.2.0", m.version)
         assertEquals(3, m.icon!!.size)
     }
+
+    @Test fun fabricDependencies() {
+        val m = ModMetadata.fabric("""{"id":"iris","name":"Iris","version":"1.6.4",
+            "depends":{"fabricloader":">=0.14.0","minecraft":["1.20","1.20.1"],"sodium":"*"},
+            "breaks":{"optifabric":"*","canvas":"<2.0"},"provides":["oculus-compat"]}""")!!
+        assertEquals(mapOf("fabricloader" to ">=0.14.0", "minecraft" to "1.20 || 1.20.1", "sodium" to "*"), m.depends)
+        assertEquals(mapOf("optifabric" to "*", "canvas" to "<2.0"), m.breaks)
+        assertEquals(listOf("oculus-compat"), m.provides)
+    }
+
+    @Test fun quiltDependencies() {
+        val m = ModMetadata.quilt("""{"quilt_loader":{"id":"q","version":"1","metadata":{"name":"Q"},
+            "depends":["quilt_loader",{"id":"minecraft","versions":">=1.20"},{"id":"modmenu","optional":true}],
+            "breaks":[{"id":"bad","versions":"*"}]}}""")!!
+        assertEquals(mapOf("quilt_loader" to "*", "minecraft" to ">=1.20"), m.depends)
+        assertEquals(mapOf("bad" to "*"), m.breaks)
+    }
+
+    @Test fun forgeAndNeoForgeDependencies() {
+        val forge = ModMetadata.forgeToml("""
+            modLoader="javafml"
+            [[mods]]
+            modId="create"
+            displayName="Create"
+            [[dependencies.create]]
+                modId="forge"
+                mandatory=true
+                versionRange="[47.1.3,)"
+            [[dependencies.create]]
+                modId="flywheel"
+                mandatory=true
+                versionRange="[0.6.10,0.6.11)"
+            [[dependencies.create]]
+                modId="jei"
+                mandatory=false
+            [[dependencies.other]]
+                modId="ignored"
+                mandatory=true
+        """.trimIndent(), "Forge")!!
+        assertEquals(mapOf("forge" to "[47.1.3,)", "flywheel" to "[0.6.10,0.6.11)"), forge.depends)
+        val neo = ModMetadata.forgeToml("""
+            [[mods]]
+            modId="sodium"
+            [[dependencies.sodium]]
+            modId="neoforge"
+            type="required"
+            versionRange="[21.1,)"
+            [[dependencies.sodium]]
+            modId="embeddium"
+            type="incompatible"
+            [[dependencies.sodium]]
+            modId="iris"
+            type="optional"
+        """.trimIndent(), "NeoForge")!!
+        assertEquals(mapOf("neoforge" to "[21.1,)"), neo.depends)
+        assertEquals(mapOf("embeddium" to "*"), neo.breaks)
+    }
 }

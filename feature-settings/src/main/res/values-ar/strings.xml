@@ -194,4 +194,6 @@
     <string name="s_controller_sum">إعدادات جاهزة لأيدي Xbox و PlayStation و Switch، وإعادة تعيين الأزرار، والعصي</string>
     <string name="f_controller">إعدادات يد التحكم الجاهزة</string>
     <string name="f_controller_sum">تتعرف على أيدي Xbox و PlayStation و Switch، مع ملفات قابلة للتعديل لكل نسخة. عند الإيقاف: التعيين الافتراضي الثابت.</string>
+    <string name="f_mod_profiles">ملفات المودات</string>
+    <string name="f_mod_profiles_sum">التبديل بين مجموعات المودات والحزم والظلال (الأداء، الظلال، كل المودات) من صفحة النسخة أو بالضغط المطول على زر اللعب.</string>
 </resources>

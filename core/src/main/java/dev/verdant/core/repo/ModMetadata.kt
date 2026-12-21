@@ -19,6 +19,12 @@ data class ModMeta(
     val authors: List<String>,
     val loader: String,
     val icon: ByteArray? = null,
+    /** Required mods and platform ids ("minecraft", "fabricloader", "forge"…) → version range as written ("*" if none). */
+    val depends: Map<String, String> = emptyMap(),
+    /** Mods this one says it can't run with → version range. */
+    val breaks: Map<String, String> = emptyMap(),
+    /** Other ids this mod also counts as (Fabric/Quilt "provides"). */
+    val provides: List<String> = emptyList(),
 ) {
     override fun equals(other: Any?) = other is ModMeta && other.id == id && other.name == name && other.version == version
     override fun hashCode() = (id ?: name).hashCode() * 31 + (version?.hashCode() ?: 0)
@@ -63,7 +69,8 @@ object ModMetadata {
             is JsonObject -> i.entries.maxByOrNull { it.key.toIntOrNull() ?: 0 }?.value.str()
             else -> null
         }
-        return ModMeta(o.s("id"), o.s("name") ?: o.s("id") ?: return null, o.s("version"), o.s("description"), people(o["authors"]), "Fabric", pathIcon(icon))
+        return ModMeta(o.s("id"), o.s("name") ?: o.s("id") ?: return null, o.s("version"), o.s("description"), people(o["authors"]), "Fabric", pathIcon(icon),
+            depends = fabricDeps(o["depends"]), breaks = fabricDeps(o["breaks"]), provides = (o["provides"] as? JsonArray)?.mapNotNull { it.str() }.orEmpty())
     }
 
     fun quilt(json: String): ModMeta? {
@@ -75,8 +82,35 @@ object ModMetadata {
             is JsonObject -> i.entries.maxByOrNull { it.key.toIntOrNull() ?: 0 }?.value.str()
             else -> null
         }
-        return ModMeta(ql.s("id"), meta?.s("name") ?: ql.s("id") ?: return null, ql.s("version"), meta?.s("description"), contributors, "Quilt", pathIcon(icon))
+        return ModMeta(ql.s("id"), meta?.s("name") ?: ql.s("id") ?: return null, ql.s("version"), meta?.s("description"), contributors, "Quilt", pathIcon(icon),
+            depends = quiltDeps(ql["depends"]), breaks = quiltDeps(ql["breaks"]),
+            provides = (ql["provides"] as? JsonArray)?.mapNotNull { it.str() ?: (it as? JsonObject)?.s("id") }.orEmpty())
     }
+
+    /** Fabric `depends`/`breaks`: id → range string or list of ranges (any of them). */
+    private fun fabricDeps(e: JsonElement?): Map<String, String> = (e as? JsonObject)?.mapValues { (_, v) ->
+        when (v) {
+            is JsonArray -> v.mapNotNull { it.str() }.joinToString(" || ").ifBlank { "*" }
+            else -> v.str()?.ifBlank { "*" } ?: "*"
+        }
+    }.orEmpty()
+
+    /** Quilt `depends`/`breaks`: strings or {id, versions, optional}; optional ones aren't requirements. */
+    private fun quiltDeps(e: JsonElement?): Map<String, String> = (e as? JsonArray)?.mapNotNull { d ->
+        when (d) {
+            is JsonPrimitive -> d.contentOrNull?.let { it.substringAfter(':') to "*" }
+            is JsonObject -> {
+                if (d.s("optional") == "true") null
+                else d.s("id")?.let { id ->
+                    id.substringAfter(':') to when (val v = d["versions"]) {
+                        is JsonArray -> v.mapNotNull { it.str() }.joinToString(" || ").ifBlank { "*" }
+                        else -> v.str() ?: "*"
+                    }
+                }
+            }
+            else -> null
+        }
+    }?.toMap().orEmpty()
 
     fun mcmodInfo(json: String): ModMeta? {
         val root = runCatching { LenientJson.parseToJsonElement(json) }.getOrNull() ?: return null
@@ -93,6 +127,8 @@ object ModMetadata {
     fun forgeToml(toml: String, loader: String): ModMeta? {
         val top = HashMap<String, String>()
         val mod = HashMap<String, String>()
+        /** [[dependencies.<modId>]] tables, in order: (owner mod id, keys). */
+        val deps = ArrayList<Pair<String, HashMap<String, String>>>()
         var section = ""
         var modsSeen = 0
         val lines = toml.lines()
@@ -104,6 +140,7 @@ object ModMetadata {
             if (line.startsWith("[")) {
                 section = line.trim('[', ']', ' ')
                 if (line.startsWith("[[mods]]")) modsSeen++
+                if (section.startsWith("dependencies.")) deps += section.removePrefix("dependencies.").trim('"') to HashMap()
                 continue
             }
             val eq = line.indexOf('=')
@@ -119,11 +156,19 @@ object ModMetadata {
             when {
                 section.isEmpty() -> top[k] = value
                 section == "mods" && modsSeen == 1 -> mod.putIfAbsent(k, value)
+                section.startsWith("dependencies.") && deps.isNotEmpty() -> deps.last().second[k] = value
             }
         }
         if (mod.isEmpty()) return null
         val authors = (mod["authors"] ?: top["authors"])?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
-        return ModMeta(mod["modId"], mod["displayName"] ?: mod["modId"] ?: return null, mod["version"], mod["description"]?.trim(), authors, loader, pathIcon(mod["logoFile"] ?: top["logoFile"]))
+        val own = deps.filter { it.first == mod["modId"] }.map { it.second }
+        fun range(d: Map<String, String>) = d["versionRange"]?.ifBlank { null } ?: "*"
+        // Forge: mandatory=true; NeoForge: type="required" (default) / "optional" / "incompatible" / "discouraged".
+        fun type(d: Map<String, String>) = d["type"]?.lowercase() ?: if (d["mandatory"] == "false") "optional" else "required"
+        val depends = own.filter { type(it) == "required" }.mapNotNull { d -> d["modId"]?.let { it to range(d) } }.toMap()
+        val breaks = own.filter { type(it) == "incompatible" }.mapNotNull { d -> d["modId"]?.let { it to range(d) } }.toMap()
+        return ModMeta(mod["modId"], mod["displayName"] ?: mod["modId"] ?: return null, mod["version"], mod["description"]?.trim(), authors, loader, pathIcon(mod["logoFile"] ?: top["logoFile"]),
+            depends = depends, breaks = breaks)
     }
 
     private fun unquote(v: String): String {

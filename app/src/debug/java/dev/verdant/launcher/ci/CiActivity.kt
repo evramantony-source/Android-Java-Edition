@@ -135,6 +135,7 @@ class CiActivity : ComponentActivity() {
             // Modpack rows: "modrinth:<slug>" or "curseforge:<project id>", installed like Browse does.
             var inst = e.getString("modpack")?.takeIf { it.isNotBlank() }?.let { modpack(it, version, loader) }
                 ?: instance("ci-" + InstanceRepository.slug("$version-${loader.name}-$api"), version, loader)
+            e.getString("profile")?.takeIf { it.isNotBlank() }?.let { modProfile(inst, it) }
             inst = a.instances.update(inst.id) {
                 it.copy(settings = it.settings.copy(
                     graphicsApi = api, ramMb = e.getString("ram")?.toIntOrNull() ?: 2048,
@@ -207,20 +208,20 @@ class CiActivity : ComponentActivity() {
             log("QUICK state: ${s?.status} namespace=${s?.namespace} error=${s?.error} values=${s?.values}")
             val st = s
             if (st?.live != true) return result("quick-live", false, "bridge not live: ${st?.status ?: "no answer"} ${st?.error.orEmpty()}")
-            val r = client.send(mapOf("set.renderDistance" to "5", "set.guiScale" to "2"))
+            val r = client.send(mapOf("set.renderDistance" to "5", "set.guiScale" to "1"))
                 ?: return result("quick-live", false, "no answer to the change")
             log("QUICK set: results=${r.results} values=${r.values}")
             if (r.results["renderDistance"] != "ok" || r.values["renderDistance"] != "5") return result("quick-live", false, "render distance: ${r.results} ${r.values}")
-            if (r.results["guiScale"] != "ok" || r.values["guiScale"] != "2") return result("quick-live", false, "GUI scale: ${r.results} ${r.values}")
+            if (r.results["guiScale"] != "ok" || r.values["guiScale"] != "1") return result("quick-live", false, "GUI scale: ${r.results} ${r.values}")
             val saved = kotlinx.coroutines.withTimeoutOrNull(30_000L) {
                 while (true) {
                     val o = dev.verdant.feature.quicksettings.PendingOptions.readOptions(File(gd, "options.txt"))
-                    if (o["renderDistance"] == "5" && o["guiScale"] == "2") break
+                    if (o["renderDistance"] == "5" && o["guiScale"] == "1") break
                     kotlinx.coroutines.delay(1000)
                 }
                 true
             }
-            result("quick-live", saved == true, "namespace ${r.namespace}: render distance 5 and GUI scale 2 applied" + if (saved == true) " and saved to options.txt" else ", but options.txt didn't change")
+            result("quick-live", saved == true, "namespace ${r.namespace}: render distance 5 and GUI scale 1 applied" + if (saved == true) " and saved to options.txt" else ", but options.txt didn't change")
         }
 
         /**
@@ -275,6 +276,30 @@ class CiActivity : ComponentActivity() {
                 "profile ${inst.versionId} and the ${inst.mcVersion} client jar")
             result("modpack-install", true, "${v.versionNumber}: ${mods.size} mods, ${inst.loader} ${inst.loaderVersion ?: ""}")
             return inst
+        }
+
+        /**
+         * Mod profiles: makes the starter profiles from the installed mods exactly as the instance
+         * page does and switches to [starter] ("performance", "shaders", "all"); the game then
+         * starts with that profile, so a profile that left a mod without its dependency fails the row.
+         */
+        suspend fun modProfile(inst: Instance, starter: String): Unit = kotlinx.coroutines.withContext(Dispatchers.IO) {
+            val dir = gameDir(inst)
+            val store = dev.verdant.feature.modprofiles.ModProfiles(dir)
+            val before = dev.verdant.core.repo.InstanceFiles.content(dir, dev.verdant.core.repo.ContentKind.MODS).map { it.displayName }.toSet()
+            val starters = dev.verdant.feature.modprofiles.Starters.generate(dir)
+            val mine = store.capture(name = "My setup")
+            store.save(dev.verdant.feature.modprofiles.ProfileFile(listOf(mine) + starters, active = mine.id, startersMade = true))
+            log("PROFILES ${starters.joinToString { "${it.starter}=${it.enabledMods}/${it.mods.size}" }}")
+            val p = starters.firstOrNull { it.starter == starter }
+            check("mod-profile-made", p != null, "starter '$starter' among ${starters.map { it.starter }}")
+            val r = store.switchTo(p!!.id)
+            val after = dev.verdant.core.repo.InstanceFiles.content(dir, dev.verdant.core.repo.ContentKind.MODS)
+            check("mod-profile-files", after.map { it.displayName }.toSet() == before, "same ${before.size} mod files after the switch (renamed only)")
+            check("mod-profile-state", after.all { it.enabled == (p.mods[it.displayName] ?: it.enabled) } && r.failed.isEmpty(),
+                "on=${r.turnedOn} off=${r.turnedOff} failed=${r.failed}")
+            log("PROFILE ${p.name}: off=${after.filter { !it.enabled }.joinToString { it.displayName }}")
+            result("mod-profile", true, "${p.name}: ${after.count { it.enabled }}/${after.size} mods on")
         }
 
         /**

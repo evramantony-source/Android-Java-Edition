@@ -50,7 +50,7 @@ fun HomeScreen(onOpen: (String) -> Unit, onCreate: () -> Unit, onLibrary: () -> 
     val worlds by vm.recentWorlds.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.refresh() }
     val actions = remember(vm) {
-        InstanceActions({ onOpen(it.id) }, { vm.play(it.id) }, vm::stop, vm::pin, vm::duplicate, vm::delete)
+        InstanceActions({ onOpen(it.id) }, { vm.play(it.id) }, vm::stop, vm::pin, vm::duplicate, vm::delete, vm::profilesDir)
     }
     val recent = remember(instances) {
         instances.sortedWith(compareByDescending<dev.verdant.core.model.Instance> { it.pinned }.thenByDescending { it.lastPlayed }).take(10)

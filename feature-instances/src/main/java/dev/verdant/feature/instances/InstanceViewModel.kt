@@ -107,6 +107,11 @@ class InstanceViewModel @Inject constructor(
     private val updateChecker: dev.verdant.core.content.UpdateChecker,
     private val paths: dev.verdant.core.paths.LauncherPaths,
 ) : ViewModel() {
+    /** Mod profiles (Settings → Features) are on. */
+    val modProfilesOn: StateFlow<Boolean> = settings.settings
+        .map { dev.verdant.core.settings.Feature.enabled(it, dev.verdant.core.settings.Feature.MOD_PROFILES) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
     /** Controller profiles for the per-instance choice (controller presets feature), null when it is off. */
     val padProfiles: StateFlow<List<dev.verdant.feature.gamepad.PadProfile>?> = settings.settings
         .map { s -> if (dev.verdant.core.settings.Feature.enabled(s, dev.verdant.core.settings.Feature.CONTROLLER_PRESETS))

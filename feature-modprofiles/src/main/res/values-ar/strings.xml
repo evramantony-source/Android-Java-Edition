@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mp_title">ملف المودات</string>
+    <string name="mp_my_setup">إعدادي</string>
+    <string name="mp_performance">الأداء</string>
+    <string name="mp_shaders">الظلال (شيدرز)</string>
+    <string name="mp_all">كل المودات</string>
+    <string name="mp_none_active">لم يُحدَّد</string>
+    <string name="mp_change">تغيير</string>
+    <string name="mp_close_game">أغلق اللعبة أولاً: لا يمكن تبديل المودات أثناء تشغيلها.</string>
+    <string name="mp_empty">لا توجد ملفات بعد. احفظ الإعداد الحالي كأول ملف.</string>
+    <string name="mp_empty_short">لا توجد ملفات بعد</string>
+    <string name="mp_manage">إدارة الملفات…</string>
+    <string name="mp_switched">تم التبديل إلى %1$s</string>
+    <string name="mp_counts">تفعيل %1$d، تعطيل %2$d. تُعاد تسمية الملفات فقط دون نسخها.</string>
+    <string name="mp_failed">تعذّر التبديل (يوجد ملف بالاسم نفسه): %1$s</string>
+    <string name="mp_ok">موافق</string>
+    <string name="mp_error">حدث خطأ</string>
+    <string name="mp_explain">يتذكر الملف المودات وحزم الموارد وحزم الظلال المفعّلة، وحزمة الظلال النشطة، وبعض إعدادات الفيديو. التبديل يفعّل الملفات ويعطّلها فقط دون نسخ أو حذف. التغييرات اليدوية تُحفظ في الملف النشط عند التبديل إلى غيره.</string>
+    <string name="mp_no_shaders_hint">للحصول على ملف الظلال، ثبّت Iris (أو Oculus) وحزمة ظلال، ثم اضغط \"إنشاء الملفات المبدئية مجدداً\".</string>
+    <string name="mp_summary">%1$d من %2$d مود · %3$d حزمة موارد · الظلال %4$s</string>
+    <string name="mp_more">المزيد</string>
+    <string name="mp_update">حفظ الإعداد الحالي في هذا الملف</string>
+    <string name="mp_rename">إعادة تسمية</string>
+    <string name="mp_delete">حذف</string>
+    <string name="mp_save_current">حفظ الإعداد الحالي كملف جديد</string>
+    <string name="mp_recreate">إنشاء الملفات المبدئية مجدداً</string>
+    <string name="mp_close">إغلاق</string>
+    <string name="mp_name">اسم الملف</string>
+    <string name="mp_new_name">ملف جديد</string>
+    <string name="mp_cancel">إلغاء</string>
+    <string name="mp_delete_q">حذف \"%1$s\"؟</string>
+    <string name="mp_delete_note">يُحذف الملف فقط. تبقى المودات والحزم كما هي الآن.</string>
+    <plurals name="mp_new_files">
+        <item quantity="zero">لا ملفات جديدة: %2$s</item>
+        <item quantity="one">ملف جديد واحد ليس في هذا الملف وبقي كما هو: %2$s</item>
+        <item quantity="two">ملفان جديدان ليسا في هذا الملف وبقيا كما هما: %2$s</item>
+        <item quantity="few">%1$d ملفات جديدة ليست في هذا الملف وبقيت كما هي: %2$s</item>
+        <item quantity="many">%1$d ملفاً جديداً ليست في هذا الملف وبقيت كما هي: %2$s</item>
+        <item quantity="other">%1$d ملف جديد ليست في هذا الملف وبقيت كما هي: %2$s</item>
+    </plurals>
+    <plurals name="mp_missing_files">
+        <item quantity="zero">لا ملفات مفقودة: %2$s</item>
+        <item quantity="one">ملف واحد في هذا الملف لم يعد مثبتاً: %2$s</item>
+        <item quantity="two">ملفان في هذا الملف لم يعودا مثبتين: %2$s</item>
+        <item quantity="few">%1$d ملفات في هذا الملف لم تعد مثبتة: %2$s</item>
+        <item quantity="many">%1$d ملفاً في هذا الملف لم تعد مثبتة: %2$s</item>
+        <item quantity="other">%1$d ملف في هذا الملف لم تعد مثبتة: %2$s</item>
+    </plurals>
+</resources>

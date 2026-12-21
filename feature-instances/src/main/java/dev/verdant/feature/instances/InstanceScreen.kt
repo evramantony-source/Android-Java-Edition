@@ -92,9 +92,11 @@ fun InstanceScreen(onBack: () -> Unit, onOpen: (String) -> Unit, onBrowse: (inst
     LaunchedEffect(ui.deleted) { if (ui.deleted) onBack() }
     val i = inst ?: run { EmptyState(Icons.Warning, stringResource(R.string.instance_missing)); return }
     val play = playStateOf(i.id, launch, running)
+    val profilesOn by vm.modProfilesOn.collectAsStateWithLifecycle()
+    val profiles = if (profilesOn) dev.verdant.feature.modprofiles.rememberModProfiles(vm.gameFolder()) else null
 
     Column(Modifier.fillMaxSize()) {
-        Header(i, play, onBack, vm)
+        Header(i, play, onBack, vm, profiles)
         ui.message?.let { Box(Modifier.padding(horizontal = 16.dp)) { ErrorCard(it, null, onDismiss = vm::clearMessage) } }
         PrimaryScrollableTabRow(selectedTabIndex = tab, edgePadding = 16.dp) {
             listOf(R.string.tab_content, R.string.tab_worlds, R.string.tab_screenshots, R.string.tab_logs, R.string.tab_settings).forEachIndexed { idx, r ->
@@ -102,7 +104,7 @@ fun InstanceScreen(onBack: () -> Unit, onOpen: (String) -> Unit, onBrowse: (inst
             }
         }
         when (tab) {
-            0 -> ContentTab(i, ui, vm, onBrowse)
+            0 -> ContentTab(i, ui, vm, onBrowse, profiles, play.running || play.preparing)
             1 -> WorldsTab(ui, vm)
             2 -> ScreenshotsTab(ui, vm)
             3 -> LogsTab(ui, vm, running == i.id)
@@ -112,7 +114,8 @@ fun InstanceScreen(onBack: () -> Unit, onOpen: (String) -> Unit, onBrowse: (inst
 }
 
 @Composable
-private fun Header(i: Instance, play: PlayState, onBack: () -> Unit, vm: InstanceViewModel) {
+private fun Header(i: Instance, play: PlayState, onBack: () -> Unit, vm: InstanceViewModel, profiles: dev.verdant.feature.modprofiles.ModProfilesState?) {
+    var profileMenu by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val copied = stringResource(R.string.path_copied)
     var menu by remember { mutableStateOf(false) }
@@ -139,8 +142,12 @@ private fun Header(i: Instance, play: PlayState, onBack: () -> Unit, vm: Instanc
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        PlayButton({ vm.launcher.launch(i.id) }, preparing = play.preparing, progress = play.progress, running = play.running, onStop = vm.launcher::stopGame,
-            label = stringResource(dev.verdant.ui.R.string.play), stopLabel = stringResource(dev.verdant.ui.R.string.stop))
+        Box {
+            PlayButton({ vm.launcher.launch(i.id) }, preparing = play.preparing, progress = play.progress, running = play.running, onStop = vm.launcher::stopGame,
+                label = stringResource(dev.verdant.ui.R.string.play), stopLabel = stringResource(dev.verdant.ui.R.string.stop),
+                onLongClick = profiles?.let { { profileMenu = true } })
+            profiles?.let { dev.verdant.feature.modprofiles.ModProfileMenu(it, profileMenu, play.running || play.preparing, { profileMenu = false }, vm::refreshAll) }
+        }
         Box {
             IconButton(onClick = { menu = true }) { Icon(Icons.More, stringResource(R.string.more)) }
             DropdownMenu(menu, { menu = false }) {
@@ -177,13 +184,15 @@ private fun Header(i: Instance, play: PlayState, onBack: () -> Unit, vm: Instanc
 }
 
 @Composable
-private fun ContentTab(i: Instance, ui: InstanceUi, vm: InstanceViewModel, onBrowse: (String, String) -> Unit) {
+private fun ContentTab(i: Instance, ui: InstanceUi, vm: InstanceViewModel, onBrowse: (String, String) -> Unit,
+                       profiles: dev.verdant.feature.modprofiles.ModProfilesState?, running: Boolean) {
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { if (it.isNotEmpty()) vm.importContent(it) }
     var deleting by remember { mutableStateOf<ContentFile?>(null) }
     val updatable by vm.updatable.collectAsStateWithLifecycle()
     val updates by vm.updates.collectAsStateWithLifecycle()
     LaunchedEffect(i.id) { vm.checkUpdates(open = false) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (profiles != null) item { dev.verdant.feature.modprofiles.ModProfilesBar(profiles, running) { vm.refreshAll() } }
         item {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 ContentKind.gameFolder.forEach { k -> Pill(stringResource(k.label()), ui.kind == k, onClick = { vm.setKind(k) }) }

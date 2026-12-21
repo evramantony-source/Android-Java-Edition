@@ -61,7 +61,7 @@ adb logcat -v threadtime > "$OUT/logcat.txt" 2>&1 &
 LOGCAT_PID=$!
 
 # An empty extra value would be dropped by the shell, so PACK is only passed when set.
-adb shell am start -W -n "$PKG/dev.verdant.launcher.ci.CiActivity" --es scenario "$SCENARIO" "$@" ${PACK:+--es pack "$PACK"} ${SEED:+--es seed "$SEED"} ${RENDERER:+--es renderer "$RENDERER"} ${DISPLAY_SCALE:+--es scale "$DISPLAY_SCALE"} ${MODPACK:+--es modpack "$MODPACK"} ${QUICK:+--es quick "$QUICK"} 2>&1 | tee -a "$OUT/runner.txt"
+adb shell am start -W -n "$PKG/dev.verdant.launcher.ci.CiActivity" --es scenario "$SCENARIO" "$@" ${PACK:+--es pack "$PACK"} ${SEED:+--es seed "$SEED"} ${RENDERER:+--es renderer "$RENDERER"} ${DISPLAY_SCALE:+--es scale "$DISPLAY_SCALE"} ${MODPACK:+--es modpack "$MODPACK"} ${QUICK:+--es quick "$QUICK"} ${PROFILE:+--es profile "$PROFILE"} 2>&1 | tee -a "$OUT/runner.txt"
 # A rejected start (bad arguments, missing activity) would otherwise wait out the whole timeout.
 if grep -qE "^(Error|Exception occurred)" "$OUT/runner.txt"; then
   log "The test activity did not start"; echo "STATUS: start-failed" >> "$OUT/runner.txt"
@@ -279,6 +279,14 @@ while [ "$(date +%s)" -lt "$deadline" ]; do
           log "Modpack: $(echo "$lines" | grep '^MODPACK installed' | tail -1)"
           loaded=$(echo "$latest" | grep -m1 -oE "Loading [0-9]+ mods|Found [0-9]+ mods?|[0-9]+ mods? (loaded|found)|Mod list:|ModLauncher running" || true)
           log "Mods loaded (from latest.log): ${loaded:-no mod count line}"
+        fi
+      fi
+      # PROFILE rows: the game started with a generated mod profile (Performance etc.).
+      if [ -n "${PROFILE:-}" ]; then
+        if echo "$lines" | grep -q "^RESULT mod-profile PASS"; then
+          log "Mod profile: $(echo "$lines" | grep -E '^(PROFILES|PROFILE) ' | tr '\n' ' ')"
+        else
+          log "The mod profile switch was not confirmed: $(echo "$lines" | grep '^RESULT mod-profile' | tr '\n' ' ')"; status=fail
         fi
       fi
       # QUICK rows: the CI hook changes options live through the quick settings bridge.

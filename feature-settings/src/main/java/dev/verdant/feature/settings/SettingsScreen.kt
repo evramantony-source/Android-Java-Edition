@@ -140,6 +140,7 @@ private fun Features(vm: SettingsViewModel) {
 private val FEATURE_LABELS = listOf(
     Triple(Feature.SKINS, R.string.f_skins, R.string.f_skins_sum),
     Triple(Feature.CONTROLLER_PRESETS, R.string.f_controller, R.string.f_controller_sum),
+    Triple(Feature.MOD_PROFILES, R.string.f_mod_profiles, R.string.f_mod_profiles_sum),
     Triple(Feature.SKIN_SEARCH, R.string.f_skin_search, R.string.f_skin_search_sum),
     Triple(Feature.CAPES, R.string.f_capes, R.string.f_capes_sum),
     Triple(Feature.RESOURCE_PACKS, R.string.f_packs, R.string.f_packs_sum),

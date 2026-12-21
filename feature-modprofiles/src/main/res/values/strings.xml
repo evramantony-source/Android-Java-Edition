@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mp_title">Mod profile</string>
+    <string name="mp_my_setup">My setup</string>
+    <string name="mp_performance">Performance</string>
+    <string name="mp_shaders">Shaders</string>
+    <string name="mp_all">All mods</string>
+    <string name="mp_none_active">None selected</string>
+    <string name="mp_change">Change</string>
+    <string name="mp_close_game">Close the game first: mods can\'t be switched while it runs.</string>
+    <string name="mp_empty">No profiles yet. Save the current setup as your first profile.</string>
+    <string name="mp_empty_short">No profiles yet</string>
+    <string name="mp_manage">Manage profiles…</string>
+    <string name="mp_switched">Switched to %1$s</string>
+    <string name="mp_counts">%1$d turned on, %2$d turned off. Files are only renamed, never copied.</string>
+    <string name="mp_failed">Couldn\'t switch (a file with the same name exists): %1$s</string>
+    <string name="mp_ok">OK</string>
+    <string name="mp_error">Something went wrong</string>
+    <string name="mp_explain">A profile remembers which mods, resource packs and shader packs are on, the active shader pack, and a few video settings. Switching turns files on and off; nothing is copied or deleted. Changes you make by hand are saved into the active profile when you switch away.</string>
+    <string name="mp_no_shaders_hint">To get the Shaders profile, install Iris (or Oculus) and a shader pack, then tap \"Make starter profiles again\".</string>
+    <string name="mp_summary">%1$d of %2$d mods · %3$d resource packs · shaders %4$s</string>
+    <string name="mp_more">More</string>
+    <string name="mp_update">Save current setup into this profile</string>
+    <string name="mp_rename">Rename</string>
+    <string name="mp_delete">Delete</string>
+    <string name="mp_save_current">Save current setup as new profile</string>
+    <string name="mp_recreate">Make starter profiles again</string>
+    <string name="mp_close">Close</string>
+    <string name="mp_name">Profile name</string>
+    <string name="mp_new_name">New profile</string>
+    <string name="mp_cancel">Cancel</string>
+    <string name="mp_delete_q">Delete \"%1$s\"?</string>
+    <string name="mp_delete_note">Only the profile is deleted. Mods and packs stay as they are now.</string>
+    <plurals name="mp_new_files">
+        <item quantity="one">%1$d new file isn\'t in this profile and was left as it is: %2$s</item>
+        <item quantity="other">%1$d new files aren\'t in this profile and were left as they are: %2$s</item>
+    </plurals>
+    <plurals name="mp_missing_files">
+        <item quantity="one">%1$d file in this profile is no longer installed: %2$s</item>
+        <item quantity="other">%1$d files in this profile are no longer installed: %2$s</item>
+    </plurals>
+</resources>

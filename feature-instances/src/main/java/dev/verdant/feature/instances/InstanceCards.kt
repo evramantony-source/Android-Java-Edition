@@ -57,12 +57,19 @@ class InstanceActions(
     val pin: (Instance) -> Unit,
     val duplicate: (Instance, String) -> Unit,
     val delete: (Instance) -> Unit,
+    /** Game folder for the Play button's mod-profile menu; null = no menu (feature off). */
+    val profilesDir: (Instance) -> java.io.File? = { null },
 )
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun InstanceCard(i: Instance, play: PlayState, actions: InstanceActions, modifier: Modifier = Modifier, wide: Boolean = false) {
     var menu by remember { mutableStateOf(false) }
+    // The profile menu's state is made on the first long press only (it reads the mod jars), then kept
+    // so a switch in progress and its result message outlive the menu.
+    var profiles by remember { mutableStateOf<java.io.File?>(null) }
+    var profileMenu by remember { mutableStateOf(false) }
+    val longPress: (() -> Unit)? = if (actions.profilesDir(i) == null) null else ({ actions.profilesDir(i)?.let { profiles = it; profileMenu = true } })
     Surface(
         shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer,
         modifier = modifier.combinedClickable(onClick = { actions.open(i) }, onLongClick = { menu = true }),
@@ -72,7 +79,7 @@ fun InstanceCard(i: Instance, play: PlayState, actions: InstanceActions, modifie
                 InstanceIcon(i.name, i.iconPath, i.loader, 48.dp)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) { Title(i); Meta(i) }
-                PlayButton({ actions.play(i) }, preparing = play.preparing, progress = play.progress, running = play.running, onStop = actions.stop, compact = true,
+                PlayButton({ actions.play(i) }, preparing = play.preparing, progress = play.progress, running = play.running, onStop = actions.stop, compact = true, onLongClick = longPress,
                     label = stringResource(dev.verdant.ui.R.string.play), stopLabel = stringResource(dev.verdant.ui.R.string.stop))
             } else Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -81,10 +88,14 @@ fun InstanceCard(i: Instance, play: PlayState, actions: InstanceActions, modifie
                     Column(Modifier.weight(1f)) { Title(i) }
                 }
                 Meta(i)
-                PlayButton({ actions.play(i) }, Modifier.fillMaxWidth(), preparing = play.preparing, progress = play.progress, running = play.running, onStop = actions.stop,
+                PlayButton({ actions.play(i) }, Modifier.fillMaxWidth(), preparing = play.preparing, progress = play.progress, running = play.running, onStop = actions.stop, onLongClick = longPress,
                     label = stringResource(dev.verdant.ui.R.string.play), stopLabel = stringResource(dev.verdant.ui.R.string.stop))
             }
             InstanceMenu(i, menu, { menu = false }, actions)
+            profiles?.let { dir ->
+                val st = dev.verdant.feature.modprofiles.rememberModProfiles(dir)
+                dev.verdant.feature.modprofiles.ModProfileMenu(st, profileMenu, play.running || play.preparing, { profileMenu = false }, {})
+            }
         }
     }
 }

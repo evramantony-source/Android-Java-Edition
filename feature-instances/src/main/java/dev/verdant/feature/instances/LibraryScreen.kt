@@ -44,7 +44,7 @@ fun LibraryScreen(onOpen: (String) -> Unit, onCreate: () -> Unit, vm: InstancesV
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.refresh() }
     val other = stringResource(R.string.ungrouped)
     val groups = remember(instances, ui, other) { InstancesViewModel.filterSortGroup(instances, ui, other) }
-    val actions = remember(vm) { InstanceActions({ onOpen(it.id) }, { vm.play(it.id) }, vm::stop, vm::pin, vm::duplicate, vm::delete) }
+    val actions = remember(vm) { InstanceActions({ onOpen(it.id) }, { vm.play(it.id) }, vm::stop, vm::pin, vm::duplicate, vm::delete, vm::profilesDir) }
     val importPick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { it?.let(vm::importPack) }
 
     LazyVerticalGrid(

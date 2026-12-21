@@ -1,5 +1,10 @@
 package dev.verdant.ui.components
 
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
@@ -107,7 +112,7 @@ fun AccountBadge(type: AccountType) = Badge(type.display, type.color())
 
 /**
  * Big green pill "Play" button. While [progress] is non-null it shows a ring and acts as cancel;
- * [running] turns it into a red "Stop".
+ * [running] turns it into a red "Stop". [onLongClick], if given, runs on a long press instead of the click.
  */
 @Composable
 fun PlayButton(
@@ -120,12 +125,13 @@ fun PlayButton(
     label: String = "Play",
     stopLabel: String = "Stop",
     compact: Boolean = false,
+    onLongClick: (() -> Unit)? = null,
 ) {
     val colors = if (running) ButtonDefaults.buttonColors(containerColor = VerdantColors.Error, contentColor = Color.White)
     else ButtonDefaults.buttonColors()
     Button(
         onClick = { if (running) onStop() else if (!preparing) onPlay() },
-        modifier = modifier,
+        modifier = if (onLongClick == null) modifier else modifier.longPress(onLongClick),
         shape = RoundedCornerShape(50),
         colors = colors,
         contentPadding = if (compact) PaddingValues(horizontal = 14.dp, vertical = 6.dp) else ButtonDefaults.ContentPadding,
@@ -140,6 +146,24 @@ fun PlayButton(
         }
         Spacer(Modifier.width(6.dp))
         Text(if (running) stopLabel else label, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+/**
+ * A long press on a clickable (a Button can't take one): seen before the button, and the rest of
+ * that touch is consumed, so the button doesn't also click.
+ */
+fun Modifier.longPress(onLongClick: () -> Unit): Modifier = pointerInput(onLongClick) {
+    awaitEachGesture {
+        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        val up = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) { waitForUpOrCancellation(PointerEventPass.Initial) }
+        if (up == null) {
+            onLongClick()
+            do {
+                val e = awaitPointerEvent(PointerEventPass.Initial)
+                e.changes.forEach { it.consume() }
+            } while (e.changes.any { it.pressed })
+        }
     }
 }
 
