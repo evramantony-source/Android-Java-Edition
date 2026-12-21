@@ -17,7 +17,7 @@ on:
         type: boolean
         default: false
       versions:
-        description: Instead of the standard rows, launch these (comma-separated; a version or loader:version, e.g. forge:1.20.1)
+        description: Instead of the standard rows, launch these (comma-separated; a version, loader:version, e.g. forge:1.20.1, a Modrinth modpack as pack:<slug>:<loader>:<version>, or a CurseForge one as cfpack:<project id>:<loader>:<version>, which needs the CURSEFORGE_API_KEY secret)
         type: string
         default: ""
       renderer:
@@ -76,12 +76,13 @@ jobs:
           if [ -n "$VERSIONS" ]; then
             # An entry is a version ("1.20.1") or loader:version ("forge:1.20.1", "legacy_fabric:1.12.2").
             matrix=$(jq -nc --arg v "$VERSIONS" --arg r "$RENDERER" '{include: [$v | split(",")[] | gsub("^ +| +$"; "") | select(length > 0) |
-              (if contains(":") then split(":") else ["vanilla", .] end) as [$loader, $ver] |
+              (if startswith("cfpack:") then "curseforge" else "modrinth" end) as $platform |
+              (if startswith("pack:") or startswith("cfpack:") then split(":")[1:] else [""] + (if contains(":") then split(":") else ["vanilla", .] end) end) as [$pack, $loader, $ver] |
               (($ver | test("^[0-9]+\\.")) and ($ver | split(".")[0] | tonumber) >= 26) as $new |
-              {name: ((if $loader != "vanilla" then $loader + " " else "" end) + $ver + (if $r != "" then " (" + $r + ")" else "" end) + (if $new then " (to renderer)" else "" end)),
-               version: $ver, loader: $loader, api: "opengl",
+              {name: ((if $pack != "" then "Modpack " + $pack + " " else "" end) + (if $loader != "vanilla" then $loader + " " else "" end) + $ver + (if $r != "" then " (" + $r + ")" else "" end) + (if $new then " (to renderer)" else "" end)),
+               version: $ver, loader: $loader, api: "opengl", modpack: (if $pack != "" then $platform + ":" + $pack else "" end),
                gpu: (if $new then "swangle_indirect" else "swiftshader_indirect" end), limit: (if $new then "renderer" else "" end),
-               timeout: (if $loader != "vanilla" then 50 elif $new then 45 else 30 end), renderer: $r}]}')
+               timeout: (if $pack != "" then 60 elif $loader != "vanilla" then 50 elif $new then 45 else 30 end), renderer: $r}]}')
             echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -110,7 +111,11 @@ jobs:
             {name: "Display 1.20.1, portrait start, 50%",      version: "1.20.1", loader: "vanilla", api: "opengl", gpu: "swiftshader_indirect", limit: "", timeout: 45, display: "50"},
             {name: "Display 1.20.1, portrait start, 100%",     version: "1.20.1", loader: "vanilla", api: "opengl", gpu: "swiftshader_indirect", limit: "", timeout: 45, display: "100"},
             {name: ("Display " + $v + ", portrait start, 75%"), version: $v,      loader: "vanilla", api: "opengl", gpu: "swiftshader_indirect", limit: "", timeout: 45, display: "75"},
-            {name: ("Display " + $r + " SDL window, portrait start, 75% (to renderer)"), version: $r, loader: "vanilla", api: "opengl", gpu: "swangle_indirect", limit: "renderer", timeout: 45, display: "75"}
+            {name: ("Display " + $r + " SDL window, portrait start, 75% (to renderer)"), version: $r, loader: "vanilla", api: "opengl", gpu: "swangle_indirect", limit: "renderer", timeout: 45, display: "75"},
+            {name: "Modpack Fabulously Optimized (Fabric 1.20.1)",     version: "1.20.1", loader: "fabric",   api: "opengl", gpu: "swiftshader_indirect", limit: "", timeout: 60, modpack: "modrinth:fabulously-optimized"},
+            {name: "Modpack Minimal Create (Forge 1.20.1)",            version: "1.20.1", loader: "forge",    api: "opengl", gpu: "swiftshader_indirect", limit: "", timeout: 60, modpack: "modrinth:minimalcreate"},
+            {name: "Modpack Optimized FPS (NeoForge 1.21.1)",          version: "1.21.1", loader: "neoforge", api: "opengl", gpu: "swiftshader_indirect", limit: "", timeout: 60, modpack: "modrinth:optimized-fps"},
+            {name: "Modpack Simply Optimized Reloaded (Quilt 1.21.1)", version: "1.21.1", loader: "quilt",    api: "opengl", gpu: "swiftshader_indirect", limit: "", timeout: 60, modpack: "modrinth:simply-optimized-reloaded"}
           ]}')
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
 
@@ -139,6 +144,9 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;${NDK_VERSION}" "platforms;android-37.2" "platform-tools" > /dev/null
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
       - run: ./gradlew --stacktrace assembleUniversalDebug
+        env:
+          # Optional: lets cfpack rows install CurseForge modpacks; without it they report that the build has no CurseForge access.
+          CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
       - uses: actions/upload-artifact@v4
         with:
           name: debug-apk
@@ -217,12 +225,12 @@ jobs:
           # pipe checksum is off there: with swangle it aborted the emulator on a texture upload.
           emulator-options: -no-snapshot-save ${{ matrix.gpu != 'swiftshader_indirect' && '-no-snapshot-load -feature GLESDynamicVersion,-GLPipeChecksum' || '' }} -no-window -gpu ${{ matrix.gpu }} -no-boot-anim -camera-back none
           disable-animations: true
-          script: LIMIT="${{ matrix.limit }}" API="${{ matrix.api }}" PACK="${{ matrix.pack }}" SEED="${{ matrix.seed }}" RENDERER="${{ matrix.renderer }}" DISPLAY_SCALE="${{ matrix.display }}" scripts/ci/emulator-run.sh "$(ls apk/*.apk | head -1)" out ${{ matrix.timeout || 45 }} launch --es version "${{ matrix.version }}" --es loader "${{ matrix.loader }}" --es api "${{ matrix.api }}"
+          script: LIMIT="${{ matrix.limit }}" API="${{ matrix.api }}" PACK="${{ matrix.pack }}" SEED="${{ matrix.seed }}" RENDERER="${{ matrix.renderer }}" DISPLAY_SCALE="${{ matrix.display }}" MODPACK="${{ matrix.modpack }}" scripts/ci/emulator-run.sh "$(ls apk/*.apk | head -1)" out ${{ matrix.timeout || 45 }} launch --es version "${{ matrix.version }}" --es loader "${{ matrix.loader }}" --es api "${{ matrix.api }}"
       - name: Upload artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: launch-${{ matrix.version }}-${{ matrix.loader }}-${{ matrix.api }}-${{ matrix.gpu }}${{ matrix.pack && '-pack' || '' }}${{ matrix.seed && '-seed' || '' }}${{ matrix.display && format('-display{0}', matrix.display) || '' }}
+          name: launch-${{ matrix.version }}-${{ matrix.loader }}-${{ matrix.api }}-${{ matrix.gpu }}${{ matrix.pack && '-pack' || '' }}${{ matrix.seed && '-seed' || '' }}${{ matrix.display && format('-display{0}', matrix.display) || '' }}${{ matrix.modpack && format('-modpack{0}', strategy.job-index) || '' }}
           path: out
           if-no-files-found: warn
           retention-days: 14

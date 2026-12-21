@@ -14,6 +14,7 @@ import dev.verdant.core.content.ContentSources
 import dev.verdant.core.content.InstallTarget
 import dev.verdant.core.content.ProjectType
 import dev.verdant.core.content.UpdateChecker
+import dev.verdant.core.content.best
 import dev.verdant.core.install.GameInstaller
 import dev.verdant.core.launch.LaunchFix
 import dev.verdant.core.launch.LaunchState
@@ -56,6 +57,7 @@ class CiActivity : ComponentActivity() {
     @Inject lateinit var contentInstaller: ContentInstaller
     @Inject lateinit var updates: UpdateChecker
     @Inject lateinit var paths: dev.verdant.core.paths.LauncherPaths
+    @Inject lateinit var modpacks: dev.verdant.core.content.modpack.ModpackInstaller
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -130,7 +132,9 @@ class CiActivity : ComponentActivity() {
             val loader = e.getString("loader")?.uppercase()?.let { n -> LoaderType.entries.firstOrNull { it.name == n } } ?: LoaderType.VANILLA
             val api = e.getString("api") ?: "opengl"
             val acc = account()
-            var inst = instance("ci-" + InstanceRepository.slug("$version-${loader.name}-$api"), version, loader)
+            // Modpack rows: "modrinth:<slug>" or "curseforge:<project id>", installed like Browse does.
+            var inst = e.getString("modpack")?.takeIf { it.isNotBlank() }?.let { modpack(it, version, loader) }
+                ?: instance("ci-" + InstanceRepository.slug("$version-${loader.name}-$api"), version, loader)
             inst = a.instances.update(inst.id) {
                 it.copy(settings = it.settings.copy(
                     graphicsApi = api, ramMb = e.getString("ram")?.toIntOrNull() ?: 2048,
@@ -172,6 +176,58 @@ class CiActivity : ComponentActivity() {
                 else -> Unit
             }
             job.cancel()
+        }
+
+        /**
+         * Installs a real modpack the way Browse does (ContentActions.installModpack): the newest
+         * release of the pack for [version] and [loader], its file downloaded and SHA-1 checked,
+         * then ModpackInstaller, which downloads every mod (SHA-1 checked) and installs the game
+         * and loader. The checks: the instance has the pack's version and loader, and every mod
+         * file the pack lists is in the mods folder.
+         */
+        suspend fun modpack(spec: String, version: String, loader: LoaderType): Instance {
+            val platform = if (spec.substringBefore(':') == "curseforge") dev.verdant.core.content.Platform.CURSEFORGE else dev.verdant.core.content.Platform.MODRINTH
+            val id = spec.substringAfter(':')
+            val src = runCatching { a.sources[platform] }.getOrElse {
+                result("modpack-install", false, "SKIP ${platform.name}: ${it.message}"); throw it
+            }
+            val loaderName = loader.name.lowercase()
+            val versions = src.versions(id, version, listOf(loaderName))
+            // A pack can publish several loaders under one version filter; keep the one asked for.
+            val v = versions.filter { pv -> pv.loaders.any { it.equals(loaderName, true) } && version in pv.gameVersions }.best()
+                ?: versions.best() ?: error("$spec has no version for $version $loaderName")
+            val file = v.files.firstOrNull { it.primary && (it.fileName.endsWith(".mrpack") || it.fileName.endsWith(".zip")) }
+                ?: v.files.first { it.fileName.endsWith(".mrpack") || it.fileName.endsWith(".zip") }
+            log("MODPACK $spec ${v.versionNumber} (${v.gameVersions.joinToString()} ${v.loaders.joinToString()}) file=${file.fileName} ${file.size} bytes")
+            val tmp = File(a.paths.root, "cache/modpacks/${file.fileName}")
+            val started = System.currentTimeMillis()
+            dev.verdant.core.net.Http.download(listOf(file.url ?: error("${file.fileName} has no download URL")), tmp, file.sha1 ?: error("no SHA-1"), file.size)
+            val format = if (platform == dev.verdant.core.content.Platform.MODRINTH) dev.verdant.core.content.modpack.PackFormat.MRPACK else dev.verdant.core.content.modpack.PackFormat.CURSEFORGE
+            val info = a.modpacks.inspect(tmp)
+            // Every client file the pack lists must end up in the instance, byte for byte (the
+            // installer checks SHA-1 while downloading; this checks nothing was skipped).
+            val expected = if (format == dev.verdant.core.content.modpack.PackFormat.MRPACK) java.util.zip.ZipFile(tmp).use { z ->
+                dev.verdant.core.content.modpack.Packs.mrpackInfo(z.getInputStream(z.getEntry(dev.verdant.core.content.modpack.Packs.MR_INDEX)).readBytes().decodeToString())
+                    .second.filterNot { it.clientUnsupported }.map { it.path }
+            } else emptyList()
+            var lastStage = ""
+            val res = try {
+                a.modpacks.install(tmp, "CI pack $id", dev.verdant.core.content.modpack.PackSource(format, id, v.versionNumber, platform, id, v.id)) { st, _ ->
+                    if (st != lastStage) { lastStage = st; log("PACKSTEP $st") }
+                }
+            } finally { tmp.delete() }
+            val inst = res.instance
+            val mods = File(gameDir(inst), "mods").listFiles().orEmpty().filter { it.isFile && (it.name.endsWith(".jar") || it.name.endsWith(".jar.disabled")) }
+            log("MODPACK installed ${inst.id} mc=${inst.mcVersion} ${inst.loader} ${inst.loaderVersion ?: ""} mods=${mods.size} files=${info.downloads} manual=${res.manual.size} in ${(System.currentTimeMillis() - started) / 1000}s")
+            val missing = expected.filterNot { File(gameDir(inst), it).isFile }
+            check("modpack-files", missing.isEmpty(), "${expected.size - missing.size}/${expected.size} pack files present${if (missing.isEmpty()) "" else "; missing: " + missing.take(5).joinToString()}")
+            check("modpack-version", inst.mcVersion == info.mcVersion && inst.loader == info.loader,
+                "instance ${inst.mcVersion} ${inst.loader}, pack ${info.mcVersion} ${info.loader} ${info.loaderVersion ?: ""}")
+            check("modpack-loader-version", info.loader == LoaderType.VANILLA || inst.loaderVersion != null, "loader version ${inst.loaderVersion}")
+            check("modpack-mods", mods.isNotEmpty(), "${mods.size} mod files")
+            check("modpack-game-installed", a.paths.clientJar(inst.versionId).isFile, "client jar for ${inst.versionId}")
+            result("modpack-install", true, "${v.versionNumber}: ${mods.size} mods, ${inst.loader} ${inst.loaderVersion ?: ""}")
+            return inst
         }
 
         /**

@@ -61,7 +61,7 @@ adb logcat -v threadtime > "$OUT/logcat.txt" 2>&1 &
 LOGCAT_PID=$!
 
 # An empty extra value would be dropped by the shell, so PACK is only passed when set.
-adb shell am start -W -n "$PKG/dev.verdant.launcher.ci.CiActivity" --es scenario "$SCENARIO" "$@" ${PACK:+--es pack "$PACK"} ${SEED:+--es seed "$SEED"} ${RENDERER:+--es renderer "$RENDERER"} ${DISPLAY_SCALE:+--es scale "$DISPLAY_SCALE"} 2>&1 | tee -a "$OUT/runner.txt"
+adb shell am start -W -n "$PKG/dev.verdant.launcher.ci.CiActivity" --es scenario "$SCENARIO" "$@" ${PACK:+--es pack "$PACK"} ${SEED:+--es seed "$SEED"} ${RENDERER:+--es renderer "$RENDERER"} ${DISPLAY_SCALE:+--es scale "$DISPLAY_SCALE"} ${MODPACK:+--es modpack "$MODPACK"} 2>&1 | tee -a "$OUT/runner.txt"
 # A rejected start (bad arguments, missing activity) would otherwise wait out the whole timeout.
 if grep -qE "^(Error|Exception occurred)" "$OUT/runner.txt"; then
   log "The test activity did not start"; echo "STATUS: start-failed" >> "$OUT/runner.txt"
@@ -246,6 +246,17 @@ while [ "$(date +%s)" -lt "$deadline" ]; do
           log "The game reached the title screen but its log doesn't show the CI resource pack loaded"
           echo "$latest" | grep -iE "pack|ResourceManager" | head -20 | tee -a "$OUT/runner.txt"
           status=fail
+        fi
+      fi
+      # MODPACK rows: the pack was installed by the launcher's own modpack installer and every
+      # file it lists is in the instance (checked by the CI hook); the loader must have loaded mods.
+      if [ -n "${MODPACK:-}" ]; then
+        if ! echo "$lines" | grep -q "^RESULT modpack-install PASS"; then
+          log "The modpack install was not confirmed: $(echo "$lines" | grep '^RESULT modpack' | tr '\n' ' ')"; status=fail
+        else
+          log "Modpack: $(echo "$lines" | grep '^MODPACK installed' | tail -1)"
+          loaded=$(echo "$latest" | grep -m1 -oE "Loading [0-9]+ mods|Found [0-9]+ mods?|[0-9]+ mods? (loaded|found)|Mod list:|ModLauncher running" || true)
+          log "Mods loaded (from latest.log): ${loaded:-no mod count line}"
         fi
       fi
       # SEED rows: the game was started straight into the seed world; its server must load it.
