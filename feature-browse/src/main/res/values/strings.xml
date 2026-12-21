@@ -77,4 +77,5 @@
     <string name="id_or_link">ID, slug or link</string>
     <string name="id_not_found">No project with that ID or link.</string>
     <string name="open">Open</string>
+    <string name="install_instead">Install %1$s instead</string>
 </resources>

@@ -29,6 +29,7 @@ dependencies {
     implementation(project(":controls"))
     implementation(project(":feature-gamepad"))
     implementation(project(":feature-modprofiles"))
+    implementation(project(":feature-modadvice"))
     implementation(libs.androidx.core.ktx)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.ui)

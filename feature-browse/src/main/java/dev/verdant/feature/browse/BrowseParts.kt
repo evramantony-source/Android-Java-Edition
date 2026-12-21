@@ -162,11 +162,20 @@ fun WorldPicker(worlds: List<String>, onPick: (String) -> Unit, onDismiss: () ->
 
 /** Lists what an install will download and anything to watch out for. */
 @Composable
-fun PlanDialog(title: String, plan: InstallPlan, onConfirm: () -> Unit, onDismiss: () -> Unit) = AlertDialog(
+fun PlanDialog(title: String, plan: InstallPlan, onConfirm: () -> Unit, onDismiss: () -> Unit, onAlternative: (String, String) -> Unit = { _, _ -> }) = AlertDialog(
     onDismissRequest = onDismiss,
     title = { Text(stringResource(R.string.install_title, title)) },
     text = {
         LazyColumn(Modifier.heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(plan.advice) { a ->
+                Column(Modifier.fillMaxWidth()) {
+                    Text(a.title, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.titleSmall)
+                    Text(a.text, style = MaterialTheme.typography.bodySmall)
+                    if (a.alternativeSlug != null) TextButton(onClick = { onAlternative(a.alternativeSlug!!, a.alternativeName ?: a.alternativeSlug!!) }) {
+                        Text(stringResource(R.string.install_instead, a.alternativeName ?: a.alternativeSlug!!))
+                    }
+                }
+            }
             if (plan.alreadyInstalled) item { Text(stringResource(R.string.already_installed), color = MaterialTheme.colorScheme.primary) }
             if (plan.items.size > 1) item { Text(pluralStringResource(R.plurals.with_dependencies, plan.items.size - 1, plan.items.size - 1), style = MaterialTheme.typography.titleSmall) }
             items(plan.items) { it ->

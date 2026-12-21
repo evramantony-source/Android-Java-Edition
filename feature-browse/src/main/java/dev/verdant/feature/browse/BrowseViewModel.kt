@@ -272,7 +272,7 @@ class BrowseViewModel @Inject constructor(
         }
         try {
             val plan = actions.plan(target, p, null, world)
-            if (plan.items.size == 1 && plan.missing.isEmpty() && plan.conflicts.isEmpty() && !plan.alreadyInstalled) actions.install(plan, p.title)
+            if (plan.items.size == 1 && plan.missing.isEmpty() && plan.conflicts.isEmpty() && plan.advice.isEmpty() && !plan.alreadyInstalled) actions.install(plan, p.title)
             else _ui.update { it.copy(confirm = plan, confirmTitle = p.title) }
         } catch (e: CancellationException) {
             throw e
@@ -293,6 +293,12 @@ class BrowseViewModel @Inject constructor(
     fun confirmInstall() {
         val plan = _ui.value.confirm ?: return
         actions.install(plan, _ui.value.confirmTitle)
+        _ui.update { it.copy(confirm = null) }
+    }
+
+    fun installAlternative(slug: String, name: String) {
+        val plan = _ui.value.confirm ?: return
+        actions.installAlternative(plan, slug, name)
         _ui.update { it.copy(confirm = null) }
     }
 

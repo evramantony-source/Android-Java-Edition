@@ -146,7 +146,7 @@ class ProjectViewModel @Inject constructor(
         }
         try {
             val plan = actions.plan(t, p, version, world)
-            if (plan.items.size == 1 && plan.missing.isEmpty() && plan.conflicts.isEmpty() && !plan.alreadyInstalled) actions.install(plan, p.title)
+            if (plan.items.size == 1 && plan.missing.isEmpty() && plan.conflicts.isEmpty() && plan.advice.isEmpty() && !plan.alreadyInstalled) actions.install(plan, p.title)
             else _ui.update { it.copy(confirm = plan) }
         } catch (e: CancellationException) {
             throw e
@@ -164,6 +164,12 @@ class ProjectViewModel @Inject constructor(
     fun confirmInstall() {
         val plan = _ui.value.confirm ?: return
         actions.install(plan, _ui.value.project?.summary?.title.orEmpty())
+        _ui.update { it.copy(confirm = null) }
+    }
+
+    fun installAlternative(slug: String, name: String) {
+        val plan = _ui.value.confirm ?: return
+        actions.installAlternative(plan, slug, name)
         _ui.update { it.copy(confirm = null) }
     }
 

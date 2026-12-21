@@ -39,5 +39,266 @@
       "synchronization2",
       "vertexAttributeInstanceRateDivisor"
     ]
-  }
+  },
+  "androidMods": [
+    {
+      "name": "Physics Mod",
+      "ids": [
+        "physicsmod"
+      ],
+      "slugs": [
+        "physicsmod",
+        "physics-mod"
+      ],
+      "severity": "crash",
+      "reason": "Physics Mod needs desktop physics libraries (PhysX) that have no Android version, so the game crashes while loading it. Disable it.",
+      "sources": [
+        "https://github.com/PojavLauncherTeam/pojavlauncherteam.github.io/blob/main/markdown/about/MODS-UNSUPPORTED.md",
+        "https://github.com/PojavLauncherTeam/PojavLauncher/issues/6607"
+      ]
+    },
+    {
+      "name": "WebDisplays",
+      "ids": [
+        "webdisplays",
+        "mcef"
+      ],
+      "slugs": [
+        "webdisplays",
+        "mcef"
+      ],
+      "severity": "crash",
+      "reason": "WebDisplays (and the MCEF browser it uses) embeds a desktop web browser that has no Android version. Disable it.",
+      "sources": [
+        "https://github.com/PojavLauncherTeam/pojavlauncherteam.github.io/blob/main/markdown/about/MODS-UNSUPPORTED.md"
+      ]
+    },
+    {
+      "name": "Valkyrien Skies 2",
+      "ids": [
+        "valkyrienskies"
+      ],
+      "slugs": [
+        "valkyrien-skies"
+      ],
+      "severity": "warning",
+      "reason": "Valkyrien Skies 2 can't run a singleplayer world on Android: its physics engine has no Android build. Joining a server that runs it works.",
+      "sources": [
+        "https://github.com/PojavLauncherTeam/pojavlauncherteam.github.io/blob/main/markdown/wiki/going_further/PROBLEMATIC-MODS-COMMON-FIXES.md"
+      ]
+    },
+    {
+      "name": "MidnightControls",
+      "ids": [
+        "midnightcontrols"
+      ],
+      "slugs": [
+        "midnightcontrols"
+      ],
+      "severity": "broken",
+      "reason": "Controller mods can't read controllers on Android. The launcher's own controller support (Settings → Controller) works without it.",
+      "sources": [
+        "https://github.com/PojavLauncherTeam/pojavlauncherteam.github.io/blob/main/markdown/about/MODS-UNSUPPORTED.md"
+      ]
+    },
+    {
+      "name": "Controllable",
+      "ids": [
+        "controllable"
+      ],
+      "slugs": [
+        "controllable"
+      ],
+      "severity": "broken",
+      "reason": "Controller mods can't read controllers on Android. The launcher's own controller support (Settings → Controller) works without it.",
+      "sources": [
+        "https://github.com/PojavLauncherTeam/pojavlauncherteam.github.io/blob/main/markdown/about/MODS-UNSUPPORTED.md"
+      ]
+    },
+    {
+      "name": "Legacy4J",
+      "ids": [
+        "legacy"
+      ],
+      "slugs": [
+        "legacy4j"
+      ],
+      "severity": "warning",
+      "reason": "Legacy4J's own controller handling gets in the way on Android. In its settings, set the controller handler to none (selectedControllerHandler: 0).",
+      "sources": [
+        "https://github.com/PojavLauncherTeam/pojavlauncherteam.github.io/blob/main/markdown/about/MODS-UNSUPPORTED.md"
+      ]
+    },
+    {
+      "name": "Replay Mod",
+      "ids": [
+        "replaymod"
+      ],
+      "slugs": [
+        "replaymod"
+      ],
+      "severity": "warning",
+      "reason": "Recording works, but rendering a replay to video needs FFmpeg; without it Replay Mod says \"FFMPEG is wrongly placed\". Install an FFmpeg plugin app first (Settings → Plugins).",
+      "sources": [
+        "https://github.com/PojavLauncherTeam/pojavlauncherteam.github.io/blob/main/markdown/about/MODS-UNSUPPORTED.md"
+      ]
+    },
+    {
+      "name": "OptiFine",
+      "ids": [
+        "optifabric"
+      ],
+      "files": [
+        "^optifine[^/]*\\.jar$"
+      ],
+      "slugs": [
+        "optifabric"
+      ],
+      "severity": "warning",
+      "reason": "OptiFine runs on Android with limits: Render Regions doesn't work and shaders are limited. Sodium (Embeddium on Forge) usually runs better; add Iris for shaders.",
+      "alternative": {
+        "name": "Sodium",
+        "modrinth": {
+          "Fabric": "sodium",
+          "Quilt": "sodium",
+          "NeoForge": "sodium",
+          "Forge": "embeddium"
+        }
+      },
+      "sources": [
+        "https://github.com/PojavLauncherTeam/pojavlauncherteam.github.io/blob/main/markdown/about/MODS-UNSUPPORTED.md"
+      ]
+    },
+    {
+      "name": "Immersive Portals",
+      "ids": [
+        "immersive_portals",
+        "imm_ptl_core"
+      ],
+      "slugs": [
+        "immersiveportals",
+        "immersive-portals-mod"
+      ],
+      "severity": "warning",
+      "reason": "Immersive Portals needs the Zink renderer on Android; with other renderers portals don't draw.",
+      "renderer": "opengles3_desktopgl_zink_kopper",
+      "rendererName": "Kopper Zink (Vulkan)",
+      "sources": [
+        "https://github.com/PojavLauncherTeam/pojavlauncherteam.github.io/blob/main/markdown/about/MODS-UNSUPPORTED.md"
+      ]
+    },
+    {
+      "name": "Mekanism",
+      "ids": [
+        "mekanism"
+      ],
+      "slugs": [
+        "mekanism"
+      ],
+      "severity": "warning",
+      "reason": "Mekanism needs the Zink (or ANGLE) renderer on Android to draw correctly.",
+      "renderer": "opengles3_desktopgl_zink_kopper",
+      "rendererName": "Kopper Zink (Vulkan)",
+      "sources": [
+        "https://github.com/PojavLauncherTeam/pojavlauncherteam.github.io/blob/main/markdown/about/MODS-UNSUPPORTED.md"
+      ]
+    },
+    {
+      "name": "MrCrayfish's Gun Mod",
+      "ids": [
+        "cgm"
+      ],
+      "slugs": [
+        "mrcrayfishs-gun-mod"
+      ],
+      "severity": "broken",
+      "mcVersions": "1.16.x",
+      "reason": "MrCrayfish's Gun Mod for 1.16.5 is broken on Android. Disable it, or use another Minecraft version.",
+      "sources": [
+        "https://github.com/PojavLauncherTeam/pojavlauncherteam.github.io/blob/main/markdown/about/MODS-UNSUPPORTED.md"
+      ]
+    },
+    {
+      "name": "Distant Horizons",
+      "ids": [
+        "distanthorizons"
+      ],
+      "slugs": [
+        "distanthorizons"
+      ],
+      "severity": "broken",
+      "modVersions": "<2.0",
+      "reason": "Distant Horizons only works on Android from version 2.0. Replace this copy with the newest version for this instance.",
+      "alternative": {
+        "name": "Distant Horizons 2",
+        "modrinth": {
+          "*": "distanthorizons"
+        }
+      },
+      "sources": [
+        "https://github.com/PojavLauncherTeam/pojavlauncherteam.github.io/blob/main/markdown/about/MODS-UNSUPPORTED.md"
+      ]
+    },
+    {
+      "name": "Dynamic Surroundings",
+      "ids": [
+        "dsurround"
+      ],
+      "slugs": [
+        "dynamic-surroundings"
+      ],
+      "severity": "broken",
+      "mcVersions": "<=1.12.2",
+      "reason": "On 1.12 and older, Dynamic Surroundings turns textures white on Android. Disable it.",
+      "sources": [
+        "https://github.com/PojavLauncherTeam/pojavlauncherteam.github.io/blob/main/markdown/about/MODS-UNSUPPORTED.md",
+        "https://github.com/PojavLauncherTeam/pojavlauncherteam.github.io/blob/main/markdown/wiki/going_further/PROBLEMATIC-MODS-COMMON-FIXES.md"
+      ]
+    },
+    {
+      "name": "Custom Main Menu",
+      "ids": [
+        "custommainmenu"
+      ],
+      "slugs": [
+        "custom-main-menu"
+      ],
+      "severity": "broken",
+      "mcVersions": "<=1.12.2",
+      "reason": "The PojavLauncher wiki says to remove it to get RLCraft and other 1.12 packs running on Android. Disable it.",
+      "sources": [
+        "https://github.com/PojavLauncherTeam/pojavlauncherteam.github.io/blob/main/markdown/wiki/going_further/PROBLEMATIC-MODS-COMMON-FIXES.md"
+      ]
+    },
+    {
+      "name": "Fancy Block Particles",
+      "ids": [
+        "fbp"
+      ],
+      "slugs": [
+        "fancy-block-particles"
+      ],
+      "severity": "broken",
+      "mcVersions": "<=1.12.2",
+      "reason": "The PojavLauncher wiki says to remove it to get RLCraft and other 1.12 packs running on Android. Disable it.",
+      "sources": [
+        "https://github.com/PojavLauncherTeam/pojavlauncherteam.github.io/blob/main/markdown/wiki/going_further/PROBLEMATIC-MODS-COMMON-FIXES.md"
+      ]
+    },
+    {
+      "name": "Sound Filters",
+      "ids": [
+        "soundfilters"
+      ],
+      "slugs": [
+        "sound-filters"
+      ],
+      "severity": "broken",
+      "mcVersions": "<=1.12.2",
+      "reason": "The PojavLauncher wiki says to remove it to get RLCraft and other 1.12 packs running on Android. Disable it.",
+      "sources": [
+        "https://github.com/PojavLauncherTeam/pojavlauncherteam.github.io/blob/main/markdown/wiki/going_further/PROBLEMATIC-MODS-COMMON-FIXES.md"
+      ]
+    }
+  ]
 }

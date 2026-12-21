@@ -18,6 +18,9 @@ fun fixLabel(fix: LaunchFix): String = when (fix) {
     LaunchFix.Repair -> stringResource(R.string.fix_repair)
     LaunchFix.DisableShaders -> stringResource(R.string.fix_shaders)
     is LaunchFix.FindMod -> stringResource(R.string.fix_find_mod, fix.query)
+    is LaunchFix.EnableMods -> pluralStringResource(R.plurals.fix_enable_mods, fix.files.size, fix.files.size)
+    is LaunchFix.InstallMod -> stringResource(R.string.fix_install_mod, fix.name)
+    is LaunchFix.ReplaceMod -> stringResource(R.string.fix_replace_mod, fix.name)
 }
 
 /** Opens the Android settings page a fix points to; false when the fix isn't one of those. */

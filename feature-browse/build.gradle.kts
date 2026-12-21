@@ -24,6 +24,7 @@ android {
 
 dependencies {
     implementation(project(":core"))
+    implementation(project(":feature-modadvice"))
     implementation(project(":engine"))
     implementation(project(":ui"))
     implementation(libs.androidx.core.ktx)

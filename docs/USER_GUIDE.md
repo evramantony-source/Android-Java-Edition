@@ -83,6 +83,26 @@ After a switch, a message says how many files were turned on and off. It also li
 
 Turn the feature off in **Settings → Features → Mod profiles**.
 
+## Smart mod advice
+
+Verdant looks over an instance's mods and tells you, in plain words, about anything that would stop the game or that is known not to work on Android, with a button that fixes it.
+
+**What it checks:**
+- **Missing mods:** a mod needs another mod that isn't installed. **Install** downloads it from Modrinth with its own dependencies; if the needed mod is installed but turned off (for example by a mod profile), **Turn on** switches it back on instead. Libraries bundled inside other mods count as installed;
+- **Mods that clash:** a mod says it can't run with another one. **Disable** turns the other one off;
+- **Wrong Minecraft version:** a mod is made for another version. **Disable** turns it off; then look for the right version in Browse;
+- **Wrong loader** and **the same mod twice** (these checks were already part of the launch check);
+- **Mods known to fail on Android**, from a list Verdant keeps online (it updates without an app update). Depending on the mod, the button disables it, replaces it with an Android-friendly alternative (for example Sodium instead of OptiFine), or switches the instance to the renderer the mod needs.
+
+**Where you see it:**
+- **When you tap Play:** problems that would stop or break the game appear in the launch check. Fix them with one tap, or choose **Play anyway**. Mods that only have limits on Android don't interrupt Play;
+- **On the instance page:** the **Mod check** card at the top of the Content tab lists every problem, including the smaller ones. Tick **Don't warn before Play** on a problem you know about (for example a mod you only use on servers) and Play stops asking about it;
+- **In Browse:** before you install a mod on the Android list, the install dialog says why, and offers **Install … instead** when there's an alternative.
+
+If a needed mod isn't on Modrinth, the fix tells you so and offers a Browse search instead. The checks only read mod files; they never delete anything.
+
+Turn the feature off in **Settings → Features → Smart mod advice**. The wrong-loader and duplicate checks stay on.
+
 ## Skin Studio
 
 **Hub tab → Skin Studio.**

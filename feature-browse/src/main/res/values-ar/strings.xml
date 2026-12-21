@@ -85,4 +85,5 @@
     <string name="id_or_link">المعرّف أو الاسم المختصر أو الرابط</string>
     <string name="id_not_found">لا يوجد مشروع بهذا المعرّف أو الرابط.</string>
     <string name="open">فتح</string>
+    <string name="install_instead">ثبّت %1$s بدلًا منه</string>
 </resources>

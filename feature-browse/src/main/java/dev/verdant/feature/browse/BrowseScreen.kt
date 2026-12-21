@@ -127,7 +127,7 @@ fun BrowseScreen(
     if (filters) FilterSheet(ui, vm) { filters = false }
     ui.pickTargetFor?.let { p -> TargetPicker(p, instances, vm::pickTarget, vm::dismissDialogs) }
     ui.pickWorldFor?.let { (_, worlds) -> WorldPicker(worlds, vm::pickWorld, vm::dismissDialogs) }
-    ui.confirm?.let { plan -> PlanDialog(ui.confirmTitle, plan, vm::confirmInstall, vm::dismissDialogs) }
+    ui.confirm?.let { plan -> PlanDialog(ui.confirmTitle, plan, vm::confirmInstall, vm::dismissDialogs, vm::installAlternative) }
     if (ui.idOpen) OpenByIdDialog(ui, vm)
     ui.message?.let { m ->
         AlertDialog(onDismissRequest = vm::clearMessage, text = { Text(m) }, confirmButton = { TextButton(onClick = vm::clearMessage) { Text(stringResource(R.string.ok)) } })

@@ -69,7 +69,12 @@ data class InstallPlan(
     val conflicts: List<PlanNote>,
     /** This exact version is already installed. */
     val alreadyInstalled: Boolean,
+    /** Warnings from the mod advice (mods known to fail on Android), filled in by the caller. */
+    val advice: List<PlanAdvice> = emptyList(),
 )
+
+/** A warning about installing this project, with an optional Modrinth project to install instead. */
+data class PlanAdvice(val title: String, val text: String, val alternativeSlug: String? = null, val alternativeName: String? = null)
 
 /**
  * Turns "install project X" into a list of files (X plus its required dependencies, for the

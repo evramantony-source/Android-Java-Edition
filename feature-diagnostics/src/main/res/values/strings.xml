@@ -23,6 +23,12 @@
     <string name="fix_repair">Repair game files</string>
     <string name="fix_shaders">Turn shaders off</string>
     <string name="fix_find_mod">Find %1$s</string>
+    <plurals name="fix_enable_mods">
+        <item quantity="one">Turn on %1$d mod</item>
+        <item quantity="other">Turn on %1$d mods</item>
+    </plurals>
+    <string name="fix_install_mod">Install %1$s</string>
+    <string name="fix_replace_mod">Replace with %1$s</string>
     <string name="crash_causes">Likely cause</string>
     <string name="crash_no_cause">No known cause matched this crash. Share the log with the mod or pack author.</string>
     <string name="crash_fix_applied">Fixed. Starting the game again…</string>

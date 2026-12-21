@@ -209,6 +209,7 @@ dependencies {
     implementation(project(":feature-quicksettings"))
     implementation(project(":feature-gamepad"))
     implementation(project(":feature-modprofiles"))
+    implementation(project(":feature-modadvice"))
     implementation(project(":studio-kit"))
 
     implementation(libs.androidx.core.ktx)

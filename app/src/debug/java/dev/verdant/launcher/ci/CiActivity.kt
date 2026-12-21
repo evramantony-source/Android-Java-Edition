@@ -369,6 +369,37 @@ class CiActivity : ComponentActivity() {
             withTimeout(30_000) { while (!File(mods, "forge-only.jar.disabled").isFile) kotlinx.coroutines.delay(200) }
             settle()
             check("precheck-disable-mod", File(mods, "forge-only.jar.disabled").isFile && !File(mods, "forge-only.jar").exists(), "mod renamed to .disabled")
+
+            // Smart mod advice (D-118): a missing dependency (installed from Modrinth by the fix) and a mod on the Android list.
+            fun fabricJar(name: String, json: String) = ZipOutputStream(File(mods, name).outputStream()).use { z ->
+                z.putNextEntry(ZipEntry("fabric.mod.json")); z.write(json.toByteArray()); z.closeEntry()
+            }
+            fabricJar("ci-needs-sodium.jar", """{"schemaVersion":1,"id":"cineedssodium","version":"1.0","depends":{"sodium":"*","minecraft":"1.20.x","fabricloader":">=0.14"}}""")
+            fabricJar("ci-physics.jar", """{"schemaVersion":1,"id":"physicsmod","version":"1.0"}""")
+            suspend fun attention(): LaunchState {
+                val st = withTimeout(120_000) { a.launcher.state.first { it is LaunchState.NeedsAttention || it is LaunchState.Failed || it is LaunchState.Started } }
+                a.launcher.cancel()
+                return st
+            }
+            a.launcher.launch(fab.id, acc)
+            val s3 = attention()
+            val ids3 = (s3 as? LaunchState.NeedsAttention)?.issues?.map { it.id }.orEmpty()
+            check("advice-listed", "advice-missing:sodium" in ids3 && "advice-android:physicsmod" in ids3, "issues: ${ids3.ifEmpty { listOf(s3.toString()) }.joinToString()}")
+            val install = (s3 as LaunchState.NeedsAttention).issues.first { it.id == "advice-missing:sodium" }.fix as LaunchFix.InstallMod
+            fun sodiumJar() = mods.listFiles { f -> f.name.endsWith(".jar") }.orEmpty().firstOrNull { dev.verdant.core.repo.ModMetadata.read(it)?.id == "sodium" }
+            a.launcher.applyFix(fab.id, acc, install)
+            // The fix downloads Sodium (SHA-1 checked), then starts the launch again, which stops at the Android-list mod.
+            val s4 = attention()
+            val ids4 = (s4 as? LaunchState.NeedsAttention)?.issues?.map { it.id }.orEmpty()
+            check("advice-install-dependency", sodiumJar() != null && "advice-missing:sodium" !in ids4,
+                "installed ${sodiumJar()?.name ?: "nothing"}; state ${(s4 as? LaunchState.Failed)?.reason ?: ids4.joinToString()}")
+            val android = (s4 as LaunchState.NeedsAttention).issues.first { it.id == "advice-android:physicsmod" }
+            check("advice-android-plain", android.level == dev.verdant.core.launch.IssueLevel.BLOCKER && android.detail.contains("Android", true), android.detail)
+            a.launcher.applyFix(fab.id, acc, android.fix!!)
+            withTimeout(30_000) { while (!File(mods, "ci-physics.jar.disabled").isFile) kotlinx.coroutines.delay(200) }
+            settle()
+            check("advice-android-disable", File(mods, "ci-physics.jar.disabled").isFile, "Physics Mod disabled")
+            log("ADVICE ok: ${sodiumJar()?.name}")
             result("precheck", true, "all checks passed")
         }
 

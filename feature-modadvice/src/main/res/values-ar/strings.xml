@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ma_title">فحص المودات</string>
+    <string name="ma_all_clear">لا توجد مشكلات في مودات هذه النسخة.</string>
+    <plurals name="ma_problems">
+        <item quantity="zero">لا مشكلات</item>
+        <item quantity="one">مشكلة واحدة تحتاج إلى نظرة</item>
+        <item quantity="two">مشكلتان تحتاجان إلى نظرة</item>
+        <item quantity="few">%1$d مشكلات تحتاج إلى نظرة</item>
+        <item quantity="many">%1$d مشكلة تحتاج إلى نظرة</item>
+        <item quantity="other">%1$d مشكلة تحتاج إلى نظرة</item>
+    </plurals>
+    <string name="ma_show">عرض</string>
+    <string name="ma_hide">إخفاء</string>
+    <string name="ma_dont_warn">لا تنبّهني قبل اللعب</string>
+    <plurals name="ma_disable">
+        <item quantity="zero">عطّل %1$d تعديل</item>
+        <item quantity="one">عطّل تعديلًا واحدًا</item>
+        <item quantity="two">عطّل تعديلين</item>
+        <item quantity="few">عطّل %1$d تعديلات</item>
+        <item quantity="many">عطّل %1$d تعديلًا</item>
+        <item quantity="other">عطّل %1$d تعديل</item>
+    </plurals>
+    <plurals name="ma_enable">
+        <item quantity="zero">فعّل %1$d تعديل</item>
+        <item quantity="one">فعّل تعديلًا واحدًا</item>
+        <item quantity="two">فعّل تعديلين</item>
+        <item quantity="few">فعّل %1$d تعديلات</item>
+        <item quantity="many">فعّل %1$d تعديلًا</item>
+        <item quantity="other">فعّل %1$d تعديل</item>
+    </plurals>
+    <string name="ma_install">ثبّت %1$s</string>
+    <string name="ma_replace">استبدله بـ %1$s</string>
+    <string name="ma_renderer">استخدم %1$s</string>
+    <string name="ma_search">ابحث عن %1$s</string>
+    <string name="ma_disable_ids">عطّل %1$s</string>
+    <string name="ma_fix">أصلح</string>
+</resources>

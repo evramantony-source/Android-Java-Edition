@@ -18,6 +18,46 @@ data class CompatFile(
     @Serializable(with = JavaSourceList::class) val javaSources: List<JavaSource> = emptyList(),
     /** What Minecraft's Vulkan renderer needs from the device (Graphics compatibility screen, Auto API). */
     val vulkan: VulkanNeeds? = null,
+    /** Mods known to fail or misbehave on Android, for the mod advice checks (D-118). */
+    @Serializable(with = AndroidModList::class) val androidMods: List<AndroidMod> = emptyList(),
+)
+
+/**
+ * One mod that doesn't work (or works badly) on Android. A jar matches when its mod id is in [ids]
+ * or its file name matches one of [files] (regular expressions, case ignored), and the instance's
+ * loader and game version and the mod's own version fit the optional filters.
+ */
+@Serializable
+data class AndroidMod(
+    val name: String,
+    val ids: List<String> = emptyList(),
+    val files: List<String> = emptyList(),
+    /** Modrinth and CurseForge project slugs, so Browse can warn before installing. */
+    val slugs: List<String> = emptyList(),
+    /** "crash" (the game won't start), "broken" (starts, but the mod doesn't work) or "warning" (works with limits). */
+    val severity: String = "warning",
+    /** Plain-language reason, shown to the player. */
+    val reason: String,
+    /** Fabric, Quilt, Forge, NeoForge; empty = all. */
+    val loaders: List<String> = emptyList(),
+    /** Game version range in Fabric syntax (">=1.16 <1.17", "1.12.x"); null = all. */
+    val mcVersions: String? = null,
+    /** Mod version range in Fabric syntax ("<2.0"); null = all. */
+    val modVersions: String? = null,
+    /** A mod to install instead, per loader. */
+    val alternative: AndroidAlternative? = null,
+    /** A renderer that makes the mod work (renderer id and name), offered as the fix. */
+    val renderer: String? = null,
+    val rendererName: String? = null,
+    /** Where this entry comes from (issue or wiki links). */
+    val sources: List<String> = emptyList(),
+)
+
+@Serializable
+data class AndroidAlternative(
+    val name: String,
+    /** Loader name ("Fabric", "Forge"...) or "*" → Modrinth project slug. */
+    val modrinth: Map<String, String> = emptyMap(),
 )
 
 @Serializable
@@ -182,3 +222,4 @@ object CompatJson {
 
 object RuleList : TolerantListSerializer<CompatRule>(CompatRule.serializer())
 object JavaSourceList : TolerantListSerializer<JavaSource>(JavaSource.serializer())
+object AndroidModList : TolerantListSerializer<AndroidMod>(AndroidMod.serializer())

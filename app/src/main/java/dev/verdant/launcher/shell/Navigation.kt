@@ -171,7 +171,7 @@ fun VerdantNavHost(vm: MainViewModel, crash: CrashRoute?, onCrashShown: () -> Un
                 )
             }
             composable<EngineTestRoute> { DebugLaunchScreen() }
-            composable<InstanceRoute> { InstanceScreen(onBack = { nav.popBackStack() }, onOpen = ::open, onBrowse = { id, type -> nav.navigate(InstanceBrowseRoute(id, type)) }) }
+            composable<InstanceRoute> { InstanceScreen(onBack = { nav.popBackStack() }, onOpen = ::open, onBrowse = { id, type -> nav.navigate(InstanceBrowseRoute(id, type)) }, onFindMod = { id, q -> nav.navigate(InstanceBrowseRoute(id, "MOD", q)) }) }
             composable<CrashRoute> { e ->
                 val r = e.toRoute<CrashRoute>()
                 CrashScreen(

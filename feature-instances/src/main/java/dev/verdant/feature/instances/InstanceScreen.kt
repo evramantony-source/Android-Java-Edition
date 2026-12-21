@@ -82,7 +82,10 @@ import dev.verdant.ui.components.relativeTime
 import dev.verdant.ui.util.Share
 
 @Composable
-fun InstanceScreen(onBack: () -> Unit, onOpen: (String) -> Unit, onBrowse: (instanceId: String, type: String) -> Unit = { _, _ -> }, vm: InstanceViewModel = hiltViewModel()) {
+fun InstanceScreen(
+    onBack: () -> Unit, onOpen: (String) -> Unit, onBrowse: (instanceId: String, type: String) -> Unit = { _, _ -> },
+    onFindMod: (instanceId: String, query: String) -> Unit = { id, _ -> onBrowse(id, "MOD") }, vm: InstanceViewModel = hiltViewModel(),
+) {
     val inst by vm.instance.collectAsStateWithLifecycle()
     val ui by vm.ui.collectAsStateWithLifecycle()
     val launch by vm.launcher.state.collectAsStateWithLifecycle()
@@ -104,7 +107,7 @@ fun InstanceScreen(onBack: () -> Unit, onOpen: (String) -> Unit, onBrowse: (inst
             }
         }
         when (tab) {
-            0 -> ContentTab(i, ui, vm, onBrowse, profiles, play.running || play.preparing)
+            0 -> ContentTab(i, ui, vm, onBrowse, profiles, play.running || play.preparing, onFindMod)
             1 -> WorldsTab(ui, vm)
             2 -> ScreenshotsTab(ui, vm)
             3 -> LogsTab(ui, vm, running == i.id)
@@ -185,7 +188,11 @@ private fun Header(i: Instance, play: PlayState, onBack: () -> Unit, vm: Instanc
 
 @Composable
 private fun ContentTab(i: Instance, ui: InstanceUi, vm: InstanceViewModel, onBrowse: (String, String) -> Unit,
-                       profiles: dev.verdant.feature.modprofiles.ModProfilesState?, running: Boolean) {
+                       profiles: dev.verdant.feature.modprofiles.ModProfilesState?, running: Boolean, onFindMod: (String, String) -> Unit) {
+    val adviceOn by vm.modAdviceOn.collectAsStateWithLifecycle()
+    val modCheck = if (adviceOn) dev.verdant.feature.modadvice.rememberModCheck(vm.gameFolder(), i.mcVersion, i.loader, vm::androidMods, vm.modFixer) else null
+    // The list changes when mods are added, removed or switched: check again.
+    LaunchedEffect(modCheck, ui.content) { modCheck?.refresh() }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { if (it.isNotEmpty()) vm.importContent(it) }
     var deleting by remember { mutableStateOf<ContentFile?>(null) }
     val updatable by vm.updatable.collectAsStateWithLifecycle()
@@ -193,6 +200,14 @@ private fun ContentTab(i: Instance, ui: InstanceUi, vm: InstanceViewModel, onBro
     LaunchedEffect(i.id) { vm.checkUpdates(open = false) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (profiles != null) item { dev.verdant.feature.modprofiles.ModProfilesBar(profiles, running) { vm.refreshAll() } }
+        if (modCheck != null) item {
+            dev.verdant.feature.modadvice.ModCheckCard(
+                modCheck, running,
+                onFix = { fix -> if (fix is dev.verdant.core.launch.LaunchFix.UseRenderer) { vm.useRenderer(fix.id); modCheck.message = fix.name } },
+                onFindMod = { q -> onFindMod(i.id, q) },
+                onChanged = { vm.refreshAll() },
+            )
+        }
         item {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 ContentKind.gameFolder.forEach { k -> Pill(stringResource(k.label()), ui.kind == k, onClick = { vm.setKind(k) }) }

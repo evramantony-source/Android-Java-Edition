@@ -127,7 +127,7 @@ fun ProjectScreen(onBack: () -> Unit, vm: ProjectViewModel = hiltViewModel()) {
 
     if (ui.pickTargetOpen && p != null) TargetPicker(p.summary, instances, vm::pickTarget, vm::dismiss)
     ui.pickWorld?.let { WorldPicker(it, vm::pickWorld, vm::dismiss) }
-    ui.confirm?.let { plan -> PlanDialog(p?.summary?.title.orEmpty(), plan, vm::confirmInstall, vm::dismiss) }
+    ui.confirm?.let { plan -> PlanDialog(p?.summary?.title.orEmpty(), plan, vm::confirmInstall, vm::dismiss, vm::installAlternative) }
     ui.message?.let { m -> AlertDialog(onDismissRequest = vm::clearMessage, text = { Text(m) }, confirmButton = { TextButton(onClick = vm::clearMessage) { Text(stringResource(R.string.ok)) } }) }
 }
 

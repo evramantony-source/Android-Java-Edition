@@ -32,6 +32,12 @@ sealed interface LaunchFix {
     data object DisableShaders : LaunchFix
     /** Search Browse for a missing mod. */
     data class FindMod(val query: String) : LaunchFix
+    /** Turn these disabled jars in `mods/` back on (file names without `.disabled`). */
+    data class EnableMods(val files: List<String>) : LaunchFix
+    /** Download Modrinth project [slug] (with its dependencies) for this instance; falls back to searching Browse. */
+    data class InstallMod(val slug: String, val name: String) : LaunchFix
+    /** Disable [files] and install Modrinth project [slug] in their place. */
+    data class ReplaceMod(val files: List<String>, val slug: String, val name: String) : LaunchFix
 }
 
 data class LaunchIssue(val id: String, val level: IssueLevel, val title: String, val detail: String, val fix: LaunchFix? = null)
@@ -181,7 +187,8 @@ object PreLaunchChecker {
         LoaderType.VANILLA, LoaderType.OPTIFINE -> null
     }
 
-    private fun mods(i: CheckInput): List<LaunchIssue> {
+    /** The mod checks alone (wrong loader, duplicates), for the instance page's mod check. */
+    fun mods(i: CheckInput): List<LaunchIssue> {
         val accepted = acceptedLoaders(i.loader, i.mcVersion) ?: return emptyList()
         val out = mutableListOf<LaunchIssue>()
         val wrong = i.mods.filter { it.loader != null && it.loader !in accepted }

@@ -106,7 +106,20 @@ class InstanceViewModel @Inject constructor(
     private val backupStore: dev.verdant.core.backup.BackupStore,
     private val updateChecker: dev.verdant.core.content.UpdateChecker,
     private val paths: dev.verdant.core.paths.LauncherPaths,
+    private val compat: dev.verdant.core.compat.CompatStore,
+    val modFixer: dev.verdant.feature.modadvice.ModFixer,
 ) : ViewModel() {
+    /** Smart mod advice (Settings → Features) is on. */
+    val modAdviceOn: StateFlow<Boolean> = settings.settings
+        .map { dev.verdant.core.settings.Feature.enabled(it, dev.verdant.core.settings.Feature.MOD_ADVICE) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    /** The Android list from compat/overrides.json (downloaded copy, else the built-in one). */
+    fun androidMods(): List<dev.verdant.core.compat.AndroidMod> = runCatching { compat.current().androidMods }.getOrDefault(emptyList())
+
+    /** Applies a renderer fix from the mod check to this instance. */
+    fun useRenderer(id: String) = viewModelScope.launch { repo.update(this@InstanceViewModel.id) { it.copy(settings = it.settings.copy(renderer = id)) } }
+
     /** Mod profiles (Settings → Features) are on. */
     val modProfilesOn: StateFlow<Boolean> = settings.settings
         .map { dev.verdant.core.settings.Feature.enabled(it, dev.verdant.core.settings.Feature.MOD_PROFILES) }

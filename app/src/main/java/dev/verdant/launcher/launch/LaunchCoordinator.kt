@@ -61,6 +61,7 @@ class LaunchCoordinator @Inject constructor(
     private val runtimes: dev.verdant.engine.api.RuntimeManager,
     private val renderers: dev.verdant.engine.api.RendererCatalog,
     private val compat: dev.verdant.core.compat.CompatStore,
+    private val modFixer: dev.verdant.feature.modadvice.ModFixer,
 ) : LaunchController {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val _state = MutableStateFlow<LaunchState>(LaunchState.Idle)
@@ -123,6 +124,15 @@ class LaunchCoordinator @Inject constructor(
                 }
                 LaunchFix.DisableShaders -> ShaderSwitch.off(instances.gameDirFor(inst, settings.current().game))
                 LaunchFix.Repair -> verifyNext = true
+                is LaunchFix.EnableMods, is LaunchFix.InstallMod, is LaunchFix.ReplaceMod -> {
+                    _state.value = LaunchState.Working(instanceId, if (fix is LaunchFix.EnableMods) "Turning mods on" else "Installing ${(fix as? LaunchFix.InstallMod)?.name ?: (fix as LaunchFix.ReplaceMod).name}", null)
+                    val r = runCatching { modFixer.apply(instances.gameDirFor(inst, settings.current().game), inst.mcVersion, inst.loader, fix) }
+                        .getOrElse { e -> dev.verdant.feature.modadvice.ModFixer.Result.Search((fix as? LaunchFix.InstallMod)?.name ?: "", e.message ?: e.javaClass.simpleName) }
+                    _state.value = LaunchState.Idle
+                    if (r is dev.verdant.feature.modadvice.ModFixer.Result.Search) {
+                        return@launch fail(instanceId, r.why, if (r.query.isNotBlank()) "Search for ${r.query} in Browse and install it, or tap Play and choose Play anyway." else null)
+                    }
+                }
                 LaunchFix.OpenStorageSettings, LaunchFix.OpenBatterySaver, is LaunchFix.FindMod -> Unit // handled by the screen
             }
             launch(instanceId, accountId, false, lastJoin?.takeIf { it.first == instanceId }?.second)
@@ -175,7 +185,7 @@ class LaunchCoordinator @Inject constructor(
 
             if (!skipChecks) {
                 step("Checking for problems")
-                val issues = PreLaunchChecker.check(checkInput(instance, s.game))
+                val issues = PreLaunchChecker.check(checkInput(instance, s.game)) + modAdvice(instance, s)
                 if (issues.isNotEmpty()) {
                     _state.value = LaunchState.NeedsAttention(id, accountId, issues)
                     return
@@ -287,6 +297,19 @@ class LaunchCoordinator @Inject constructor(
             powerSaveMode = (context.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isPowerSaveMode,
         )
     }
+
+    /** Smart mod advice (D-118) for the launch check: only what would stop the game, minus what the player waved off. Never throws. */
+    private suspend fun modAdvice(inst: dev.verdant.core.model.Instance, s: dev.verdant.core.settings.LauncherSettings): List<dev.verdant.core.launch.LaunchIssue> =
+        if (!dev.verdant.core.settings.Feature.enabled(s, dev.verdant.core.settings.Feature.MOD_ADVICE)) emptyList()
+        else withContext(Dispatchers.IO) {
+            runCatching {
+                val dir = instances.gameDirFor(inst, s.game)
+                dev.verdant.feature.modadvice.ModAdvisor.check(
+                    inst.mcVersion, inst.loader, dev.verdant.feature.modadvice.ModScan.scan(dir), compat.current().androidMods,
+                    dev.verdant.feature.modadvice.ModScan.ignored(dir), launchOnly = true,
+                )
+            }.getOrElse { e -> android.util.Log.w("LaunchCoordinator", "mod advice skipped", e); emptyList() }
+        }
 
     private fun isOnline(): Boolean = runCatching {
         val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager

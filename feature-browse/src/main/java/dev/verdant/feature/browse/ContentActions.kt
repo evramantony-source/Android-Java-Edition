@@ -46,6 +46,7 @@ class ContentActions @Inject constructor(
     private val settings: SettingsRepository,
     private val tasks: TaskQueue,
     private val paths: LauncherPaths,
+    private val compat: dev.verdant.core.compat.CompatStore,
 ) {
     private val _changes = MutableStateFlow(0)
     /** Bumped whenever an install finishes, so pages refresh their "Installed" marks. */
@@ -86,8 +87,25 @@ class ContentActions @Inject constructor(
         return withContext(Dispatchers.IO) { InstanceFiles.worlds(dir).map { it.folder.name } }
     }
 
-    suspend fun plan(instance: Instance, project: ProjectSummary, version: ProjectVersion? = null, world: String? = null): InstallPlan =
-        installer.plan(target(instance, project.type, world), project, version)
+    suspend fun plan(instance: Instance, project: ProjectSummary, version: ProjectVersion? = null, world: String? = null): InstallPlan {
+        val plan = installer.plan(target(instance, project.type, world), project, version)
+        if (project.type != ProjectType.MOD || !dev.verdant.core.settings.Feature.enabled(settings.current(), dev.verdant.core.settings.Feature.MOD_ADVICE)) return plan
+        // Never let the advice stop an install: a bad list or a parse error just means no warning.
+        val advice = runCatching { dev.verdant.feature.modadvice.ModAdvisor.forProject(project.slug, instance.mcVersion, instance.loader, compat.current().androidMods) }.getOrDefault(emptyList())
+        return plan.copy(advice = advice)
+    }
+
+    /** Installs the Android-friendly alternative the advice suggests (into the plan's instance), as a task. */
+    fun installAlternative(plan: InstallPlan, slug: String, name: String) {
+        tasks.run("Installing $name") { _ ->
+            val project = resolve(ProjectRef(Platform.MODRINTH, slug, ProjectType.MOD))
+                ?: throw ContentException("$name isn't on Modrinth any more.", "Search for $name in Browse.")
+            val alt = installer.plan(plan.target.copy(type = ProjectType.MOD, world = null), project)
+            installer.install(alt)
+            _changes.update { it + 1 }
+            if (alt.items.size == 1) "Installed" else "Installed with ${alt.items.size - 1} dependencies"
+        }
+    }
 
     fun install(plan: InstallPlan, title: String) {
         val root = plan.items.firstOrNull()?.projectId ?: return

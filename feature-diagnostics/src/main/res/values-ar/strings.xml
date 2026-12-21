@@ -27,6 +27,16 @@
     <string name="fix_repair">أصلح ملفات اللعبة</string>
     <string name="fix_shaders">أوقف المظلِّلات</string>
     <string name="fix_find_mod">ابحث عن %1$s</string>
+    <plurals name="fix_enable_mods">
+        <item quantity="zero">فعّل %1$d تعديل</item>
+        <item quantity="one">فعّل تعديلًا واحدًا</item>
+        <item quantity="two">فعّل تعديلين</item>
+        <item quantity="few">فعّل %1$d تعديلات</item>
+        <item quantity="many">فعّل %1$d تعديلًا</item>
+        <item quantity="other">فعّل %1$d تعديل</item>
+    </plurals>
+    <string name="fix_install_mod">ثبّت %1$s</string>
+    <string name="fix_replace_mod">استبدله بـ %1$s</string>
     <string name="crash_causes">السبب المرجّح</string>
     <string name="crash_no_cause">لم يطابق أي سبب معروف هذا الانهيار. شارك السجل مع مؤلف التعديل أو الحزمة.</string>
     <string name="crash_fix_applied">تم الإصلاح. جارٍ تشغيل اللعبة مجددًا…</string>

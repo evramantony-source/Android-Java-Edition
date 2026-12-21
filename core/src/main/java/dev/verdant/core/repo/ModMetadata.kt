@@ -25,6 +25,8 @@ data class ModMeta(
     val breaks: Map<String, String> = emptyMap(),
     /** Other ids this mod also counts as (Fabric/Quilt "provides"). */
     val provides: List<String> = emptyList(),
+    /** Ids (and provides) of the mods bundled inside this jar (jar-in-jar), which load with it. */
+    val nested: List<String> = emptyList(),
 ) {
     override fun equals(other: Any?) = other is ModMeta && other.id == id && other.name == name && other.version == version
     override fun hashCode() = (id ?: name).hashCode() * 31 + (version?.hashCode() ?: 0)
@@ -45,15 +47,48 @@ object ModMetadata {
     fun readZip(zip: ZipFile): ModMeta? {
         fun text(name: String) = zip.getEntry(name)?.let { e -> zip.getInputStream(e).use { it.readBytes().decodeToString() } }
         fun bytes(name: String?) = name?.trimStart('/')?.let { n -> zip.getEntry(n)?.takeIf { it.size in 1..512_000 }?.let { e -> zip.getInputStream(e).use { it.readBytes() } } }
-        val manifestVersion = text("META-INF/MANIFEST.MF")?.lines()?.firstOrNull { it.startsWith("Implementation-Version:") }?.substringAfter(':')?.trim()
-        text("quilt.mod.json")?.let { return quilt(it)?.let { m -> m.copy(icon = bytes(m.icon?.decodeToString())) } }
-        text("fabric.mod.json")?.let { return fabric(it)?.let { m -> m.copy(icon = bytes(m.icon?.decodeToString())) } }
+        val m = fromTexts(::text) ?: return null
+        val nested = zip.entries().asSequence().filter { isNestedJar(it.name) && it.size in 1..NESTED_MAX }.take(400)
+            .flatMap { e -> runCatching { zip.getInputStream(e).use { nestedIds(it, 1) } }.getOrDefault(emptyList()) }.distinct().toList()
+        return m.copy(icon = bytes(m.icon?.decodeToString()), nested = nested)
+    }
+
+    /** Metadata from the text of the files a jar holds; [text] returns null for a missing file. Icons stay as paths. */
+    private fun fromTexts(text: (String) -> String?): ModMeta? {
+        text("quilt.mod.json")?.let { return quilt(it) }
+        text("fabric.mod.json")?.let { return fabric(it) }
         (text("META-INF/neoforge.mods.toml")?.let { forgeToml(it, "NeoForge") } ?: text("META-INF/mods.toml")?.let { forgeToml(it, "Forge") })?.let { m ->
-            return m.copy(version = m.version?.takeUnless { it.contains("\${") } ?: manifestVersion, icon = bytes(m.icon?.decodeToString()))
+            val manifestVersion = text("META-INF/MANIFEST.MF")?.lines()?.firstOrNull { it.startsWith("Implementation-Version:") }?.substringAfter(':')?.trim()
+            return m.copy(version = m.version?.takeUnless { it.contains("\${") } ?: manifestVersion)
         }
-        text("mcmod.info")?.let { return mcmodInfo(it)?.let { m -> m.copy(icon = bytes(m.icon?.decodeToString())) } }
+        text("mcmod.info")?.let { return mcmodInfo(it) }
         return null
     }
+
+    private const val NESTED_MAX = 64L * 1024 * 1024
+    private val META_FILES = setOf("quilt.mod.json", "fabric.mod.json", "META-INF/neoforge.mods.toml", "META-INF/mods.toml", "mcmod.info", "META-INF/MANIFEST.MF")
+
+    /** Fabric/Quilt bundle mods under META-INF/jars/, Forge/NeoForge (JarJar) under META-INF/jarjar/. */
+    private fun isNestedJar(name: String) = name.endsWith(".jar") && (name.startsWith("META-INF/jars/") || name.startsWith("META-INF/jarjar/"))
+
+    /** Ids a bundled jar adds (its id, provides, extra Forge mods and its own bundled jars), read from the stream. */
+    private fun nestedIds(input: java.io.InputStream, depth: Int): List<String> {
+        val texts = HashMap<String, String>()
+        val inner = ArrayList<String>()
+        val zin = java.util.zip.ZipInputStream(input)
+        while (true) {
+            val e = zin.nextEntry ?: break
+            when {
+                e.name in META_FILES -> texts[e.name] = zin.readBytes().decodeToString()
+                depth < 3 && isNestedJar(e.name) -> inner += runCatching { nestedIds(NoClose(zin), depth + 1) }.getOrDefault(emptyList())
+            }
+        }
+        val m = fromTexts { texts[it] } ?: return inner
+        return listOfNotNull(m.id) + m.provides + inner
+    }
+
+    /** Lets a nested ZipInputStream read one entry of its parent without closing it. */
+    private class NoClose(i: java.io.InputStream) : java.io.FilterInputStream(i) { override fun close() = Unit }
 
     // The icon path travels in `icon` as UTF-8 until the bytes are read.
     private fun pathIcon(path: String?) = path?.takeIf { it.isNotBlank() }?.toByteArray()
@@ -131,6 +166,7 @@ object ModMetadata {
         val deps = ArrayList<Pair<String, HashMap<String, String>>>()
         var section = ""
         var modsSeen = 0
+        val extraIds = ArrayList<String>()
         val lines = toml.lines()
         var i = 0
         while (i < lines.size) {
@@ -156,6 +192,7 @@ object ModMetadata {
             when {
                 section.isEmpty() -> top[k] = value
                 section == "mods" && modsSeen == 1 -> mod.putIfAbsent(k, value)
+                section == "mods" && k == "modId" -> extraIds += value
                 section.startsWith("dependencies.") && deps.isNotEmpty() -> deps.last().second[k] = value
             }
         }
@@ -168,7 +205,7 @@ object ModMetadata {
         val depends = own.filter { type(it) == "required" }.mapNotNull { d -> d["modId"]?.let { it to range(d) } }.toMap()
         val breaks = own.filter { type(it) == "incompatible" }.mapNotNull { d -> d["modId"]?.let { it to range(d) } }.toMap()
         return ModMeta(mod["modId"], mod["displayName"] ?: mod["modId"] ?: return null, mod["version"], mod["description"]?.trim(), authors, loader, pathIcon(mod["logoFile"] ?: top["logoFile"]),
-            depends = depends, breaks = breaks)
+            depends = depends, breaks = breaks, provides = extraIds.distinct().filter { it != mod["modId"] })
     }
 
     private fun unquote(v: String): String {

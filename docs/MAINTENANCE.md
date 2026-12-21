@@ -148,7 +148,8 @@ into the APK.
   "schema": 1,
   "rules": [ ...rules... ],
   "javaSources": [ ...where to download Java... ],
-  "vulkan": { ...what Minecraft's Vulkan renderer needs... }
+  "vulkan": { ...what Minecraft's Vulkan renderer needs... },
+  "androidMods": [ ...mods known to fail on Android... ]
 }
 ```
 
@@ -343,6 +344,41 @@ releases and whether GitHub publishes a checksum for it.
 specification). The **Graphics compatibility** screen checks the phone against this list, and
 **Auto** uses Vulkan only when everything is present. If Mojang announces a new requirement, add its
 name here. docs/VULKAN.md has more.
+
+### `androidMods`: mods known to fail on Android
+
+The smart mod advice (D-118) warns about these mods on the instance page, before Play and in Browse.
+Edit the list on GitHub; phones pick it up at the next start, with no new APK. Each entry:
+
+| Field | Meaning |
+|---|---|
+| `name` | Shown to the player |
+| `ids` | Mod ids as the jar declares them (`fabric.mod.json` `id`, `mods.toml` `modId`, `mcmod.info` `modid`) |
+| `files` | Optional regular expressions for file names, case ignored (for jars without metadata, like OptiFine) |
+| `slugs` | Modrinth/CurseForge project slugs, so Browse warns before installing |
+| `severity` | `crash` (the game won't start) and `broken` (the mod doesn't work) stop Play with a fix; `warning` (works with limits) only shows on the instance page and in Browse |
+| `reason` | One or two plain sentences: what goes wrong and what to do |
+| `loaders` | Optional: `Fabric`, `Quilt`, `Forge`, `NeoForge` |
+| `mcVersions`, `modVersions` | Optional ranges in Fabric syntax (`"1.16.x"`, `"<=1.12.2"`, `"<2.0"`) |
+| `alternative` | Optional `{ "name": "Sodium", "modrinth": { "Fabric": "sodium", "Forge": "embeddium", "*": "..." } }`: the fix becomes "Replace with …" (install from Modrinth, then disable the old jar) |
+| `renderer`, `rendererName` | Optional renderer id the mod needs (for example `opengles3_desktopgl_zink_kopper`, "Kopper Zink (Vulkan)"): the fix becomes "Use …" |
+| `sources` | Links to the issue, wiki page or test that shows the problem. Add one for every entry |
+
+Example:
+
+```json
+{
+  "name": "Example Mod",
+  "ids": ["examplemod"],
+  "slugs": ["example-mod"],
+  "severity": "crash",
+  "reason": "Example Mod needs a desktop-only native library, so the game crashes while loading it. Disable it.",
+  "sources": ["https://github.com/example/example-mod/issues/1"]
+}
+```
+
+A unit test (`ModAdvisorTest.shippedAndroidListIsValid`) checks that every entry has a reason, a
+source, a known severity and readable patterns; the Build check runs it.
 
 ### Vulkan driver (`vulkanDriver`)
 
