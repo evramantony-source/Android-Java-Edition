@@ -26,9 +26,12 @@ class CompatStore(private val cacheFile: File, private val bundled: () -> InputS
     fun current(): CompatFile {
         val stamp = if (cacheFile.isFile) cacheFile.lastModified() else 0L
         memo?.let { (s, f) -> if (s == stamp) return f }
-        val file = (if (cacheFile.isFile) runCatching { CompatJson.parse(cacheFile.readText()) }.getOrNull() else null)
-            ?: runCatching { bundled()?.use { CompatJson.parse(it.reader().readText()) } }.getOrNull()
-            ?: CompatFile()
+        val cached = if (cacheFile.isFile) runCatching { cacheFile.readText().let { it to CompatJson.parse(it) } }.getOrNull() else null
+        val builtIn by lazy { runCatching { bundled()?.use { CompatJson.parse(it.reader().readText()) } }.getOrNull() }
+        val file = cached?.let { (text, parsed) ->
+            // A downloaded copy older than a section the app knows (no key at all) leaves that section to the built-in copy.
+            if (!text.contains("\"androidMods\"")) parsed.copy(androidMods = builtIn?.androidMods.orEmpty()) else parsed
+        } ?: builtIn ?: CompatFile()
         memo = stamp to file
         return file
     }
