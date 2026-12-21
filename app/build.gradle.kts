@@ -206,6 +206,7 @@ dependencies {
     implementation(project(":feature-stats"))
     implementation(project(":feature-news"))
     implementation(project(":feature-widgets"))
+    implementation(project(":feature-quicksettings"))
     implementation(project(":studio-kit"))
 
     implementation(libs.androidx.core.ktx)

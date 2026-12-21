@@ -190,6 +190,18 @@ class LaunchCoordinator @Inject constructor(
             // A fix published in compat/overrides.json since start-up applies to this launch; offline, the cached copy does.
             kotlinx.coroutines.withTimeoutOrNull(5_000) { compat.refresh() }
             step("Preparing Java and renderer")
+            // In-game quick settings (optional feature): changes kept for this launch, and the options
+            // bridge's JVM argument. Never allowed to stop a launch.
+            val quick = dev.verdant.core.settings.Feature.enabled(s, dev.verdant.core.settings.Feature.QUICK_SETTINGS)
+            val quickDir = instances.gameDirFor(instance, s.game)
+            var quickArgs = emptyList<String>()
+            if (quick) runCatching {
+                dev.verdant.feature.quicksettings.QuickSettingsLaunch.takeResolutionScale(quickDir)?.let { pct ->
+                    instance = instances.update(instance.id) { it.copy(settings = it.settings.copy(resolutionScale = pct)) } ?: instance
+                }
+                val live = dev.verdant.feature.quicksettings.QuickSettingsLaunch.liveCapable(paths, instance.mcVersion)
+                quickArgs = dev.verdant.feature.quicksettings.QuickSettingsLaunch.prepare(context, quickDir, withAgent = live) { android.util.Log.i("VerdantQuickSettings", it) }
+            }
             val request = LaunchRequest(
                 instance = instance,
                 account = account,
@@ -200,6 +212,7 @@ class LaunchCoordinator @Inject constructor(
                 controlsDir = paths.controls.absolutePath,
                 joinServer = join?.server?.takeIf { it.isNotBlank() },
                 joinWorld = join?.world?.takeIf { it.isNotBlank() },
+                extraJvmArgs = quickArgs,
             )
             when (val r = engine.prepare(request) { msg -> step(msg) }) {
                 is PrepareResult.Failed -> return fail(id, r.reason, r.fix)
@@ -209,6 +222,7 @@ class LaunchCoordinator @Inject constructor(
                     context.startActivity(
                         Intent(context, GameActivity::class.java)
                             .putExtra(GameActivity.EXTRA_REQUEST, Json.encodeToString(LaunchRequest.serializer(), r.request))
+                            .putExtra(GameActivity.EXTRA_QUICK_SETTINGS, quick)
                             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     )
                     _running.value = id
@@ -218,6 +232,10 @@ class LaunchCoordinator @Inject constructor(
                     runCatching {
                         dev.verdant.core.home.LaunchHistory(java.io.File(paths.root, "home"))
                             .add(dev.verdant.core.home.LaunchRecord(System.currentTimeMillis(), id, instance.name, instance.mcVersion, instance.loader.name))
+                    }
+                    // Quick settings: the game's member names for obfuscated versions, in the background.
+                    if (quick && quickArgs.isNotEmpty()) scope.launch {
+                        dev.verdant.feature.quicksettings.QuickSettingsLaunch.resolveNames(paths, instance.mcVersion, instance.loader, quickDir) { android.util.Log.i("VerdantQuickSettings", it) }
                     }
                     // "Continue playing" widget; also never allowed to disturb a launch.
                     scope.launch { runCatching { dev.verdant.feature.widgets.HomeWidgets.updateAll(context) } }

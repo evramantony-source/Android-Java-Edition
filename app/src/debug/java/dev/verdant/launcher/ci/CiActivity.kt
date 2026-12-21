@@ -176,6 +176,51 @@ class CiActivity : ComponentActivity() {
                 else -> Unit
             }
             job.cancel()
+            if (end is LaunchState.Started && e.getString("quick") == "1") quickCheck(inst)
+        }
+
+        /**
+         * In-game quick settings, live: once the title screen is up, changes render distance and
+         * GUI scale through the options bridge (what the panel does) and checks that the game took
+         * them and saved them to options.txt with its own save().
+         */
+        suspend fun quickCheck(inst: Instance) {
+            val gd = gameDir(inst)
+            val latest = File(gd, "logs/latest.log")
+            val title = Regex("Sound engine started|Created: \\d+x\\d+x\\d+ minecraft:textures/atlas/(blocks|gui)")
+            val up = kotlinx.coroutines.withTimeoutOrNull(20 * 60_000L) {
+                while (!(latest.isFile && title.containsMatchIn(latest.readText()))) kotlinx.coroutines.delay(5000)
+                true
+            }
+            if (up != true) return result("quick-live", false, "the title screen wasn't reached")
+            kotlinx.coroutines.delay(5000)
+            val client = dev.verdant.feature.quicksettings.BridgeClient(gd)
+            var s: dev.verdant.feature.quicksettings.BridgeClient.State? = null
+            kotlinx.coroutines.withTimeoutOrNull(240_000L) {
+                while (true) {
+                    s = client.refresh()
+                    if (s?.live == true || s?.status == "unsupported" && File(gd, ".verdant/bridge/names.properties").isFile) break
+                    kotlinx.coroutines.delay(4000)
+                }
+            }
+            File(gd, ".verdant/bridge/names.log").takeIf { it.isFile }?.readLines()?.forEach { log("QUICK names: $it") }
+            log("QUICK state: ${s?.status} namespace=${s?.namespace} error=${s?.error} values=${s?.values}")
+            val st = s
+            if (st?.live != true) return result("quick-live", false, "bridge not live: ${st?.status ?: "no answer"} ${st?.error.orEmpty()}")
+            val r = client.send(mapOf("set.renderDistance" to "5", "set.guiScale" to "2"))
+                ?: return result("quick-live", false, "no answer to the change")
+            log("QUICK set: results=${r.results} values=${r.values}")
+            if (r.results["renderDistance"] != "ok" || r.values["renderDistance"] != "5") return result("quick-live", false, "render distance: ${r.results} ${r.values}")
+            if (r.results["guiScale"] != "ok" || r.values["guiScale"] != "2") return result("quick-live", false, "GUI scale: ${r.results} ${r.values}")
+            val saved = kotlinx.coroutines.withTimeoutOrNull(30_000L) {
+                while (true) {
+                    val o = dev.verdant.feature.quicksettings.PendingOptions.readOptions(File(gd, "options.txt"))
+                    if (o["renderDistance"] == "5" && o["guiScale"] == "2") break
+                    kotlinx.coroutines.delay(1000)
+                }
+                true
+            }
+            result("quick-live", saved == true, "namespace ${r.namespace}: render distance 5 and GUI scale 2 applied" + if (saved == true) " and saved to options.txt" else ", but options.txt didn't change")
         }
 
         /**

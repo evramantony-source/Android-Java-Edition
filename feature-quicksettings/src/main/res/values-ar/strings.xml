@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="qs_title">إعدادات سريعة</string>
+    <string name="qs_renderer">المُصيِّر: %1$s</string>
+    <string name="qs_backend">الرسوميات: %1$s</string>
+    <string name="qs_status_live">تُطبَّق التغييرات فورًا.</string>
+    <string name="qs_status_connecting">جارٍ الاتصال باللعبة…</string>
+    <string name="qs_status_not_loaded">كانت الإعدادات السريعة معطّلة عند بدء هذه اللعبة، لذا تُطبَّق التغييرات عند التشغيل التالي.</string>
+    <string name="qs_status_next">تُطبَّق التغييرات عند التشغيل التالي (%1$s).</string>
+    <string name="qs_no_answer">لم تستجب اللعبة</string>
+    <string name="qs_next_launch">عند التشغيل التالي</string>
+    <string name="qs_fps">حد الإطارات</string>
+    <string name="qs_unlimited">بلا حد</string>
+    <string name="qs_render_distance">مسافة العرض</string>
+    <string name="qs_simulation_distance">مسافة المحاكاة</string>
+    <string name="qs_chunks">%1$d قطعة</string>
+    <string name="qs_gui_scale">حجم الواجهة</string>
+    <string name="qs_auto">تلقائي</string>
+    <string name="qs_sensitivity">حساسية الفأرة</string>
+    <string name="qs_resolution">دقة العرض</string>
+    <string name="qs_shaders">المظلِّلات</string>
+    <string name="qs_shaders_none">لا يحتوي هذا الإصدار على Iris أو Oculus أو OptiFine.</string>
+    <string name="qs_perf_overlay">مؤشر الأداء</string>
+    <string name="qs_staged">%1$d تغييرات تحتاج إلى إعادة تشغيل</string>
+    <string name="qs_apply_next">تطبيق عند التشغيل التالي</string>
+    <string name="qs_discard">تجاهل</string>
+    <string name="qs_saved_for_next">حُفظت %1$d تغييرات للتشغيل التالي</string>
+</resources>

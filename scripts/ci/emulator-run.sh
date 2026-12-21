@@ -61,7 +61,7 @@ adb logcat -v threadtime > "$OUT/logcat.txt" 2>&1 &
 LOGCAT_PID=$!
 
 # An empty extra value would be dropped by the shell, so PACK is only passed when set.
-adb shell am start -W -n "$PKG/dev.verdant.launcher.ci.CiActivity" --es scenario "$SCENARIO" "$@" ${PACK:+--es pack "$PACK"} ${SEED:+--es seed "$SEED"} ${RENDERER:+--es renderer "$RENDERER"} ${DISPLAY_SCALE:+--es scale "$DISPLAY_SCALE"} ${MODPACK:+--es modpack "$MODPACK"} 2>&1 | tee -a "$OUT/runner.txt"
+adb shell am start -W -n "$PKG/dev.verdant.launcher.ci.CiActivity" --es scenario "$SCENARIO" "$@" ${PACK:+--es pack "$PACK"} ${SEED:+--es seed "$SEED"} ${RENDERER:+--es renderer "$RENDERER"} ${DISPLAY_SCALE:+--es scale "$DISPLAY_SCALE"} ${MODPACK:+--es modpack "$MODPACK"} ${QUICK:+--es quick "$QUICK"} 2>&1 | tee -a "$OUT/runner.txt"
 # A rejected start (bad arguments, missing activity) would otherwise wait out the whole timeout.
 if grep -qE "^(Error|Exception occurred)" "$OUT/runner.txt"; then
   log "The test activity did not start"; echo "STATUS: start-failed" >> "$OUT/runner.txt"
@@ -102,6 +102,7 @@ collect() {
     pull "$gd/crash-reports" "$OUT/crash-reports" || true
     timeout 15 adb shell "ls $gd/hs_err*.log" 2>/dev/null | tr -d '\r' | while read -r f; do timeout 60 adb pull "$f" "$OUT/" >/dev/null 2>&1; done
     pull "$gd/options.txt" "$OUT/options.txt" || true
+    pull "$gd/.verdant/bridge" "$OUT/quick-settings-bridge" || true
   fi
   for d in /sdcard/Android/data/$PKG/files /data/data/$PKG/files; do
     timeout 60 adb pull "$d/logs" "$OUT/launcher-logs" >/dev/null 2>&1 || true
@@ -258,6 +259,21 @@ while [ "$(date +%s)" -lt "$deadline" ]; do
           loaded=$(echo "$latest" | grep -m1 -oE "Loading [0-9]+ mods|Found [0-9]+ mods?|[0-9]+ mods? (loaded|found)|Mod list:|ModLauncher running" || true)
           log "Mods loaded (from latest.log): ${loaded:-no mod count line}"
         fi
+      fi
+      # QUICK rows: the CI hook changes options live through the quick settings bridge.
+      if [ -n "${QUICK:-}" ] && [ "$status" = pass ]; then
+        status=fail
+        for _ in $(seq 1 60); do
+          q=$(ci_lines | grep "^RESULT quick-live " | tail -1)
+          if [ -n "$q" ]; then
+            log "Quick settings: $q"
+            ci_lines | grep "^QUICK" | tee -a "$OUT/runner.txt"
+            echo "$q" | grep -q " PASS " && status=pass
+            break
+          fi
+          sleep 10
+        done
+        [ -n "${q:-}" ] || { log "Quick settings: no result from the CI hook"; ci_lines | grep "^QUICK" | tee -a "$OUT/runner.txt"; }
       fi
       # SEED rows: the game was started straight into the seed world; its server must load it.
       if [ -n "${SEED:-}" ] && [ "$status" = pass ]; then

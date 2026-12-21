@@ -50,6 +50,11 @@ data class LaunchRequest(
     val joinServer: String? = null,
     /** This launch only: open this singleplayer world (folder name in saves/) with Quick Play. */
     val joinWorld: String? = null,
+    /**
+     * Extra JVM arguments from optional launcher features (e.g. quick settings' options bridge).
+     * A -javaagent whose jar isn't a readable file is dropped: it would stop the JVM starting.
+     */
+    val extraJvmArgs: List<String> = emptyList(),
 )
 
 sealed interface PrepareResult {

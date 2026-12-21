@@ -16,7 +16,8 @@ enum class Feature(val id: String) {
     STATS("stats"),
     NEWS("news"),
     WIDGETS("widgets"),
-    SEEDS("seeds");
+    SEEDS("seeds"),
+    QUICK_SETTINGS("quick-settings");
 
     companion object {
         fun enabled(settings: LauncherSettings, f: Feature) = f.id !in settings.disabledFeatures

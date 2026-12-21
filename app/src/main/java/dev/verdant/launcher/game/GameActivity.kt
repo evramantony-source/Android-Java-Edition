@@ -88,6 +88,12 @@ class GameActivity : ComponentActivity(), TextureView.SurfaceTextureListener {
     internal val gameSize = mutableStateOf(IntSize.Zero)
     internal val pointer = mutableStateOf(Offset.Zero)
     internal val menuOpen = mutableStateOf(false)
+    /** In-game quick settings was on when this game started (Settings → Features). */
+    internal var quickSettings = false
+    /** "Vulkan active (…)", "Vulkan failed → OpenGL fallback (…)" for 26.x, from the game's own log lines. */
+    internal val backendText = mutableStateOf<String?>(null)
+    /** Resolution scale changed from quick settings during this session (percent), else null. */
+    private var scaleOverride: Int? = null
     internal val imeShowing = mutableStateOf(false)
     internal val fps = mutableIntStateOf(0)
     /** The game view's size in screen pixels (the surface the game draws into fills it). */
@@ -159,6 +165,7 @@ class GameActivity : ComponentActivity(), TextureView.SurfaceTextureListener {
         // Landscape whatever the rotation lock or the launcher's orientation (also in the manifest).
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         request = Json.decodeFromString(LaunchRequest.serializer(), intent.getStringExtra(EXTRA_REQUEST) ?: run { finish(); return })
+        quickSettings = intent.getBooleanExtra(EXTRA_QUICK_SETTINGS, false)
         engine = ZalithEngine(applicationContext, BuildConfig.APP_NAME, BuildConfig.VERSION_NAME)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         @Suppress("DEPRECATION")
@@ -298,7 +305,7 @@ class GameActivity : ComponentActivity(), TextureView.SurfaceTextureListener {
      * framebuffer pixels (also used for every touch and cursor position).
      */
     private fun computeSize(w: Int, h: Int): IntSize {
-        val size = gameResolution(request, w, h)
+        val size = gameResolution(scaleOverride?.let { pct -> request.copy(instance = request.instance.copy(settings = request.instance.settings.copy(resolutionScale = pct))) } ?: request, w, h)
         scaleX = size.width / w.coerceAtLeast(1).toFloat()
         scaleY = size.height / h.coerceAtLeast(1).toFloat()
         gameSize.value = size
@@ -313,8 +320,12 @@ class GameActivity : ComponentActivity(), TextureView.SurfaceTextureListener {
         engine.attachSurface(this, surface, textureView.parent as? ViewGroup, st)
         if (started) { engine.onSurfaceRecreated(surface); engine.resize(size.width, size.height); return }
         started = true
+        val backendWatcher = dev.verdant.engine.compat.VulkanBackendWatcher(request.instance.mcVersion) { o -> runOnUiThread { backendText.value = o.text } }
         engine.launch(request, surface, size.width, size.height, object : GameCallbacks {
-            override fun onLog(line: String) { runOnUiThread { logLines += line; if (logLines.size > 400) logLines.removeRange(0, 100) } }
+            override fun onLog(line: String) {
+                runCatching { backendWatcher.feed(line) }
+                runOnUiThread { logLines += line; if (logLines.size > 400) logLines.removeRange(0, 100) }
+            }
             override fun onGraphicOutput() { runOnUiThread { showLog.value = false } }
             override fun onGrabChanged(grabbing: Boolean) { runOnUiThread { onGrab(grabbing) } }
             override fun onExit(code: Int, isSignal: Boolean) = onGameExit(code, isSignal)
@@ -415,6 +426,30 @@ class GameActivity : ComponentActivity(), TextureView.SurfaceTextureListener {
     }
 
     /** Saves a control settings change; the file is shared with the launcher process. */
+    /** The quick settings panel's view of this game. */
+    val quickHost: dev.verdant.feature.quicksettings.QuickSettingsHost by lazy {
+        object : dev.verdant.feature.quicksettings.QuickSettingsHost {
+            override val gameDir get() = java.io.File(request.gameDir)
+            override val rendererText get() = rendererName
+            override val backendText get() = this@GameActivity.backendText.value ?: when (request.resolvedGraphicsApi) {
+                "vulkan" -> "Vulkan (" + (request.vulkanDriver?.driver ?: "driver unknown") + "), waiting for the game"
+                else -> "OpenGL"
+            }
+            override val bridgeLoaded get() = request.extraJvmArgs.any { it.contains("options-bridge") }
+            override val resolutionScale get() = scaleOverride ?: request.instance.settings.resolutionScale ?: request.global.resolutionScale
+            override fun setResolutionScale(percent: Int) {
+                scaleOverride = percent.coerceIn(25, 300)
+                refreshSize()
+                // Kept for the next launch too; the launcher writes it into the instance settings then.
+                lifecycleScope.launch(Dispatchers.IO) {
+                    runCatching { dev.verdant.feature.quicksettings.PendingOptions(gameDir).put(mapOf(dev.verdant.feature.quicksettings.PendingOptions.RESOLUTION to percent.toString())) }
+                }
+            }
+            override val perfOverlay get() = controls.state.value.perfOverlay
+            override fun setPerfOverlay(on: Boolean) = updateControls { it.copy(perfOverlay = on) }
+        }
+    }
+
     fun updateControls(change: (ControlSettings) -> ControlSettings) {
         lifecycleScope.launch(Dispatchers.IO) { controls.update(change) }
     }
@@ -681,6 +716,7 @@ class GameActivity : ComponentActivity(), TextureView.SurfaceTextureListener {
         const val EXTRA_EXIT_SIGNAL = "exit_signal"
         const val EXTRA_GAME_DIR = "game_dir"
         const val EXTRA_INSTANCE_ID = "instance_id"
+        const val EXTRA_QUICK_SETTINGS = "quick_settings"
     }
 }
 

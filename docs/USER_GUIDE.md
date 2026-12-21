@@ -7,6 +7,28 @@ turns each one on or off, and none of them is needed to start the game.
 tested, with the result of each. In short: every version from the 2009 pre-Classic builds to 26.1.2
 reached its screen on the test emulator. 26.2 and newer need a phone GPU the emulator doesn't have.
 
+## In-game quick settings
+
+Open the game menu (the round button over the game) and pick **Quick settings**. The top shows the
+renderer and the graphics backend the game is really using (for 26.x, "Vulkan active" or "Vulkan
+failed → OpenGL fallback" with the reason).
+
+- **FPS limit**, **Render distance**, **Simulation distance**, **GUI scale** and **Mouse sensitivity**
+  change while you play on Minecraft 1.14.4 and newer (vanilla, Fabric, Quilt, NeoForge, and Forge
+  when its tables are installed). The game applies them the way its own Video Settings screen does
+  and saves them.
+- **Resolution scale** and **Performance overlay** always change at once.
+- **Shaders** turns Iris (or Oculus) shaders on or off while you play; OptiFine shaders change on
+  the next launch.
+- A setting marked **Next launch** can't change in this game (older versions, or the game didn't
+  answer). Change it, then tap **Apply on next launch**: it's written to the game's options just
+  before the instance starts next time. **Discard** forgets those changes.
+
+The first time you play a version from 1.14.4 to 1.21.11 with this on, the launcher downloads
+Mojang's name list for that version (about 10 MB, once, in the background) so it can find the
+settings inside the game; until it's ready the settings show "Next launch". Turn the feature off in **Settings → Features →
+In-game quick settings**; launches then run exactly as before.
+
 ## Skin Studio
 
 **Hub tab → Skin Studio.**

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="qs_title">Quick settings</string>
+    <string name="qs_renderer">Renderer: %1$s</string>
+    <string name="qs_backend">Graphics: %1$s</string>
+    <string name="qs_status_live">Changes apply now.</string>
+    <string name="qs_status_connecting">Connecting to the game…</string>
+    <string name="qs_status_not_loaded">Quick settings was off when this game started, so changes apply on the next launch.</string>
+    <string name="qs_status_next">Changes apply on the next launch (%1$s).</string>
+    <string name="qs_no_answer">the game didn\'t answer</string>
+    <string name="qs_next_launch">Next launch</string>
+    <string name="qs_fps">FPS limit</string>
+    <string name="qs_unlimited">Unlimited</string>
+    <string name="qs_render_distance">Render distance</string>
+    <string name="qs_simulation_distance">Simulation distance</string>
+    <string name="qs_chunks">%1$d chunks</string>
+    <string name="qs_gui_scale">GUI scale</string>
+    <string name="qs_auto">Auto</string>
+    <string name="qs_sensitivity">Mouse sensitivity</string>
+    <string name="qs_resolution">Resolution scale</string>
+    <string name="qs_shaders">Shaders</string>
+    <string name="qs_shaders_none">This instance has no Iris, Oculus or OptiFine.</string>
+    <string name="qs_perf_overlay">Performance overlay</string>
+    <string name="qs_staged">%1$d changes need a restart</string>
+    <string name="qs_apply_next">Apply on next launch</string>
+    <string name="qs_discard">Discard</string>
+    <string name="qs_saved_for_next">%1$d changes saved for the next launch</string>
+</resources>

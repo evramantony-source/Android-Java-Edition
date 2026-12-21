@@ -205,13 +205,14 @@ private fun MenuBall(host: GameActivity, s: ControlSettings, screenW: Int, scree
     ) { Icon(Icons.Menu, stringResource(R.string.g_menu), tint = MaterialTheme.colorScheme.onPrimary) }
 }
 
-private enum class MenuPage { GAME, SETTINGS }
+private enum class MenuPage { GAME, QUICK, SETTINGS }
 
 @Composable
 private fun GameMenu(host: GameActivity, s: ControlSettings) {
     var section by rememberSaveable { mutableStateOf<ControlSection?>(null) }
+    var quick by rememberSaveable { mutableStateOf(false) }
     var dialog by remember { mutableStateOf<String?>(null) }
-    val page = if (section == null) MenuPage.GAME else MenuPage.SETTINGS
+    val page = if (quick) MenuPage.QUICK else if (section == null) MenuPage.GAME else MenuPage.SETTINGS
     Box(
         Modifier.fillMaxSize().background(Color(0x66000000))
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { host.menuOpen.value = false },
@@ -233,12 +234,15 @@ private fun GameMenu(host: GameActivity, s: ControlSettings) {
                     Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Pill(stringResource(R.string.g_section_game), page == MenuPage.GAME, { section = null })
-                    ControlSection.entries.forEach { c -> Pill(c.title(), section == c, { section = c }) }
+                    Pill(stringResource(R.string.g_section_game), page == MenuPage.GAME, { section = null; quick = false })
+                    if (host.quickSettings) Pill(stringResource(dev.verdant.feature.quicksettings.R.string.qs_title), page == MenuPage.QUICK, { quick = true; section = null })
+                    ControlSection.entries.forEach { c -> Pill(c.title(), page == MenuPage.SETTINGS && section == c, { section = c; quick = false }) }
                 }
                 Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 8.dp)) {
                     val sec = section
-                    if (sec == null) {
+                    if (page == MenuPage.QUICK) {
+                        dev.verdant.feature.quicksettings.QuickSettingsPanel(host.quickHost)
+                    } else if (sec == null) {
                         SettingRow(stringResource(R.string.keyboard), onClick = { host.menuOpen.value = false; host.toggleIme() }, leading = Icons.Keyboard)
                         SettingRow(stringResource(R.string.g_send_text), onClick = { dialog = "text" }, leading = Icons.Text)
                         SettingRow(stringResource(R.string.g_send_key), onClick = { dialog = "key" }, leading = Icons.Keyboard)

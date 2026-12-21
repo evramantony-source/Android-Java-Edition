@@ -145,6 +145,7 @@ private val FEATURE_LABELS = listOf(
     Triple(Feature.NEWS, R.string.f_news, R.string.f_news_sum),
     Triple(Feature.WIDGETS, R.string.f_widgets, R.string.f_widgets_sum),
     Triple(Feature.SEEDS, R.string.f_seeds, R.string.f_seeds_sum),
+    Triple(Feature.QUICK_SETTINGS, R.string.f_quick_settings, R.string.f_quick_settings_sum),
 )
 
 @Composable

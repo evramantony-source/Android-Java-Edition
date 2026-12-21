@@ -524,6 +524,7 @@ class GameLauncher(
         }
         args += cacioArgs(runtime.javaVersion == 8)
         args += "-javaagent:${EnginePaths.mioLibPatcher.absolutePath}"
+        args += checkedExtraArgs(request.extraJvmArgs)
 
         val log4j = File(versionDir, "log4j2.xml")
         if (!log4j.exists()) runCatching {
@@ -538,6 +539,9 @@ class GameLauncher(
         args += "-Dminecraft.launcher.version=$launcherVersion"
         return args
     }
+
+    /** [extra] without any -javaagent whose jar is missing (the JVM would refuse to start). */
+    private fun checkedExtraArgs(extra: List<String>): List<String> = ExtraJvmArgs.checked(extra) { msg -> LoggerBridge.appendInfo(msg) }
 
     private fun cacioArgs(isJava8: Boolean): List<String> {
         val a = mutableListOf(

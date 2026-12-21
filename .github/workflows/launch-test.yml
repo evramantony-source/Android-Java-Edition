@@ -115,7 +115,10 @@ jobs:
             {name: "Modpack Fabulously Optimized (Fabric 1.20.1)",     version: "1.20.1", loader: "fabric",   api: "opengl", gpu: "swiftshader_indirect", limit: "", timeout: 60, modpack: "modrinth:fabulously-optimized"},
             {name: "Modpack Minimal Create (Forge 1.20.1)",            version: "1.20.1", loader: "forge",    api: "opengl", gpu: "swiftshader_indirect", limit: "", timeout: 60, modpack: "modrinth:minimalcreate"},
             {name: "Modpack Optimized FPS (NeoForge 1.21.1)",          version: "1.21.1", loader: "neoforge", api: "opengl", gpu: "swiftshader_indirect", limit: "", timeout: 60, modpack: "modrinth:optimized-fps"},
-            {name: "Modpack Simply Optimized Reloaded (Quilt 1.21.1)", version: "1.21.1", loader: "quilt",    api: "opengl", gpu: "swiftshader_indirect", limit: "", timeout: 60, modpack: "modrinth:simply-optimized-reloaded"}
+            {name: "Modpack Simply Optimized Reloaded (Quilt 1.21.1)", version: "1.21.1", loader: "quilt",    api: "opengl", gpu: "swiftshader_indirect", limit: "", timeout: 60, modpack: "modrinth:simply-optimized-reloaded"},
+            {name: ("Quick settings live " + $v + " (Mojang mappings)"), version: $v,  loader: "vanilla", api: "opengl", gpu: "swiftshader_indirect", limit: "", timeout: 50, quick: "1"},
+            {name: "Quick settings live Fabric 1.20.1 (intermediary)",   version: "1.20.1", loader: "fabric",  api: "opengl", gpu: "swiftshader_indirect", limit: "", timeout: 50, quick: "1"},
+            {name: "Quick settings live Forge 1.20.1 (SRG)",             version: "1.20.1", loader: "forge",   api: "opengl", gpu: "swiftshader_indirect", limit: "", timeout: 60, quick: "1"}
           ]}')
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
 
@@ -225,12 +228,12 @@ jobs:
           # pipe checksum is off there: with swangle it aborted the emulator on a texture upload.
           emulator-options: -no-snapshot-save ${{ matrix.gpu != 'swiftshader_indirect' && '-no-snapshot-load -feature GLESDynamicVersion,-GLPipeChecksum' || '' }} -no-window -gpu ${{ matrix.gpu }} -no-boot-anim -camera-back none
           disable-animations: true
-          script: LIMIT="${{ matrix.limit }}" API="${{ matrix.api }}" PACK="${{ matrix.pack }}" SEED="${{ matrix.seed }}" RENDERER="${{ matrix.renderer }}" DISPLAY_SCALE="${{ matrix.display }}" MODPACK="${{ matrix.modpack }}" scripts/ci/emulator-run.sh "$(ls apk/*.apk | head -1)" out ${{ matrix.timeout || 45 }} launch --es version "${{ matrix.version }}" --es loader "${{ matrix.loader }}" --es api "${{ matrix.api }}"
+          script: LIMIT="${{ matrix.limit }}" API="${{ matrix.api }}" PACK="${{ matrix.pack }}" SEED="${{ matrix.seed }}" RENDERER="${{ matrix.renderer }}" DISPLAY_SCALE="${{ matrix.display }}" MODPACK="${{ matrix.modpack }}" QUICK="${{ matrix.quick }}" scripts/ci/emulator-run.sh "$(ls apk/*.apk | head -1)" out ${{ matrix.timeout || 45 }} launch --es version "${{ matrix.version }}" --es loader "${{ matrix.loader }}" --es api "${{ matrix.api }}"
       - name: Upload artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: launch-${{ matrix.version }}-${{ matrix.loader }}-${{ matrix.api }}-${{ matrix.gpu }}${{ matrix.pack && '-pack' || '' }}${{ matrix.seed && '-seed' || '' }}${{ matrix.display && format('-display{0}', matrix.display) || '' }}${{ matrix.modpack && format('-modpack{0}', strategy.job-index) || '' }}
+          name: launch-${{ matrix.version }}-${{ matrix.loader }}-${{ matrix.api }}-${{ matrix.gpu }}${{ matrix.pack && '-pack' || '' }}${{ matrix.seed && '-seed' || '' }}${{ matrix.display && format('-display{0}', matrix.display) || '' }}${{ matrix.modpack && format('-modpack{0}', strategy.job-index) || '' }}${{ matrix.quick && '-quick' || '' }}
           path: out
           if-no-files-found: warn
           retention-days: 14

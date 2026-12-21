@@ -184,4 +184,6 @@
     <string name="f_widgets_sum">Continue playing, quick launch, skin of the day</string>
     <string name="f_seeds">Seeds</string>
     <string name="f_seeds_sum">Save seeds and create worlds from them</string>
+    <string name="f_quick_settings">In-game quick settings</string>
+    <string name="f_quick_settings_sum">FPS, render distance, GUI scale and more from the game menu, applied while you play where the game allows</string>
 </resources>
