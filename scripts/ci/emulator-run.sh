@@ -196,6 +196,27 @@ display_test() { # after the title screen, on versions the emulator draws
   ci_game --ez clear true --es gesture wheel
   diag wheel 2
   dstep "mouse wheel reaches the game" $DCHECK scroll "$OUT/display-wheel.txt"
+  # Controller presets: the emulator has no controller, so the debug build simulates one connecting
+  # (GameActivity.ciPad) and sends its buttons through the activity's key handler. On the title
+  # screen: B goes back (Escape, harmless there), L1 scrolls; on the Switch layout A and B swap.
+  ci_game --ez clear true --es pad connect:XBOX
+  diag pad-xbox 2
+  dstep "controller connects: Xbox layout, touch controls hidden, prompts shown" $DCHECK pad "$OUT/display-pad-xbox.txt" XBOX hidden true
+  ci_game --ez clear true --es pad press:BUTTON_B
+  diag pad-xbox-b 2
+  dstep "Xbox B goes back (Escape)" $DCHECK key "$OUT/display-pad-xbox-b.txt" 256
+  ci_game --ez clear true --es pad press:BUTTON_L1
+  diag pad-xbox-l1 2
+  dstep "Xbox LB scrolls in menus, without clicking" $DCHECK scrollonly "$OUT/display-pad-xbox-l1.txt"
+  ci_game --ez clear true --es pad connect:SWITCH
+  diag pad-switch 2
+  dstep "second controller: Switch layout" $DCHECK pad "$OUT/display-pad-switch.txt" SWITCH hidden
+  ci_game --ez clear true --es pad press:BUTTON_A
+  diag pad-switch-a 2
+  dstep "Switch: the bottom button (printed B) goes back" $DCHECK key "$OUT/display-pad-switch-a.txt" 256
+  ci_game --ez clear true --es pad disconnect
+  diag pad-gone 2
+  dstep "controller disconnects: touch controls come back" $DCHECK pad "$OUT/display-pad-gone.txt" none shown
   ci_game --es mouseMode SLIDE --ez clear true
 }
 display_test_sdl() { # 26.x rows the emulator can't draw: orientation and sizes from the last record

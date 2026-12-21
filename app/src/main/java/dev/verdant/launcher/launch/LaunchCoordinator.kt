@@ -193,6 +193,7 @@ class LaunchCoordinator @Inject constructor(
             // In-game quick settings (optional feature): changes kept for this launch, and the options
             // bridge's JVM argument. Never allowed to stop a launch.
             val quick = dev.verdant.core.settings.Feature.enabled(s, dev.verdant.core.settings.Feature.QUICK_SETTINGS)
+            val padPresets = dev.verdant.core.settings.Feature.enabled(s, dev.verdant.core.settings.Feature.CONTROLLER_PRESETS)
             val quickDir = instances.gameDirFor(instance, s.game)
             var quickArgs = emptyList<String>()
             if (quick) runCatching {
@@ -223,6 +224,7 @@ class LaunchCoordinator @Inject constructor(
                         Intent(context, GameActivity::class.java)
                             .putExtra(GameActivity.EXTRA_REQUEST, Json.encodeToString(LaunchRequest.serializer(), r.request))
                             .putExtra(GameActivity.EXTRA_QUICK_SETTINGS, quick)
+                            .putExtra(GameActivity.EXTRA_CONTROLLER_PRESETS, padPresets)
                             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     )
                     _running.value = id

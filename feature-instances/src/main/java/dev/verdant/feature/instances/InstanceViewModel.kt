@@ -105,7 +105,14 @@ class InstanceViewModel @Inject constructor(
     private val layoutStore: dev.verdant.controls.LayoutStore,
     private val backupStore: dev.verdant.core.backup.BackupStore,
     private val updateChecker: dev.verdant.core.content.UpdateChecker,
+    private val paths: dev.verdant.core.paths.LauncherPaths,
 ) : ViewModel() {
+    /** Controller profiles for the per-instance choice (controller presets feature), null when it is off. */
+    val padProfiles: StateFlow<List<dev.verdant.feature.gamepad.PadProfile>?> = settings.settings
+        .map { s -> if (dev.verdant.core.settings.Feature.enabled(s, dev.verdant.core.settings.Feature.CONTROLLER_PRESETS))
+            withContext(Dispatchers.IO) { dev.verdant.feature.gamepad.PadProfileStore.inControls(paths.controls).load().all } else null }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
     /** Control layouts for the per-instance layout choice. */
     private val _layouts = kotlinx.coroutines.flow.MutableStateFlow<List<dev.verdant.controls.LayoutEntry>>(emptyList())
     val layouts: StateFlow<List<dev.verdant.controls.LayoutEntry>> = _layouts

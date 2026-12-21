@@ -210,4 +210,6 @@
     <string name="add_to_home">Add to home screen</string>
     <string name="add_to_home_failed">Your home screen doesn\'t accept shortcuts.</string>
     <string name="vulkan_driver">Vulkan driver</string>
+    <string name="controller_profile">Controller profile</string>
+    <string name="controller_profile_auto">By controller type (Settings → Controller)</string>
 </resources>

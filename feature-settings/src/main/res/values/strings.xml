@@ -186,4 +186,8 @@
     <string name="f_seeds_sum">Save seeds and create worlds from them</string>
     <string name="f_quick_settings">In-game quick settings</string>
     <string name="f_quick_settings_sum">FPS, render distance, GUI scale and more from the game menu, applied while you play where the game allows</string>
+    <string name="s_controller">Controller</string>
+    <string name="s_controller_sum">Presets for Xbox, PlayStation and Switch controllers, remapping, sticks</string>
+    <string name="f_controller">Controller presets</string>
+    <string name="f_controller_sum">Recognises Xbox, PlayStation and Switch controllers, with remappable profiles per instance. Off: the fixed default mapping.</string>
 </resources>

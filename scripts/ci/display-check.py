@@ -179,6 +179,16 @@ def key(after, code):
     need(any(s.endswith("down") for s in keys) and any(s.endswith("up") for s in keys), f"key {code} pressed and released: {keys}")
 
 
+def pad(path, family, hidden, prompts=None):
+    """Controller presets: which controller the game thinks is connected and whether the touch layer hides."""
+    kv, _, _ = read(path)
+    need(kv.get("pad") == family, f"controller connected: pad={kv.get('pad')} (want {family}), profile={kv.get('padProfile')}")
+    want = "WhenGamepad" if hidden == "hidden" else "None"
+    need(kv.get("hideWhen") == want, f"touch controls {'hidden' if hidden == 'hidden' else 'shown'}: hideWhen={kv.get('hideWhen')}")
+    if prompts is not None:
+        need(kv.get("padPrompts") == prompts, f"button prompts showing={kv.get('padPrompts')} (want {prompts})")
+
+
 def boxcentre(path, label):
     kv, _, boxes = read(path)
     l, t, r, b = (int(v) for v in (kv.get("cutout") or "0,0,0,0").split(","))
@@ -208,6 +218,12 @@ def main():
         scroll(sys.argv[2])
     elif cmd == "key":
         key(sys.argv[2], int(sys.argv[3]))
+    elif cmd == "pad":
+        pad(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5] if len(sys.argv) > 5 else None)
+    elif cmd == "scrollonly":
+        scroll(sys.argv[2])
+        _, sent, _ = read(sys.argv[2])
+        need(not any(s.startswith("button ") for s in sent), f"no click sent: {[s for s in sent if s.startswith('button ')]}")
     else:
         sys.exit(f"unknown check {cmd}")
     sys.exit(1 if errors else 0)

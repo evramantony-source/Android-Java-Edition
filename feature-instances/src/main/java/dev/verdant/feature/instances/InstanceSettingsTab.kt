@@ -122,6 +122,14 @@ fun InstanceSettingsTab(i: Instance, vm: InstanceViewModel) {
                 listOf("" to stringResource(R.string.control_layout_global)) + layouts.filter { it.problem == null }.map { it.fileName to it.name },
                 { v -> upd { it.copy(controlLayout = v.ifBlank { null }) } },
             )
+            val pads by vm.padProfiles.collectAsStateWithLifecycle()
+            pads?.let { list ->
+                ChoiceRow(
+                    stringResource(R.string.controller_profile), s.controllerProfile.orEmpty(),
+                    listOf("" to stringResource(R.string.controller_profile_auto)) + list.map { it.id to it.name },
+                    { v -> upd { it.copy(controllerProfile = v.ifBlank { null }) } },
+                )
+            }
         }
 
         SectionTitle(stringResource(R.string.section_game))

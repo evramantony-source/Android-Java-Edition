@@ -35,6 +35,8 @@ data class InstanceSettings(
     val touchController: Boolean? = null,
     /** Vulkan driver id (bundled Turnip or a driver plugin's package); null = global. */
     val driver: String? = null,
+    /** Controller profile id (controller presets feature); null = the default for the controller's type. */
+    val controllerProfile: String? = null,
 )
 
 @Serializable

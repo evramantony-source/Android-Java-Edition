@@ -16,6 +16,19 @@ sealed interface PadAction {
 }
 
 /**
+ * A controller mapping from outside this module (the controller presets feature). Null from
+ * [GamepadInput]'s `mapping` means the built-in Zalith mapping and the [ControlSettings] sliders.
+ */
+interface PadMapping {
+    /** What [code] (an Android key code; triggers arrive as L2/R2, the d-pad as DPAD_*) does, or null. */
+    fun map(code: Int, inGame: Boolean): PadAction?
+    val deadZone: Int
+    val cameraSensitivity: Int
+    val cursorSensitivity: Int
+    val invertY: Boolean
+}
+
+/**
  * Controller support with Zalith Launcher 2's default mapping (GamepadMap): A jump, B sneak,
  * Y inventory, X hide HUD, Start pause, Select pick block, bumpers change slot, triggers use
  * and attack, d-pad F5 / swap hands / drop / chat, left stick walks, right stick looks.
@@ -30,6 +43,8 @@ class GamepadInput(
     private val movePointer: (dx: Float, dy: Float) -> Unit,
     /** Called whenever the controller is used, so touch-only layout layers can hide. */
     private val onUsed: () -> Unit,
+    /** The controller preset in use, or null for the built-in mapping. Read on every event. */
+    private val mapping: () -> PadMapping? = { null },
 ) {
     private val held = HashMap<Int, PadAction>()
     private val sticks = FloatArray(4)
@@ -44,15 +59,15 @@ class GamepadInput(
     /** True while a stick is pushed, so the caller keeps calling [tick]. */
     val moving get() = sticks.any { abs(it) > 0f }
 
-    fun handlesKey(e: KeyEvent): Boolean = enabled && isPad(e.source) && mapKey(e.keyCode, grabbing()) != null
+    fun handlesKey(e: KeyEvent): Boolean = enabled && isPad(e.source) && resolve(e.keyCode, grabbing()) != null
 
     fun onKey(e: KeyEvent): Boolean {
         if (!enabled || !isPad(e.source)) return false
-        if (e.repeatCount > 0) return mapKey(e.keyCode, grabbing()) != null
+        if (e.repeatCount > 0) return resolve(e.keyCode, grabbing()) != null
         onUsed()
         return when (e.action) {
-            KeyEvent.ACTION_DOWN -> { val a = mapKey(e.keyCode, grabbing()) ?: return false; held[e.keyCode] = a; press(a, true); true }
-            KeyEvent.ACTION_UP -> { val a = held.remove(e.keyCode) ?: return mapKey(e.keyCode, grabbing()) != null; press(a, false); true }
+            KeyEvent.ACTION_DOWN -> { val a = resolve(e.keyCode, grabbing()) ?: return false; held[e.keyCode] = a; press(a, true); true }
+            KeyEvent.ACTION_UP -> { val a = held.remove(e.keyCode) ?: return resolve(e.keyCode, grabbing()) != null; press(a, false); true }
             else -> false
         }
     }
@@ -79,12 +94,14 @@ class GamepadInput(
     fun tick(dtMs: Float) {
         if (!enabled) return
         val s = settings()
+        val m = mapping()
         val f = dtMs / 16f
         if (grabbing()) {
-            val k = CAMERA_SPEED * s.gamepadCameraSensitivity / 100f * f
-            if (sticks[2] != 0f || sticks[3] != 0f) input.cursorDelta(sticks[2] * k, sticks[3] * k)
+            val k = CAMERA_SPEED * (m?.cameraSensitivity ?: s.gamepadCameraSensitivity) / 100f * f
+            val ky = if (m?.invertY == true) -k else k
+            if (sticks[2] != 0f || sticks[3] != 0f) input.cursorDelta(sticks[2] * k, sticks[3] * ky)
         } else {
-            val k = CURSOR_SPEED * s.gamepadCursorSensitivity / 100f * f
+            val k = CURSOR_SPEED * (m?.cursorSensitivity ?: s.gamepadCursorSensitivity) / 100f * f
             val dx = sticks[0] + sticks[2]
             val dy = sticks[1] + sticks[3]
             if (dx != 0f || dy != 0f) movePointer(dx * k, dy * k)
@@ -100,8 +117,13 @@ class GamepadInput(
         updateWalk()
     }
 
+    private fun resolve(code: Int, inGame: Boolean): PadAction? {
+        val m = mapping() ?: return mapKey(code, inGame)
+        return runCatching { m.map(code, inGame) }.getOrNull()
+    }
+
     private fun trigger(code: Int, down: Boolean) {
-        if (down) { val a = mapKey(code, grabbing()) ?: return; held[code] = a; press(a, true) }
+        if (down) { val a = resolve(code, grabbing()) ?: return; held[code] = a; press(a, true) }
         else held.remove(code)?.let { press(it, false) }
     }
 
@@ -134,7 +156,7 @@ class GamepadInput(
     private fun axis(e: MotionEvent, dev: InputDevice?, axis: Int): Float {
         val v = e.getAxisValue(axis)
         val flat = dev?.getMotionRange(axis, e.source)?.flat ?: 0f
-        val dead = max(flat, 0.1f) * settings().gamepadDeadZone / 100f
+        val dead = max(flat, 0.1f) * (mapping()?.deadZone ?: settings().gamepadDeadZone) / 100f
         return if (abs(v) < dead) 0f else v
     }
 

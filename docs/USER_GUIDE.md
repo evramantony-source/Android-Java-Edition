@@ -29,6 +29,40 @@ Mojang's name list for that version (about 10 MB, once, in the background) so it
 settings inside the game; until it's ready the settings show "Next launch". Turn the feature off in **Settings → Features →
 In-game quick settings**; launches then run exactly as before.
 
+## Controllers
+
+Connect a controller by Bluetooth or USB, before or during a game. Verdant recognises **Xbox**, **PlayStation** and **Switch Pro** controllers (also licensed ones from PowerA, HORI and others, by name). Anything else uses the **Android gamepad** layout. A banner shows which controller and profile are in use. The on-screen touch controls hide while a controller is connected and come back when it disconnects, or when you touch the screen.
+
+**Default buttons** (Xbox names; PlayStation is the same by position):
+
+| In game | Button |
+|---|---|
+| Jump / Sneak | A / B |
+| Inventory / Hide HUD | Y / X |
+| Attack / Use | RT / LT |
+| Previous / next hotbar slot | LB / RB |
+| Sprint | Left stick press |
+| Change view, swap hands, drop, chat | D-pad up, left, down, right |
+| Pause / Pick block | Menu / View |
+
+In menus, A clicks, B goes back, X right-clicks, LB/RB scroll and the d-pad moves between buttons. Either stick moves the pointer. On a **Switch** controller, the button printed **A** (on the right) jumps and confirms, and **B** (bottom) sneaks and goes back, as on Nintendo consoles.
+
+**Button prompts:** when a controller connects, or you open or close a menu, a strip at the bottom shows the main buttons with the icons printed on your controller. It fades after a few seconds.
+
+**Settings → Controller:**
+- the controllers connected right now and the profile each will use;
+- hide touch controls while a controller is connected; button prompts on or off;
+- which profile each controller type uses;
+- **Profiles.** Built-in presets can't be changed: tap **Duplicate** on one to make your own. In your own profile, tap a button to choose what it does **In game** and **In menus**. Pressing a button on the controller highlights its row. You can also set:
+  - button icons (Xbox, PlayStation, Switch or plain);
+  - dead zone, camera speed and menu pointer speed;
+  - invert camera up/down;
+  - **Swap A/B and X/Y**, for controllers whose buttons respond the wrong way round.
+
+**Per instance:** an instance's **Settings** tab → **Controller profile** picks a profile for that instance only. Game actions follow your key bindings in Minecraft's own Controls screen, so a rebind there also changes the controller.
+
+Turn the whole feature off in **Settings → Features → Controller presets**: controllers then use the fixed default buttons above, with the sliders in **Settings → Controls**.
+
 ## Skin Studio
 
 **Hub tab → Skin Studio.**

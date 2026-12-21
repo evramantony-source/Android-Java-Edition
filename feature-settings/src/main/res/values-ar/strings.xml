@@ -190,4 +190,8 @@
     <string name="f_seeds_sum">حفظ البذور وإنشاء عوالم منها</string>
     <string name="f_quick_settings">إعدادات سريعة داخل اللعبة</string>
     <string name="f_quick_settings_sum">الإطارات ومسافة العرض وحجم الواجهة وغيرها من قائمة اللعبة، تُطبَّق أثناء اللعب حيث تسمح اللعبة</string>
+    <string name="s_controller">يد التحكم</string>
+    <string name="s_controller_sum">إعدادات جاهزة لأيدي Xbox و PlayStation و Switch، وإعادة تعيين الأزرار، والعصي</string>
+    <string name="f_controller">إعدادات يد التحكم الجاهزة</string>
+    <string name="f_controller_sum">تتعرف على أيدي Xbox و PlayStation و Switch، مع ملفات قابلة للتعديل لكل نسخة. عند الإيقاف: التعيين الافتراضي الثابت.</string>
 </resources>

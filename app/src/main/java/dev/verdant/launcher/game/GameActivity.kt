@@ -16,6 +16,7 @@ import android.os.Vibrator
 import android.os.VibratorManager
 import android.view.Choreographer
 import android.view.InputDevice
+import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.Surface
@@ -90,6 +91,13 @@ class GameActivity : ComponentActivity(), TextureView.SurfaceTextureListener {
     internal val menuOpen = mutableStateOf(false)
     /** In-game quick settings was on when this game started (Settings → Features). */
     internal var quickSettings = false
+    /** Controller presets (Settings → Features); null when the feature is off or failed to start. */
+    internal var padSession: dev.verdant.feature.gamepad.PadSession? = null
+    /** "Xbox controller connected · Xbox", shown for a few seconds. */
+    internal val padBanner = mutableStateOf<String?>(null)
+    /** Button prompts are showing (for a few seconds after a controller connects or the screen changes). */
+    internal val padPrompts = mutableStateOf(false)
+    private var padHideJob: kotlinx.coroutines.Job? = null
     /** "Vulkan active (…)", "Vulkan failed → OpenGL fallback (…)" for 26.x, from the game's own log lines. */
     internal val backendText = mutableStateOf<String?>(null)
     /** Resolution scale changed from quick settings during this session (percent), else null. */
@@ -188,10 +196,11 @@ class GameActivity : ComponentActivity(), TextureView.SurfaceTextureListener {
         session.onToggleIme = ::toggleIme
         session.onToggleMenu = { menuOpen.value = !menuOpen.value }
         session.onButton = { pressed -> if (pressed) vibrate() }
-        gamepad = GamepadInput(input, { controls.current }, { grabbing.value }, options, ::movePointerBy) {
+        gamepad = GamepadInput(input, { controls.current }, { grabbing.value }, options, ::movePointerBy, onUsed = {
             if (session.hideWhen != HideLayerWhen.WhenGamepad) session.hideWhen = HideLayerWhen.WhenGamepad
             startPadLoop()
-        }
+        }, mapping = { padSession?.mapping })
+        if (intent.getBooleanExtra(EXTRA_CONTROLLER_PRESETS, false)) startPadPresets(controlsDir)
         gyro = GyroAim(this, { controls.current }, { display?.rotation ?: Surface.ROTATION_90 }) { dx, dy -> if (grabbing.value) input.cursorDelta(dx, dy) }
         if (request.instance.settings.touchController == true) {
             if (TouchControllerProxy.start(packageName) { vibrate() }) touchProxy = TouchControllerProxy.client
@@ -332,10 +341,52 @@ class GameActivity : ComponentActivity(), TextureView.SurfaceTextureListener {
         })
     }
 
+    /**
+     * Controller presets: profiles per controller type and instance, touch controls hidden while a
+     * controller is connected, a banner and button prompts. Any failure leaves the built-in mapping.
+     */
+    private fun startPadPresets(controlsDir: File) {
+        padSession = runCatching {
+            dev.verdant.feature.gamepad.PadSession(
+                this, dev.verdant.feature.gamepad.PadProfileStore.inControls(controlsDir),
+                request.instance.settings.controllerProfile, options, ::onPadChange,
+            ).also { it.start() }
+        }.onFailure { com.movtery.zalithlauncher.bridge.LoggerBridge.appendInfo("Controller presets: not started ($it)") }.getOrNull()
+    }
+
+    private fun onPadChange(pad: dev.verdant.feature.gamepad.PadSession.ActivePad?, connected: Boolean) {
+        val ps = padSession ?: return
+        gamepad.reset()
+        if (connected && pad != null) {
+            com.movtery.zalithlauncher.bridge.LoggerBridge.appendInfo("Controller: ${pad.name} (${pad.family}) → profile ${pad.profile.name}")
+            if (ps.settings.hideTouchControls) session.hideWhen = HideLayerWhen.WhenGamepad
+            showPadBanner(getString(dev.verdant.feature.gamepad.R.string.gp_connected, pad.name, pad.profile.name))
+            showPadPrompts()
+        } else {
+            com.movtery.zalithlauncher.bridge.LoggerBridge.appendInfo("Controller: disconnected")
+            if (session.hideWhen == HideLayerWhen.WhenGamepad) session.hideWhen = HideLayerWhen.None
+            padPrompts.value = false
+            showPadBanner(getString(dev.verdant.feature.gamepad.R.string.gp_disconnected))
+        }
+    }
+
+    private fun showPadBanner(text: String) {
+        padBanner.value = text
+        lifecycleScope.launch { delay(4000); if (padBanner.value == text) padBanner.value = null }
+    }
+
+    private fun showPadPrompts() {
+        if (padSession?.settings?.showPrompts != true) return
+        padPrompts.value = true
+        padHideJob?.cancel()
+        padHideJob = lifecycleScope.launch { delay(6000); padPrompts.value = false }
+    }
+
     private fun onGrab(now: Boolean) {
         if (grabbing.value == now) return
         grabbing.value = now
         gamepad.reset()
+        if (padSession?.active != null) showPadPrompts()
         updateCapture()
         updateGyro()
     }
@@ -359,7 +410,7 @@ class GameActivity : ComponentActivity(), TextureView.SurfaceTextureListener {
         updateCapture()
     }
 
-    override fun onResume() { super.onResume(); updateGyro() }
+    override fun onResume() { super.onResume(); updateGyro(); runCatching { padSession?.reload() } }
     override fun onPause() { gyro.stop(); super.onPause() }
 
     private val startedAt = android.os.SystemClock.elapsedRealtime()
@@ -520,6 +571,7 @@ class GameActivity : ComponentActivity(), TextureView.SurfaceTextureListener {
     // Overriding Activity.dispatchKeyEvent is public API; lint flags androidx's restricted override.
     @SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (GamepadInput.isPad(event.source)) padSession?.noteDevice(event.device)
         if (gamepad.onKey(event)) return true
         if (event.keyCode == KeyEvent.KEYCODE_BACK) return super.dispatchKeyEvent(event)
         if (handleKey(event)) return true
@@ -538,6 +590,7 @@ class GameActivity : ComponentActivity(), TextureView.SurfaceTextureListener {
     }
 
     override fun dispatchGenericMotionEvent(ev: MotionEvent): Boolean {
+        if (GamepadInput.isPad(ev.source)) padSession?.noteDevice(ev.device)
         if (gamepad.onMotion(ev)) return true
         if (ev.isFromSource(InputDevice.SOURCE_MOUSE)) return onMouse(ev)
         return super.dispatchGenericMotionEvent(ev)
@@ -633,6 +686,10 @@ class GameActivity : ComponentActivity(), TextureView.SurfaceTextureListener {
                 appendLine("overlaps=${overlaps.size}${overlaps.joinToString("") { " | ${it.first} x ${it.second}" }}")
                 boxes.forEach { appendLine("box $it ${it.visibility}") }
                 appendLine("mouseMode=${controls.current.mouseMode}")
+                appendLine("hideWhen=${session.hideWhen}")
+                appendLine("pad=${padSession?.active?.family ?: "none"}")
+                appendLine("padProfile=${padSession?.active?.profile?.id ?: "-"}")
+                appendLine("padPrompts=${padPrompts.value}")
                 synchronized(sentLog) { sentLog.forEach { appendLine("sent $it") } }
             }
             val dir = File(filesDir, "ci").apply { mkdirs() }
@@ -654,6 +711,7 @@ class GameActivity : ComponentActivity(), TextureView.SurfaceTextureListener {
                 }
                 if (intent.getBooleanExtra("clear", false)) synchronized(sentLog) { sentLog.clear() }
                 intent.getStringExtra("gesture")?.let { ciGesture(it) }
+                intent.getStringExtra("pad")?.let { ciPad(it) }
                 lifecycleScope.launch { delay(300); writeDiagnostics() }
             }
         }
@@ -662,6 +720,26 @@ class GameActivity : ComponentActivity(), TextureView.SurfaceTextureListener {
     }
 
     private var ciReceiver: android.content.BroadcastReceiver? = null
+
+    /**
+     * The emulator has no controller, so the CI test simulates one: "connect:XBOX" (a family),
+     * "disconnect", or "press:BUTTON_A" (a key code name), sent through dispatchKeyEvent as a
+     * gamepad's key press and release.
+     */
+    private fun ciPad(cmd: String) {
+        val (verb, arg) = cmd.split(':', limit = 2).let { it[0] to it.getOrNull(1).orEmpty() }
+        when (verb) {
+            "connect" -> padSession?.simulate(dev.verdant.feature.gamepad.PadFamily.valueOf(arg))
+            "disconnect" -> padSession?.simulate(null)
+            "press" -> {
+                val code = KeyEvent.keyCodeFromString("KEYCODE_$arg")
+                val t = android.os.SystemClock.uptimeMillis()
+                for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
+                    dispatchKeyEvent(KeyEvent(t, t, action, code, 0, 0, KeyCharacterMap.VIRTUAL_KEYBOARD, 0, 0, InputDevice.SOURCE_GAMEPAD))
+                }
+            }
+        }
+    }
 
     /**
      * Input that `adb shell input` can't make on Android 14 (it has no scroll command and only one
@@ -706,6 +784,7 @@ class GameActivity : ComponentActivity(), TextureView.SurfaceTextureListener {
 
     override fun onDestroy() {
         ciReceiver?.let { runCatching { unregisterReceiver(it) } }
+        padSession?.stop()
         super.onDestroy()
     }
 
@@ -717,6 +796,7 @@ class GameActivity : ComponentActivity(), TextureView.SurfaceTextureListener {
         const val EXTRA_GAME_DIR = "game_dir"
         const val EXTRA_INSTANCE_ID = "instance_id"
         const val EXTRA_QUICK_SETTINGS = "quick_settings"
+        const val EXTRA_CONTROLLER_PRESETS = "controller_presets"
     }
 }
 

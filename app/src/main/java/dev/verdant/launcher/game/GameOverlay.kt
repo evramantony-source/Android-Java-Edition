@@ -101,6 +101,7 @@ internal fun GameOverlay(host: GameActivity) {
         if (editing == null && settings.perfOverlay) PerformanceOverlay(host)
         if (editing == null && settings.touchDebug) TouchDebug(host, settings)
         if (editing == null && settings.showMenuBall) MenuBall(host, settings, screenW, screenH)
+        if (editing == null) PadOverlay(host)
         if (host.menuOpen.value && editing == null) GameMenu(host, settings)
 
         if (editing != null) {
@@ -117,6 +118,24 @@ internal fun GameOverlay(host: GameActivity) {
         }
 
         host.exited.value?.let { code -> ExitBox(host, code) }
+    }
+}
+
+/** Controller presets: the "connected" banner at the top and the button prompts at the bottom. */
+@Composable
+private fun PadOverlay(host: GameActivity) {
+    val ps = host.padSession ?: return
+    Box(Modifier.fillMaxSize().padding(12.dp)) {
+        host.padBanner.value?.let { text ->
+            Text(
+                text, color = Color.White, style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.align(Alignment.TopCenter).background(Color(0xC0101014), RoundedCornerShape(12.dp)).padding(horizontal = 14.dp, vertical = 6.dp),
+            )
+        }
+        val pad = ps.active
+        if (host.padPrompts.value && pad != null && !host.menuOpen.value) {
+            dev.verdant.feature.gamepad.PadPrompts(pad.profile, pad.family, host.grabbing.value, Modifier.align(Alignment.BottomCenter))
+        }
     }
 }
 

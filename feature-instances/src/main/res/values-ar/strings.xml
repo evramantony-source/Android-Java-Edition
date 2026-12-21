@@ -210,4 +210,6 @@
     <string name="add_to_home">إضافة إلى الشاشة الرئيسية</string>
     <string name="add_to_home_failed">الشاشة الرئيسية لا تقبل الاختصارات.</string>
     <string name="vulkan_driver">برنامج تشغيل Vulkan</string>
+    <string name="controller_profile">ملف يد التحكم</string>
+    <string name="controller_profile_auto">حسب نوع يد التحكم (الإعدادات ← يد التحكم)</string>
 </resources>
