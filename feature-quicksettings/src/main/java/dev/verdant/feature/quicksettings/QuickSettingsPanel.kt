@@ -43,6 +43,8 @@ interface QuickSettingsHost {
     fun setResolutionScale(percent: Int)
     val perfOverlay: Boolean
     fun setPerfOverlay(on: Boolean)
+    /** The largest GUI scale the game allows on this screen (Minecraft: at least 320×240 GUI pixels). */
+    val maxGuiScale: Int get() = 6
 }
 
 /**
@@ -144,7 +146,7 @@ fun QuickSettingsPanel(host: QuickSettingsHost) {
             { change(QuickOption.RENDER_DISTANCE, it.toFloat()) }, format = { chunks(it) }, summary = note(QuickOption.RENDER_DISTANCE))
         SliderRow(stringResource(R.string.qs_simulation_distance), (values[QuickOption.SIMULATION_DISTANCE] ?: 8f).roundToInt(), 5..32,
             { change(QuickOption.SIMULATION_DISTANCE, it.toFloat()) }, format = { chunks(it) }, summary = note(QuickOption.SIMULATION_DISTANCE))
-        SliderRow(stringResource(R.string.qs_gui_scale), (values[QuickOption.GUI_SCALE] ?: 0f).roundToInt(), 0..6,
+        SliderRow(stringResource(R.string.qs_gui_scale), (values[QuickOption.GUI_SCALE] ?: 0f).roundToInt().coerceAtMost(host.maxGuiScale.coerceIn(1, 6)), 0..host.maxGuiScale.coerceIn(1, 6),
             { change(QuickOption.GUI_SCALE, it.toFloat()) }, format = { if (it == 0) autoText else it.toString() }, summary = note(QuickOption.GUI_SCALE))
         SliderRow(stringResource(R.string.qs_sensitivity), ((values[QuickOption.SENSITIVITY] ?: 0.5f) * 200).roundToInt(), 0..200,
             { change(QuickOption.SENSITIVITY, it / 200f) }, format = { "$it%" }, summary = note(QuickOption.SENSITIVITY))

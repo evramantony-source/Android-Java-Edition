@@ -212,13 +212,31 @@ object BridgeNames {
         }
         if (!v2) handle(first)
         tsrg.forEachLine(::handle)
-        val map: (String) -> String = { classes[it] ?: it }
+        // MCPConfig 1.17+ names classes "net/minecraft/src/C_1234_", but Forge (1.17–1.20.4) runs
+        // with Mojang's class names and SRG member names: use the Mojang name for those classes.
+        val mojang = mojangClasses(official)
+        val map: (String) -> String = { c -> classes[c]?.let { if (it.startsWith("net/minecraft/src/C_")) mojang[c] ?: it else it } ?: c }
         return official.mapValues { (_, r) ->
             val name = members["${r.owner}|${r.name}|${r.desc}"] ?: members["${r.owner}|${r.name}|"]
                 ?: r.alts.firstNotNullOfOrNull { a -> members["${a.owner}|${a.name}|${a.desc}"] }
                 ?: r.name
             Ref(map(r.owner), name, remapDesc(r.desc, map))
         }
+    }
+
+    /** Obfuscated → Mojang class names, read back from the logical keys (Mojang names) and their resolved refs. */
+    internal fun mojangClasses(official: Map<String, Ref>): Map<String, String> {
+        val out = HashMap<String, String>()
+        val cls = Regex("L([^;]+);")
+        for ((k, r) in official) {
+            val key = runCatching { Key.parse(k) }.getOrNull() ?: continue
+            if (key.name == r.name || r.owner == key.owner) continue // not resolved (or a 26.x identity)
+            out.putIfAbsent(r.owner, key.owner)
+            val a = cls.findAll(key.desc).map { it.groupValues[1] }.toList()
+            val b = cls.findAll(r.desc).map { it.groupValues[1] }.toList()
+            if (a.size == b.size) a.zip(b).forEach { (m, o) -> if (m != o) out.putIfAbsent(o, m) }
+        }
+        return out
     }
 
     /** names.properties content for the namespaces given. */

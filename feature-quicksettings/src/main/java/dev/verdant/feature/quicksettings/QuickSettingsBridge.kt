@@ -145,7 +145,7 @@ object QuickSettingsLaunch {
         runCatching {
             val out = File(gameDir, "${BridgeClient.BRIDGE_DIR}/names.properties")
             val cacheDir = File(paths.root, "cache/quicksettings").apply { mkdirs() }
-            val cached = File(cacheDir, "names-$mcVersion-${loader.name.lowercase()}.properties")
+            val cached = File(cacheDir, "names-v2-$mcVersion-${loader.name.lowercase()}.properties")
             if (cached.isFile) { cached.copyTo(out, overwrite = true); return@runCatching }
             val vj = LenientJson.decodeFromString(VersionJson.serializer(), paths.versionJson(mcVersion).readText())
             val dl = vj.downloads?.get("client_mappings")

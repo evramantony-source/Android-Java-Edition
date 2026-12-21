@@ -498,6 +498,7 @@ class GameActivity : ComponentActivity(), TextureView.SurfaceTextureListener {
             }
             override val perfOverlay get() = controls.state.value.perfOverlay
             override fun setPerfOverlay(on: Boolean) = updateControls { it.copy(perfOverlay = on) }
+            override val maxGuiScale get() = gameSize.value.let { if (it.width > 0) McOptions.guiScale(0, it.width, it.height) else 6 }
         }
     }
 

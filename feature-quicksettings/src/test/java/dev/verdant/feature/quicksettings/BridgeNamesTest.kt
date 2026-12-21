@@ -92,6 +92,22 @@ class BridgeNamesTest {
         assertEquals(BridgeNames.Ref("net/minecraft/client/Options", "m_193772_", "()Lnet/minecraft/client/OptionInstance;"), s["net/minecraft/client/Options.renderDistance()Lnet/minecraft/client/OptionInstance;"])
     }
 
+    @Test fun srgTsrg2PlaceholderClassesBecomeMojangNames() {
+        // Real MCPConfig 1.17+ files name classes net/minecraft/src/C_n_; Forge runs with Mojang
+        // class names and SRG member names (crash reports: net.minecraft.client.Minecraft.m_91374_).
+        val tsrg = "tsrg2 obf srg id\n" +
+            "enn net/minecraft/src/C_3391_ 3391\n" +
+            "\tN ()Lenn; m_91087_ 1\n" +
+            "\tm f_91066_ 2\n" +
+            "enr net/minecraft/src/C_3401_ 3401\n" +
+            "\td ()Lenq; m_193772_ 5\n" +
+            "enq net/minecraft/src/C_213334_ 213334\n"
+        val s = BridgeNames.srg(official(), tsrg.reader().buffered())
+        assertEquals(BridgeNames.Ref("net/minecraft/client/Minecraft", "m_91087_", "()Lnet/minecraft/client/Minecraft;"), s["net/minecraft/client/Minecraft.getInstance()Lnet/minecraft/client/Minecraft;"])
+        assertEquals(BridgeNames.Ref("net/minecraft/client/Minecraft", "f_91066_", "Lnet/minecraft/client/Options;"), s["net/minecraft/client/Minecraft.options:Lnet/minecraft/client/Options;"])
+        assertEquals(BridgeNames.Ref("net/minecraft/client/Options", "m_193772_", "()Lnet/minecraft/client/OptionInstance;"), s["net/minecraft/client/Options.renderDistance()Lnet/minecraft/client/OptionInstance;"])
+    }
+
     @Test fun srgTsrg1() {
         val tsrg = "enn net/minecraft/client/Minecraft\n\tN ()Lenn; func_71410_x\n\tm field_71474_y\n"
         val s = BridgeNames.srg(official(), tsrg.reader().buffered())
