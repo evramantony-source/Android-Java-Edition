@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- The Minecraft server runs in its own Java process, apart from the launcher and the game. -->
+        <service
+            android:name="dev.verdant.feature.server.ServerService"
+            android:process=":server"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_TYPE"
+                android:value="Hosts a Minecraft server the user started for friends on the same network" />
+        </service>
+    </application>
+</manifest>

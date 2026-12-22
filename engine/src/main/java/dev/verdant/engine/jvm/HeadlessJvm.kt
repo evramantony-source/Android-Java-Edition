@@ -34,7 +34,8 @@ data class JvmJobSpec(
     val ramMb: Int,
 )
 
-internal class HeadlessJvm(private val context: Context, private val spec: JvmJobSpec) {
+/** Runs [spec] in the current process (the `:jvm` installers and the `:server` Minecraft server use it). */
+class HeadlessJvm(private val context: Context, private val spec: JvmJobSpec) {
     /** Blocks until the program's main method returns; System.exit ends the process through [writeResult]. */
     fun run(): Int {
         EnginePaths.init(context)

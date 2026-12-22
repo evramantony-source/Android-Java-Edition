@@ -27,10 +27,12 @@ import dev.verdant.launcher.launch.LaunchCoordinator
 import dev.verdant.ui.util.InstanceShortcuts
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -58,6 +60,7 @@ class CiActivity : ComponentActivity() {
     @Inject lateinit var updates: UpdateChecker
     @Inject lateinit var paths: dev.verdant.core.paths.LauncherPaths
     @Inject lateinit var sync: dev.verdant.feature.sync.SyncManager
+    @Inject lateinit var server: dev.verdant.feature.server.ServerManager
     @Inject lateinit var modpacks: dev.verdant.core.content.modpack.ModpackInstaller
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -122,6 +125,7 @@ class CiActivity : ComponentActivity() {
                 "shortcuts" -> shortcuts()
                 "studio" -> studio()
                 "sync" -> syncTest()
+                "server" -> serverTest()
                 else -> result(scenario, false, "unknown scenario")
             }
         }
@@ -405,6 +409,88 @@ class CiActivity : ComponentActivity() {
             result("precheck", true, "all checks passed")
         }
 
+        // --------------------------------------------------------------- Q6 local server (D-120)
+
+        /**
+         * Starts Mojang's vanilla server for the e2e version in the `:server` process, checks the
+         * console (RCON) and the LAN announcement, joins it with the game client, then stops it.
+         */
+        suspend fun serverTest() {
+            val acc = account()
+            val inst = instance("ci-server", e2eVersion()).let { i -> a.instances.update(i.id) { it.copy(settings = it.settings.copy(ramMb = 1280)) } ?: i }
+            log("GAMEDIR ${gameDir(inst).absolutePath}")
+            val m = a.server
+            m.save(inst.id, dev.verdant.feature.server.ServerSettings(eulaAccepted = true, onlineMode = false, ramMb = 768, viewDistance = 4, maxPlayers = 3, motd = "Verdant CI"))
+            var shown = 0
+            val printer = scope.launch {
+                m.state.collect { s -> s.console.drop(shown.coerceAtMost(s.console.size)).forEach { log("SERVER $it") }; shown = s.console.size }
+            }
+            // A LAN listener, as a friend's game on the same network would be.
+            val lan = scope.async(Dispatchers.IO) {
+                runCatching {
+                    java.net.MulticastSocket(dev.verdant.feature.server.ServerService.LAN_PORT).use { sock ->
+                        sock.soTimeout = 1000
+                        sock.joinGroup(java.net.InetAddress.getByName(dev.verdant.feature.server.ServerService.LAN_GROUP))
+                        val buf = ByteArray(1024)
+                        val end = System.currentTimeMillis() + 20 * 60_000L
+                        while (System.currentTimeMillis() < end) {
+                            val p = java.net.DatagramPacket(buf, buf.size)
+                            try { sock.receive(p) } catch (_: java.net.SocketTimeoutException) { continue }
+                            val text = String(p.data, 0, p.length)
+                            if (text.contains("[AD]25565[/AD]")) return@runCatching text
+                        }
+                        null
+                    }
+                }.getOrElse { "error: ${it.message}" }
+            }
+            m.start(inst.id)
+            val ready = withTimeoutOrNull(15 * 60_000L) {
+                m.state.first { it.status == dev.verdant.feature.server.ServerStatus.RUNNING || it.status == dev.verdant.feature.server.ServerStatus.FAILED }
+            }
+            check("server-started", ready?.status == dev.verdant.feature.server.ServerStatus.RUNNING, "status ${ready?.status} ${ready?.error ?: ""} ${ready?.summary ?: ""}")
+            log("SERVER addresses ${ready!!.addresses.joinToString()}")
+
+            m.command("say verdant-ci-hello")
+            val said = withTimeoutOrNull(30_000) { m.state.first { s -> s.console.any { it.contains("verdant-ci-hello") && !it.startsWith(">") } }; true } == true
+            check("server-console", said, "RCON command echoed in the console")
+            val announce = withTimeoutOrNull(30_000) { lan.await() }
+            // Multicast inside one emulator isn't guaranteed; reported, not required.
+            result("server-lan-announce", true, if (announce != null && !announce.startsWith("error")) "received: $announce" else "not received on the emulator (${announce ?: "timeout"}); check on a real network")
+
+            // A client joins: Quick Play straight into the server.
+            var last = ""
+            val watch = scope.launch {
+                a.launcher.state.collect { s ->
+                    val line = when (s) {
+                        is LaunchState.Working -> "STEP ${s.step}"
+                        is LaunchState.Started -> "STARTED"
+                        is LaunchState.Failed -> "FAILED ${s.reason}"
+                        is LaunchState.NeedsAttention -> "ATTENTION ${s.issues.joinToString { it.id }}"
+                        LaunchState.Idle -> "IDLE"
+                    }
+                    if (line != last) { last = line; log(line) }
+                }
+            }
+            a.launcher.launch(inst.id, acc, skipChecks = true, join = dev.verdant.core.launch.QuickJoin(server = "127.0.0.1:25565"))
+            val end = a.launcher.state.first { it is LaunchState.Started || it is LaunchState.Failed }
+            watch.cancel()
+            check("server-client-launch", end is LaunchState.Started, (end as? LaunchState.Failed)?.reason ?: "game started")
+            val joined = withTimeoutOrNull(20 * 60_000L) { m.state.first { s -> s.console.any { it.contains("CITest joined the game") } }; true } == true
+            check("server-client-joined", joined, "\"CITest joined the game\" in the server console")
+            val listed = withTimeoutOrNull(30_000) { m.state.first { "CITest" in it.players }; true } == true
+            check("server-player-list", listed, "players ${m.state.value.players}")
+            m.command("kick CITest")
+            kotlinx.coroutines.delay(3000)
+            a.launcher.stopGame()
+
+            m.stop()
+            val stopped = withTimeoutOrNull(90_000) { m.state.first { !it.active } }
+            check("server-stopped", stopped?.status == dev.verdant.feature.server.ServerStatus.STOPPED, "status ${stopped?.status} ${stopped?.error ?: ""}")
+            check("server-world-saved", File(m.serverDir(inst.id), "world/level.dat").isFile, "world/level.dat written")
+            printer.cancel()
+            result("server", true, "all checks passed")
+        }
+
         // --------------------------------------------------------------- Q5 backup & sync (D-119)
 
         suspend fun syncTest() {
@@ -449,9 +535,12 @@ class CiActivity : ComponentActivity() {
             a.sync.update { it.copy(autoAfterSession = true) }
             val before = File(root, "instances/${inst.id}").listFiles { f -> f.name.endsWith(".zip") }.orEmpty().size
             world("v4-after-session")
+            val t0 = a.sync.config.value.lastBackupAt
             a.sync.afterSession(inst.id)
-            withTimeout(60_000) { while (File(root, "instances/${inst.id}").listFiles { f -> f.name.endsWith(".zip") }.orEmpty().size <= before) kotlinx.coroutines.delay(500) }
-            check("sync-auto-after-session", true, "snapshot added after the session")
+            val finished = withTimeoutOrNull(90_000) { while (a.sync.config.value.lastBackupAt <= t0) kotlinx.coroutines.delay(500); true } == true
+            val after = File(root, "instances/${inst.id}").listFiles { f -> f.name.endsWith(".zip") }.orEmpty().map { it.name }.sorted()
+            check("sync-auto-after-session", finished && after.size > before,
+                "finished=$finished zips $before -> ${after.size} ${after.joinToString()} | ${a.sync.config.value.lastMessage.replace("\n", " / ")}")
             a.sync.update { it.copy(autoAfterSession = false, folder = null) }
             result("sync", true, "all checks passed")
         }

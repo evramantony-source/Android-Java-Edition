@@ -84,8 +84,11 @@ import dev.verdant.ui.util.Share
 @Composable
 fun InstanceScreen(
     onBack: () -> Unit, onOpen: (String) -> Unit, onBrowse: (instanceId: String, type: String) -> Unit = { _, _ -> },
-    onFindMod: (instanceId: String, query: String) -> Unit = { id, _ -> onBrowse(id, "MOD") }, vm: InstanceViewModel = hiltViewModel(),
+    onFindMod: (instanceId: String, query: String) -> Unit = { id, _ -> onBrowse(id, "MOD") },
+    onHostServer: ((instanceId: String) -> Unit)? = null, vm: InstanceViewModel = hiltViewModel(),
 ) {
+    val serverOn by vm.serverOn.collectAsStateWithLifecycle()
+    val hostServer = onHostServer?.takeIf { serverOn }
     val inst by vm.instance.collectAsStateWithLifecycle()
     val ui by vm.ui.collectAsStateWithLifecycle()
     val launch by vm.launcher.state.collectAsStateWithLifecycle()
@@ -99,7 +102,7 @@ fun InstanceScreen(
     val profiles = if (profilesOn) dev.verdant.feature.modprofiles.rememberModProfiles(vm.gameFolder()) else null
 
     Column(Modifier.fillMaxSize()) {
-        Header(i, play, onBack, vm, profiles)
+        Header(i, play, onBack, vm, profiles, hostServer)
         ui.message?.let { Box(Modifier.padding(horizontal = 16.dp)) { ErrorCard(it, null, onDismiss = vm::clearMessage) } }
         PrimaryScrollableTabRow(selectedTabIndex = tab, edgePadding = 16.dp) {
             listOf(R.string.tab_content, R.string.tab_worlds, R.string.tab_screenshots, R.string.tab_logs, R.string.tab_settings).forEachIndexed { idx, r ->
@@ -117,7 +120,7 @@ fun InstanceScreen(
 }
 
 @Composable
-private fun Header(i: Instance, play: PlayState, onBack: () -> Unit, vm: InstanceViewModel, profiles: dev.verdant.feature.modprofiles.ModProfilesState?) {
+private fun Header(i: Instance, play: PlayState, onBack: () -> Unit, vm: InstanceViewModel, profiles: dev.verdant.feature.modprofiles.ModProfilesState?, hostServer: ((String) -> Unit)?) {
     var profileMenu by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val copied = stringResource(R.string.path_copied)
@@ -160,6 +163,7 @@ private fun Header(i: Instance, play: PlayState, onBack: () -> Unit, vm: Instanc
                 DropdownMenuItem({ Text(stringResource(R.string.duplicate)) }, { menu = false; dup = true }, leadingIcon = { Icon(Icons.Copy, null) })
                 DropdownMenuItem({ Text(stringResource(R.string.export)) }, { menu = false; export = true }, leadingIcon = { Icon(Icons.Share, null) })
                 DropdownMenuItem({ Text(stringResource(R.string.backups)) }, { menu = false; backups = true }, leadingIcon = { Icon(Icons.Backup, null) })
+                if (hostServer != null) DropdownMenuItem({ Text(stringResource(R.string.host_server)) }, { menu = false; hostServer(i.id) }, leadingIcon = { Icon(Icons.Servers, null) })
                 if (dev.verdant.ui.util.InstanceShortcuts.pinSupported(context)) DropdownMenuItem(
                     { Text(stringResource(R.string.add_to_home)) },
                     { menu = false; if (!dev.verdant.ui.util.InstanceShortcuts.pin(context, i)) android.widget.Toast.makeText(context, noPin, android.widget.Toast.LENGTH_LONG).show() },

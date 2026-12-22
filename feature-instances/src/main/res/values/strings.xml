@@ -177,6 +177,7 @@
     <string name="export_multimc">MultiMC / Prism instance (.zip)</string>
     <string name="export_multimc_body">The game folder with the Minecraft and loader versions. Import it in MultiMC, Prism Launcher or this launcher.</string>
     <string name="backups">Backups</string>
+    <string name="host_server">Host a server</string>
     <string name="backups_title">Backups of %1$s</string>
     <string name="backups_body">A backup keeps the whole instance: worlds, mods, configs and settings. Restore it here, or share the file and restore it on another device with Import.</string>
     <string name="backups_loading">Loading backups…</string>

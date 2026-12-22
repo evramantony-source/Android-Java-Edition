@@ -146,6 +146,7 @@ private val FEATURE_LABELS = listOf(
     Triple(Feature.MOD_PROFILES, R.string.f_mod_profiles, R.string.f_mod_profiles_sum),
     Triple(Feature.MOD_ADVICE, R.string.f_mod_advice, R.string.f_mod_advice_sum),
     Triple(Feature.BACKUP_SYNC, R.string.f_sync, R.string.f_sync_sum),
+    Triple(Feature.LOCAL_SERVER, R.string.f_server, R.string.f_server_sum),
     Triple(Feature.SKIN_SEARCH, R.string.f_skin_search, R.string.f_skin_search_sum),
     Triple(Feature.CAPES, R.string.f_capes, R.string.f_capes_sum),
     Triple(Feature.RESOURCE_PACKS, R.string.f_packs, R.string.f_packs_sum),

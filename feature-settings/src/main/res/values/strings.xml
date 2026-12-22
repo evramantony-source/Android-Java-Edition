@@ -195,6 +195,8 @@
     <string name="f_mod_profiles">Mod profiles</string>
     <string name="f_sync">Backup &amp; sync</string>
     <string name="f_sync_sum">Back up worlds and settings to Google Drive, OneDrive, Dropbox or any folder, and restore them on another device.</string>
+    <string name="f_server">Local server</string>
+    <string name="f_server_sum">Host a Minecraft server on this phone for friends on the same Wi-Fi.</string>
     <string name="f_mod_advice">Smart mod advice</string>
     <string name="f_mod_advice_sum">Before installing and before Play, check for missing or clashing mods, mods for another Minecraft version and mods known to fail on Android, with one-tap fixes.</string>
     <string name="f_mod_profiles_sum">Switch between sets of mods, packs and shaders (Performance, Shaders, All mods) from the instance page or by long-pressing Play.</string>

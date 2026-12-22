@@ -109,6 +109,11 @@ class InstanceViewModel @Inject constructor(
     private val compat: dev.verdant.core.compat.CompatStore,
     val modFixer: dev.verdant.feature.modadvice.ModFixer,
 ) : ViewModel() {
+    /** Local server (Settings → Features) is on. */
+    val serverOn: StateFlow<Boolean> = settings.settings
+        .map { dev.verdant.core.settings.Feature.enabled(it, dev.verdant.core.settings.Feature.LOCAL_SERVER) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
     /** Smart mod advice (Settings → Features) is on. */
     val modAdviceOn: StateFlow<Boolean> = settings.settings
         .map { dev.verdant.core.settings.Feature.enabled(it, dev.verdant.core.settings.Feature.MOD_ADVICE) }

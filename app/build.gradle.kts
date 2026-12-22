@@ -211,6 +211,7 @@ dependencies {
     implementation(project(":feature-modprofiles"))
     implementation(project(":feature-modadvice"))
     implementation(project(":feature-sync"))
+    implementation(project(":feature-server"))
     implementation(project(":studio-kit"))
 
     implementation(libs.androidx.core.ktx)

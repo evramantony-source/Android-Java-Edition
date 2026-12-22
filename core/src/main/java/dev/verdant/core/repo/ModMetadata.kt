@@ -27,6 +27,8 @@ data class ModMeta(
     val provides: List<String> = emptyList(),
     /** Ids (and provides) of the mods bundled inside this jar (jar-in-jar), which load with it. */
     val nested: List<String> = emptyList(),
+    /** Where the mod runs: "client", "server" or "*" (both, or not stated). */
+    val environment: String = "*",
 ) {
     override fun equals(other: Any?) = other is ModMeta && other.id == id && other.name == name && other.version == version
     override fun hashCode() = (id ?: name).hashCode() * 31 + (version?.hashCode() ?: 0)
@@ -105,11 +107,15 @@ object ModMetadata {
             else -> null
         }
         return ModMeta(o.s("id"), o.s("name") ?: o.s("id") ?: return null, o.s("version"), o.s("description"), people(o["authors"]), "Fabric", pathIcon(icon),
-            depends = fabricDeps(o["depends"]), breaks = fabricDeps(o["breaks"]), provides = (o["provides"] as? JsonArray)?.mapNotNull { it.str() }.orEmpty())
+            depends = fabricDeps(o["depends"]), breaks = fabricDeps(o["breaks"]), provides = (o["provides"] as? JsonArray)?.mapNotNull { it.str() }.orEmpty(),
+            environment = o.s("environment")?.ifBlank { null } ?: "*")
     }
 
     fun quilt(json: String): ModMeta? {
-        val ql = (LenientJson.parseToJsonElement(json) as? JsonObject)?.get("quilt_loader") as? JsonObject ?: return null
+        val root = LenientJson.parseToJsonElement(json) as? JsonObject
+        val ql = root?.get("quilt_loader") as? JsonObject ?: return null
+        // Quilt: "minecraft": { "environment": "client" | "dedicated_server" | "*" }
+        val env = ((root["minecraft"] as? JsonObject)?.s("environment"))?.let { if (it == "dedicated_server") "server" else it } ?: "*"
         val meta = ql["metadata"] as? JsonObject
         val contributors = (meta?.get("contributors") as? JsonObject)?.keys?.toList().orEmpty()
         val icon = when (val i = meta?.get("icon")) {
@@ -119,7 +125,7 @@ object ModMetadata {
         }
         return ModMeta(ql.s("id"), meta?.s("name") ?: ql.s("id") ?: return null, ql.s("version"), meta?.s("description"), contributors, "Quilt", pathIcon(icon),
             depends = quiltDeps(ql["depends"]), breaks = quiltDeps(ql["breaks"]),
-            provides = (ql["provides"] as? JsonArray)?.mapNotNull { it.str() ?: (it as? JsonObject)?.s("id") }.orEmpty())
+            provides = (ql["provides"] as? JsonArray)?.mapNotNull { it.str() ?: (it as? JsonObject)?.s("id") }.orEmpty(), environment = env)
     }
 
     /** Fabric `depends`/`breaks`: id → range string or list of ranges (any of them). */
@@ -205,7 +211,9 @@ object ModMetadata {
         val depends = own.filter { type(it) == "required" }.mapNotNull { d -> d["modId"]?.let { it to range(d) } }.toMap()
         val breaks = own.filter { type(it) == "incompatible" }.mapNotNull { d -> d["modId"]?.let { it to range(d) } }.toMap()
         return ModMeta(mod["modId"], mod["displayName"] ?: mod["modId"] ?: return null, mod["version"], mod["description"]?.trim(), authors, loader, pathIcon(mod["logoFile"] ?: top["logoFile"]),
-            depends = depends, breaks = breaks, provides = extraIds.distinct().filter { it != mod["modId"] })
+            depends = depends, breaks = breaks, provides = extraIds.distinct().filter { it != mod["modId"] },
+            // Forge 1.20.4+/NeoForge: clientSideOnly=true marks a mod that never loads on a server.
+            environment = if ((top["clientSideOnly"] ?: mod["clientSideOnly"]) == "true") "client" else "*")
     }
 
     private fun unquote(v: String): String {

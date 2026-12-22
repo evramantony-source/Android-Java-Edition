@@ -103,6 +103,7 @@ collect() {
     timeout 15 adb shell "ls $gd/hs_err*.log" 2>/dev/null | tr -d '\r' | while read -r f; do timeout 60 adb pull "$f" "$OUT/" >/dev/null 2>&1; done
     pull "$gd/options.txt" "$OUT/options.txt" || true
     pull "$gd/.verdant/bridge" "$OUT/quick-settings-bridge" || true
+    if [ "$SCENARIO" = server ]; then pull "$gd/server/logs" "$OUT/server-logs" || true; fi
   fi
   for d in /sdcard/Android/data/$PKG/files /data/data/$PKG/files; do
     timeout 60 adb pull "$d/logs" "$OUT/launcher-logs" >/dev/null 2>&1 || true

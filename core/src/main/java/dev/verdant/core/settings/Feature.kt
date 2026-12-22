@@ -21,7 +21,8 @@ enum class Feature(val id: String) {
     CONTROLLER_PRESETS("controller-presets"),
     MOD_PROFILES("mod-profiles"),
     MOD_ADVICE("mod-advice"),
-    BACKUP_SYNC("backup-sync");
+    BACKUP_SYNC("backup-sync"),
+    LOCAL_SERVER("local-server");
 
     companion object {
         fun enabled(settings: LauncherSettings, f: Feature) = f.id !in settings.disabledFeatures

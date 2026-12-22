@@ -130,6 +130,25 @@ If you play on two devices without restoring in between, the next backup says so
 
 Turn the feature off in **Settings → Features → Backup & sync**. The instance page's own local backups (⋮ → Backups) are separate and stay available.
 
+## Local server
+
+Host a Minecraft server on your phone so friends on the same Wi-Fi can play with you. Open an instance, tap **⋮ → Host a server**.
+
+1. Choose the game mode, difficulty, max players, view distance and memory. "Automatic" memory uses a quarter of the phone's RAM (768 MB to 2 GB). The server runs next to the launcher and, if you play too, the game, so leave room for both.
+2. **World:** start a new world, or copy one of the instance's singleplayer worlds in. The copy is used on the next start.
+3. Tap **Start**. The first time, you agree to Mojang's EULA, and the launcher downloads the server. Vanilla servers come from Mojang, Fabric and Quilt servers from their own meta services, and Forge and NeoForge servers come from their official installer (Forge 1.17 and newer). Every file is checked against the SHA-1 its source publishes.
+4. When it says **Running**, the screen shows your phone's address, for example `192.168.1.23`. Friends open **Multiplayer → Add Server** and type it in. The server also appears by itself in their list under LAN games. They need the same Minecraft version and, for modded instances, the same mods.
+5. The **console** shows the server's log; type commands without the `/`, e.g. `time set day` or `op Steve`. The player list has quick Make operator and Kick buttons.
+6. **Stop** saves the world and stops the server. You can also stop it from its notification. **Restart** stops it and starts it again.
+
+What happens on every start:
+- The server world is zipped to `server/backups` first. The newest 5 backups are kept.
+- For modded instances, the instance's mods are copied to the server. Mods that say they are client-only (for example Sodium, Iris or minimaps) aren't copied, and the screen lists them. Jars you put straight into `server/mods` yourself are left alone.
+
+**Online mode.** On by default: only players with a real Minecraft account can join, as on any normal server. Offline accounts need it off. With it off, the server checks no accounts at all. Anyone on your network can join with any name, including yours or an operator's, and get that player's inventory and permissions. Only turn it off on a network you trust, and never forward the port to the internet.
+
+The server keeps running while you use other apps (its notification shows it). Everything lives in the instance folder under `server/`: `server.properties`, the world, `logs/latest.log`, `backups/` and the mods copy. Turn the feature off in **Settings → Features → Local server**.
+
 ## Skin Studio
 
 **Hub tab → Skin Studio.**

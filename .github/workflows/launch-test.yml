@@ -287,11 +287,11 @@ jobs:
     needs: [versions, apk]
     if: needs.versions.outputs.coverage != 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 70
     strategy:
       fail-fast: false
       matrix:
-        scenario: [precheck, backup, updates, shortcuts, studio, sync]
+        scenario: [precheck, backup, updates, shortcuts, studio, sync, server]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -350,7 +350,8 @@ jobs:
           force-avd-creation: false
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: scripts/ci/emulator-run.sh "$(ls apk/*.apk | head -1)" out 20 ${{ matrix.scenario }}
+          # The server row downloads the server, starts it and joins it with the game: give it longer.
+          script: scripts/ci/emulator-run.sh "$(ls apk/*.apk | head -1)" out ${{ matrix.scenario == 'server' && 40 || 20 }} ${{ matrix.scenario }}
       - name: Upload artifacts
         if: always()
         uses: actions/upload-artifact@v4

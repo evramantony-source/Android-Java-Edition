@@ -177,6 +177,7 @@
     <string name="export_multimc">نسخة MultiMC / Prism ‏(.zip)</string>
     <string name="export_multimc_body">مجلد اللعبة مع إصدار Minecraft والمحمّل. استوردها في MultiMC أو Prism Launcher أو هذا المشغّل.</string>
     <string name="backups">النسخ الاحتياطية</string>
+    <string name="host_server">استضافة خادم</string>
     <string name="backups_title">النسخ الاحتياطية لـ %1$s</string>
     <string name="backups_body">تحفظ النسخة الاحتياطية النسخة كاملة: العوالم والإضافات والإعدادات. استعدها هنا، أو شارك الملف واستعده على جهاز آخر عبر «استيراد».</string>
     <string name="backups_loading">جارٍ تحميل النسخ الاحتياطية…</string>
