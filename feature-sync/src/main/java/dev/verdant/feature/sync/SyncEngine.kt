@@ -210,7 +210,8 @@ class SyncEngine(
             else null
         }
         val created = System.currentTimeMillis()
-        val base = "${stamp(created)}-${safe(deviceName)}-${deviceId.take(4)}"
+        val taken = folder.list("$INSTANCES/$syncId").map { it.name.substringBeforeLast('.') }.toSet()
+        val base = freeStamp(created) { "$it-${safe(deviceName)}-${deviceId.take(4)}".takeIf { n -> n !in taken } }
         val info = SnapshotInfo(
             syncId = syncId, name = instance.name, mcVersion = instance.mcVersion, loader = instance.loader.name, createdAt = created,
             device = deviceName, deviceId = deviceId, worlds = worlds, settingsHash = sHash, includesMods = includeMods, modsHash = mHash, file = "$base.zip",
@@ -309,7 +310,7 @@ class SyncEngine(
         if (settings || plan.local == null) {
             progress("Restoring game settings")
             if (plan.local != null) {
-                val aside = File(replaced, "settings-$stamp").apply { mkdirs() }
+                val aside = File(replaced, freeName(replaced, "settings-$stamp")).apply { mkdirs() }
                 File(game, "options.txt").takeIf { it.isFile }?.copyTo(File(aside, "options.txt"), overwrite = true)
                 File(game, "config").takeIf { it.isDirectory }?.copyRecursively(File(aside, "config"), overwrite = true)
             }
@@ -411,7 +412,9 @@ class SyncEngine(
         val mine = launcherCopies().filter { it.second == deviceId }
         val latest = mine.firstOrNull()?.let { folder.read("$LAUNCHER/${it.first}")?.use { s -> s.readBytes().decodeToString() } }
         if (latest == settingsJson) return false
-        folder.write("$LAUNCHER/settings-${stamp(System.currentTimeMillis())}-${safe(deviceName)}-$deviceId.json") { it.write(settingsJson.toByteArray()) }
+        val taken = folder.list(LAUNCHER).map { it.name }.toSet()
+        val name = freeStamp(System.currentTimeMillis()) { "settings-$it-${safe(deviceName)}-$deviceId.json".takeIf { n -> n !in taken } }
+        folder.write("$LAUNCHER/$name") { it.write(settingsJson.toByteArray()) }
         mine.drop(keep.coerceAtLeast(1) - 1).forEach { folder.delete("$LAUNCHER/${it.first}") }
         return true
     }
@@ -439,6 +442,11 @@ class SyncEngine(
         val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
         private fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it) }
         fun stamp(t: Long): String = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(Date(t))
+        /** Names have one-second resolution: takes the next free second, so a backup never overwrites one made in the same second. */
+        private inline fun freeStamp(t: Long, name: (String) -> String?): String {
+            var at = t
+            while (true) { name(stamp(at))?.let { return it }; at += 1000 }
+        }
         fun safe(s: String) = s.replace(Regex("[^A-Za-z0-9]+"), "_").trim('_').take(24).ifEmpty { "device" }
 
         @Suppress("unused")

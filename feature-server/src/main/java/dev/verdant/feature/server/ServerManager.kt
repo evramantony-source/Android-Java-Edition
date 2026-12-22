@@ -16,6 +16,7 @@ import dev.verdant.core.settings.Feature
 import dev.verdant.core.settings.SettingsRepository
 import dev.verdant.engine.jvm.JvmJobSpec
 import dev.verdant.engine.runtime.BundledRuntimes
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -30,7 +31,6 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import java.io.File
-import java.io.RandomAccessFile
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -118,6 +118,9 @@ class ServerManager @Inject constructor(
         job = scope.launch {
             try {
                 launchServer(instance)
+            } catch (e: CancellationException) {
+                _state.update { it.copy(status = ServerStatus.STOPPED) } // Stop while getting ready
+                throw e
             } catch (e: Exception) {
                 log("[Verdant] ${e.message ?: e.javaClass.simpleName}")
                 _state.update { it.copy(status = ServerStatus.FAILED, error = e.message ?: e.javaClass.simpleName) }
@@ -134,16 +137,19 @@ class ServerManager @Inject constructor(
         val launch = prep.prepare(instance, dir, ::log)
         _state.update { it.copy(summary = launch.summary) }
         val gameDir = instances.gameDirFor(instance, current().game)
+        var copied = false
         s.copyFrom?.let { from ->
             val src = File(gameDir, "saves/$from")
             if (File(src, "level.dat").isFile) {
                 ServerFiles.backupWorld(dir, s.world, s.backupsToKeep)
                 log("[Verdant] Copying the world \"$from\" to the server")
                 ServerFiles.copyWorld(src, dir, s.world)
+                copied = true
             }
             s = s.copy(copyFrom = null); ServerFiles.saveSettings(dir, s)
         }
-        ServerFiles.backupWorld(dir, s.world, s.backupsToKeep)?.let { log("[Verdant] World backed up: ${it.name}") }
+        // A world copied just now still exists in singleplayer; backing it up too could push out an older backup.
+        if (!copied) ServerFiles.backupWorld(dir, s.world, s.backupsToKeep)?.let { log("[Verdant] World backed up: ${it.name}") }
         if (instance.loader != LoaderType.VANILLA) {
             val mods = ServerFiles.syncMods(File(gameDir, "mods"), dir)
             val off = mods.filterNot { it.onServer }
@@ -161,6 +167,9 @@ class ServerManager @Inject constructor(
             instance.id, instance.name, JvmJobSpec(runtime, launch.args, dir.absolutePath, log.absolutePath, result.absolutePath, ram),
             s.port, password, s.motd.ifBlank { instance.name }, System.currentTimeMillis(),
         )
+        // After a restart the old process may still be ending; it would swallow the new start.
+        var waited = 0
+        while (pid() != null) { delay(250); waited += 250; if (waited == 10_000) kill() }
         withContext(Dispatchers.IO) {
             runningFile.parentFile?.mkdirs()
             runningFile.writeText(json.encodeToString(ServerRun.serializer(), run))
@@ -173,24 +182,18 @@ class ServerManager @Inject constructor(
 
     /** Reads the console log until the server process ends. */
     private suspend fun follow(run: ServerRun, fromStart: Boolean) {
-        val log = File(run.job.logFile)
+        val tail = LineTail(File(run.job.logFile))
         val result = File(run.job.resultFile)
-        var offset = 0L
         var seenProcess = !fromStart
         var lastPoll = 0L
         val started = System.currentTimeMillis()
         while (true) {
             delay(400)
-            if (log.isFile) RandomAccessFile(log, "r").use { raf ->
-                if (raf.length() > offset) {
-                    raf.seek(offset)
-                    val bytes = ByteArray((raf.length() - offset).coerceAtMost(1 shl 20).toInt()); raf.readFully(bytes); offset += bytes.size
-                    String(bytes, Charsets.UTF_8).lines().filter { it.isNotBlank() }.forEach { line ->
-                        appendConsole(line)
-                        if (ServerFiles.isReady(line)) _state.update { it.copy(status = ServerStatus.RUNNING, addresses = ServerFiles.localAddresses()) }
-                        _state.update { it.copy(players = ServerFiles.playersAfter(line, it.players)) }
-                    }
-                }
+            tail.next().filterNot(ServerFiles::isNoise).forEach { line ->
+                appendConsole(line)
+                // Not when Stop was already pressed: the line may arrive while it is stopping.
+                if (ServerFiles.isReady(line)) _state.update { if (it.status == ServerStatus.STARTING) it.copy(status = ServerStatus.RUNNING, addresses = ServerFiles.localAddresses()) else it }
+                _state.update { it.copy(players = ServerFiles.playersAfter(line, it.players)) }
             }
             val now = System.currentTimeMillis()
             if (_state.value.status == ServerStatus.RUNNING && now - lastPoll > 10_000) {

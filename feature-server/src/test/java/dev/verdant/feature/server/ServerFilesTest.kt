@@ -90,6 +90,29 @@ class ServerFilesTest {
     }
 
     @Test
+    fun backupsInTheSameSecondAreBothKept() {
+        val d = dir()
+        File(d, "world").mkdirs()
+        File(d, "world/level.dat").writeText("old"); val a = ServerFiles.backupWorld(d, "world", 5, now = 1_700_000_000_000L)!!
+        File(d, "world/level.dat").writeText("new"); val b = ServerFiles.backupWorld(d, "world", 5, now = 1_700_000_000_000L)!!
+        fun level(f: File) = ZipFile(f).use { z -> z.getInputStream(z.getEntry("world/level.dat")).readBytes().decodeToString() }
+        assertEquals("old", level(a)); assertEquals("new", level(b))
+    }
+
+    @Test
+    fun tailWaitsForWholeLines() {
+        val f = File(dir(), "log")
+        val t = LineTail(f)
+        assertEquals(emptyList<String>(), t.next())
+        f.writeText("one\n[12:00:00] [Server thread/INFO]: Done (4.5")
+        assertEquals(listOf("one"), t.next())
+        f.appendText("12s)! For help, type \"help\"\n")
+        assertTrue(t.next().single().let(ServerFiles::isReady))
+        assertEquals(emptyList<String>(), t.next())
+        assertTrue(ServerFiles.isNoise("[14:31:57] [RCON Listener #1/INFO]: Thread RCON Client /127.0.0.1 started"))
+    }
+
+    @Test
     fun rconLoginAndCommand() {
         val ss = ServerSocket(0)
         val t = thread {

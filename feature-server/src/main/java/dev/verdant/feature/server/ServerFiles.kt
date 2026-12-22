@@ -177,8 +177,10 @@ object ServerFiles {
         val w = File(serverDir, world)
         if (!File(w, "level.dat").isFile) return null
         val dir = File(serverDir, "backups").apply { mkdirs() }
-        val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(Date(now))
-        val zip = File(dir, "${world.replace(Regex("[^A-Za-z0-9._-]"), "_")}-$stamp.zip")
+        val format = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT)
+        fun at(t: Long) = File(dir, "${world.replace(Regex("[^A-Za-z0-9._-]"), "_")}-${format.format(Date(t))}.zip")
+        // One-second names: take the next free second rather than overwrite an earlier backup.
+        val zip = at(generateSequence(now) { it + 1000 }.first { !at(it).exists() })
         val part = File(dir, zip.name + ".part")
         ZipOutputStream(part.outputStream().buffered()).use { z ->
             w.walkTopDown().filter { it.isFile && it.name != "session.lock" }.forEach { f ->
@@ -187,7 +189,7 @@ object ServerFiles {
                 z.closeEntry()
             }
         }
-        part.renameTo(zip)
+        if (!part.renameTo(zip)) { part.delete(); throw ServerException("The world couldn't be backed up, so the server wasn't started.") }
         dir.listFiles { f -> f.name.endsWith(".zip") }.orEmpty().sortedByDescending { it.name }.drop(keep.coerceAtLeast(1)).forEach { it.delete() }
         return zip
     }
@@ -220,7 +222,31 @@ object ServerFiles {
         return if (names.isEmpty()) emptyList() else names.split(',').map { it.trim() }.filter { it.isNotEmpty() }
     }
 
+    /** Lines the launcher's own RCON connections cause; they would fill the console every few seconds. */
+    private val RCON_NOISE = Regex("""Thread RCON Client /127\.0\.0\.1 (started|shutting down)""")
+    fun isNoise(line: String) = RCON_NOISE.containsMatchIn(line)
+
     /** True when the console line says the server finished starting. */
     fun isReady(line: String) = line.contains("]: Done (") && line.contains("For help, type")
 
+}
+
+/** Reads the lines added to a growing log since the last call; a half-written last line waits for the rest. */
+class LineTail(private val file: File) {
+    private var offset = 0L
+
+    fun next(): List<String> {
+        if (!file.isFile) return emptyList()
+        java.io.RandomAccessFile(file, "r").use { raf ->
+            val n = (raf.length() - offset).coerceAtMost(1L shl 20).toInt()
+            if (n <= 0) return emptyList()
+            raf.seek(offset)
+            val bytes = ByteArray(n); raf.readFully(bytes)
+            val end = bytes.lastIndexOf('\n'.code.toByte())
+            // A line longer than the buffer is taken in pieces instead of waiting forever.
+            val used = if (end >= 0) end + 1 else if (n == 1 shl 20) n else return emptyList()
+            offset += used
+            return String(bytes, 0, used, Charsets.UTF_8).lines().filter { it.isNotBlank() }
+        }
+    }
 }

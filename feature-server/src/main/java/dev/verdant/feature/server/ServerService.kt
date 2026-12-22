@@ -18,7 +18,6 @@ import dev.verdant.engine.jvm.JvmJobSpec
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
-import java.io.RandomAccessFile
 import java.net.DatagramPacket
 import java.net.Inet4Address
 import java.net.InetAddress
@@ -40,7 +39,8 @@ data class ServerRun(
 /**
  * The Minecraft server, in its own `:server` process (a JVM can't be unloaded, so the process
  * ends with the server). Foreground with a notification while it runs; the notification's Stop
- * asks the server to save and stop through RCON, and ends the process if it doesn't within 30 s.
+ * asks the server to save and stop through RCON. It is only ended by force when it never answers
+ * (30 s) or is still saving after 3 minutes, so a big world isn't cut off mid-save.
  * Also sends the LAN announcement once the server is ready, so it shows in friends' Multiplayer list.
  */
 class ServerService : Service() {
@@ -88,20 +88,8 @@ class ServerService : Service() {
 
     /** Follows the log until the server is ready, then announces it on the LAN every 1.5 s. */
     private fun watch(r: ServerRun) {
-        val log = File(r.job.logFile)
-        var offset = 0L
-        var ready = false
-        while (!ready) {
-            Thread.sleep(500)
-            if (!log.isFile) continue
-            RandomAccessFile(log, "r").use { raf ->
-                if (raf.length() > offset) {
-                    raf.seek(offset)
-                    val bytes = ByteArray((raf.length() - offset).toInt()); raf.readFully(bytes); offset += bytes.size
-                    if (String(bytes, Charsets.UTF_8).lines().any(ServerFiles::isReady)) ready = true
-                }
-            }
-        }
+        val tail = LineTail(File(r.job.logFile))
+        do Thread.sleep(500) while (tail.next().none(ServerFiles::isReady))
         runCatching { getSystemService(NotificationManager::class.java).notify(NOTIFICATION, notification(r, ready = true)) }
         val payload = ServerFiles.lanAnnouncement(r.motd, r.port).toByteArray()
         val group = InetAddress.getByName(LAN_GROUP)
@@ -117,11 +105,20 @@ class ServerService : Service() {
     }
 
     private fun stopGracefully(r: ServerRun) {
-        runCatching { Rcon("127.0.0.1", r.port + ServerFiles.RCON_OFFSET, r.rconPassword).use { it.connect(); it.command("stop") } }
+        if (stopping) return
+        stopping = true
         val result = File(r.job.resultFile)
-        repeat(60) { if (result.isFile) return; Thread.sleep(500) }
-        Log.w(TAG, "The server didn't stop within 30 s; ending its process")
-        runCatching { File(r.job.logFile).appendText("[Verdant] The server didn't stop within 30 seconds; its process was ended.\n") }
+        // RCON only answers once the server is up, so Stop during start-up keeps trying for a while.
+        var asked = false
+        for (i in 0 until 30) {
+            if (result.isFile) return
+            asked = runCatching { Rcon("127.0.0.1", r.port + ServerFiles.RCON_OFFSET, r.rconPassword).use { it.connect(); it.command("stop") } }.isSuccess
+            if (asked) break
+            Thread.sleep(1000)
+        }
+        if (asked) repeat(360) { if (result.isFile) return; Thread.sleep(500) }
+        Log.w(TAG, "The server didn't stop; ending its process")
+        runCatching { File(r.job.logFile).appendText("[Verdant] The server didn't stop by itself; its process was ended.\n") }
         Process.killProcess(Process.myPid())
     }
 
@@ -135,5 +132,6 @@ class ServerService : Service() {
         private const val NOTIFICATION = 7
         private const val TAG = "ServerService"
         @Volatile private var run: ServerRun? = null
+        @Volatile private var stopping = false
     }
 }

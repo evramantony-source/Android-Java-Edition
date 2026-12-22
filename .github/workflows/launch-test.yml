@@ -291,7 +291,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scenario: [precheck, backup, updates, shortcuts, studio, sync, server]
+        scenario: [precheck, backup, updates, shortcuts, studio, sync, server, server-fabric, server-forge, server-neoforge]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -351,7 +351,7 @@ jobs:
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           # The server row downloads the server, starts it and joins it with the game: give it longer.
-          script: scripts/ci/emulator-run.sh "$(ls apk/*.apk | head -1)" out ${{ matrix.scenario == 'server' && 40 || 20 }} ${{ matrix.scenario }}
+          script: scripts/ci/emulator-run.sh "$(ls apk/*.apk | head -1)" out ${{ startsWith(matrix.scenario, 'server') && 40 || 20 }} ${{ matrix.scenario }}
       - name: Upload artifacts
         if: always()
         uses: actions/upload-artifact@v4

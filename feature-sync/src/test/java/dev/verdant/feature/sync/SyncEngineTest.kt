@@ -126,7 +126,6 @@ class SyncEngineTest {
         for (k in 1..4) {
             a.writeWorld(inst, "W", "v$k")
             a.engine.backup(inst, global, false, keep = 2)
-            Thread.sleep(1100) // snapshot names have one-second resolution
         }
         assertEquals(2, a.engine.snapshots(inst.id).size)
         // B's snapshots are never pruned by A.
@@ -175,6 +174,22 @@ class SyncEngineTest {
         val after = b.repo.get(bi.id)!!
         assertEquals(3000, after.settings.ramMb)
         assertEquals("mine", after.settings.renderer)
+    }
+
+    /** Two backups within one second must be two snapshots (the second once replaced the first). */
+    @Test
+    fun backupsInTheSameSecondDoNotOverwriteEachOther() = runTest {
+        val folder = shared()
+        val a = Device("A", folder)
+        val inst = a.repo.create("P", "1.20.1")
+        for (k in 1..5) { a.writeWorld(inst, "W", "v$k"); a.engine.backup(inst, global, false, keep = 10) }
+        val snaps = a.engine.snapshots(inst.id)
+        assertEquals(5, snaps.size)
+        assertEquals(5, snaps.map { it.worlds.getValue("W").hash }.toSet().size)
+        assertEquals(5, File(folder, "instances/${inst.id}").listFiles().orEmpty().count { it.name.endsWith(".zip") })
+        for (k in 1..3) assertTrue(a.engine.backupLauncherSettings("""{"n":$k}""", keep = 10))
+        assertEquals(3, File(folder, "launcher").listFiles().orEmpty().size)
+        assertEquals("""{"n":3}""", a.engine.latestLauncherSettings()!!.third)
     }
 
     @Test

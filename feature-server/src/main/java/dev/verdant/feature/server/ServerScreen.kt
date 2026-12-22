@@ -251,8 +251,10 @@ private fun SettingsCard(vm: ServerViewModel, s: ServerSettings, instance: Insta
             }
             OutlinedTextField(s.motd, { t -> vm.update { it.copy(motd = t.take(59)) } }, Modifier.fillMaxWidth(), enabled = enabled, singleLine = true,
                 label = { Text(stringResource(R.string.sv_motd)) }, placeholder = { Text(instance.name) })
-            OutlinedTextField(s.port.toString(), { t -> t.toIntOrNull()?.takeIf { it in 1024..65525 }?.let { p -> vm.update { it.copy(port = p) } } },
-                Modifier.fillMaxWidth(), enabled = enabled, singleLine = true, label = { Text(stringResource(R.string.sv_port)) },
+            // Typed text is kept as it is; only a valid port is saved.
+            var port by remember(instance.id) { mutableStateOf(s.port.toString()) }
+            OutlinedTextField(port, { t -> port = t.filter(Char::isDigit).take(5); port.toIntOrNull()?.takeIf { it in 1024..65525 }?.let { p -> vm.update { it.copy(port = p) } } },
+                Modifier.fillMaxWidth(), enabled = enabled, singleLine = true, isError = port.toIntOrNull() !in 1024..65525, label = { Text(stringResource(R.string.sv_port)) },
                 keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number))
             val mods = remember(instance.id, enabled) { vm.manager.mods(instance) }
             if (mods.isNotEmpty()) {

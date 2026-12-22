@@ -125,7 +125,10 @@ class CiActivity : ComponentActivity() {
                 "shortcuts" -> shortcuts()
                 "studio" -> studio()
                 "sync" -> syncTest()
-                "server" -> serverTest()
+                "server" -> serverTest(scenario, e2eVersion(), LoaderType.VANILLA)
+                "server-fabric" -> serverTest(scenario, e2eVersion(), LoaderType.FABRIC)
+                "server-forge" -> serverTest(scenario, e2eVersion(), LoaderType.FORGE)
+                "server-neoforge" -> serverTest(scenario, "1.21.1", LoaderType.NEOFORGE)
                 else -> result(scenario, false, "unknown scenario")
             }
         }
@@ -414,13 +417,22 @@ class CiActivity : ComponentActivity() {
         /**
          * Starts Mojang's vanilla server for the e2e version in the `:server` process, checks the
          * console (RCON) and the LAN announcement, joins it with the game client, then stops it.
+         * The loader rows start that loader's official server instead and skip the client.
          */
-        suspend fun serverTest() {
+        suspend fun serverTest(name: String, version: String, loader: LoaderType) {
             val acc = account()
-            val inst = instance("ci-server", e2eVersion()).let { i -> a.instances.update(i.id) { it.copy(settings = it.settings.copy(ramMb = 1280)) } ?: i }
+            val inst = instance("ci-$name", version, loader).let { i -> a.instances.update(i.id) { it.copy(settings = it.settings.copy(ramMb = 1280)) } ?: i }
             log("GAMEDIR ${gameDir(inst).absolutePath}")
             val m = a.server
             m.save(inst.id, dev.verdant.feature.server.ServerSettings(eulaAccepted = true, onlineMode = false, ramMb = 768, viewDistance = 4, maxPlayers = 3, motd = "Verdant CI"))
+            if (loader == LoaderType.FABRIC) {
+                val mods = File(gameDir(inst), "mods").apply { mkdirs() }
+                for ((id, env) in listOf("ci_both" to "*", "ci_client" to "client"))
+                    java.util.zip.ZipOutputStream(File(mods, "$id.jar").outputStream()).use { z ->
+                        z.putNextEntry(java.util.zip.ZipEntry("fabric.mod.json"))
+                        z.write("""{"schemaVersion":1,"id":"$id","version":"1.0.0","name":"$id","environment":"$env"}""".toByteArray()); z.closeEntry()
+                    }
+            }
             var shown = 0
             val printer = scope.launch {
                 m.state.collect { s -> s.console.drop(shown.coerceAtMost(s.console.size)).forEach { log("SERVER $it") }; shown = s.console.size }
@@ -457,6 +469,24 @@ class CiActivity : ComponentActivity() {
             // Multicast inside one emulator isn't guaranteed; reported, not required.
             result("server-lan-announce", true, if (announce != null && !announce.startsWith("error")) "received: $announce" else "not received on the emulator (${announce ?: "timeout"}); check on a real network")
 
+            if (loader == LoaderType.FABRIC) {
+                val lines = m.state.value.console
+                check("server-mods", lines.any { it.contains("- ci_both 1.0.0") } && lines.none { it.contains("- ci_client") }, "the shared mod is loaded, the client-only one isn't")
+            }
+            if (loader == LoaderType.VANILLA) serverJoin(inst, acc)
+
+            m.stop()
+            // Loader servers can take longer to shut down.
+            val stopped = withTimeoutOrNull(180_000) { m.state.first { !it.active } }
+            check("server-stopped", stopped?.status == dev.verdant.feature.server.ServerStatus.STOPPED, "status ${stopped?.status} ${stopped?.error ?: ""}")
+            check("server-world-saved", File(m.serverDir(inst.id), "world/level.dat").isFile, "world/level.dat written")
+            printer.cancel()
+            lan.cancel()
+            result(name, true, "all checks passed")
+        }
+
+        suspend fun serverJoin(inst: Instance, acc: String) {
+            val m = a.server
             // A client joins: Quick Play straight into the server.
             var last = ""
             val watch = scope.launch {
@@ -482,13 +512,6 @@ class CiActivity : ComponentActivity() {
             m.command("kick CITest")
             kotlinx.coroutines.delay(3000)
             a.launcher.stopGame()
-
-            m.stop()
-            val stopped = withTimeoutOrNull(90_000) { m.state.first { !it.active } }
-            check("server-stopped", stopped?.status == dev.verdant.feature.server.ServerStatus.STOPPED, "status ${stopped?.status} ${stopped?.error ?: ""}")
-            check("server-world-saved", File(m.serverDir(inst.id), "world/level.dat").isFile, "world/level.dat written")
-            printer.cancel()
-            result("server", true, "all checks passed")
         }
 
         // --------------------------------------------------------------- Q5 backup & sync (D-119)
