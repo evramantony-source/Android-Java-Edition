@@ -160,7 +160,43 @@ Each row prints that build, and the "Tested loader builds" job lists all of them
 checks that an instance with Quilt 0.24.0 on the newest release is stopped before launch and updated
 by one tap; the `crash` row reads the crash screen at normal and large font size.
 
-Results: added after the first full run of these rows.
+**Results, 2026-12-24** (runs 51639392140 and 51641025413, emulator only):
+
+| Loader | Minecraft | Build | Result |
+|---|---|---|---|
+| Fabric | 1.20.1 | 0.14.22 | ✅ title screen |
+| Fabric | 1.20.1 | 0.20.1 | ✅ title screen |
+| Fabric | 1.21.1 | 0.20.1 | ✅ title screen |
+| Fabric | 1.21.11 | 0.20.1 | ✅ title screen |
+| Fabric | 26.1.2 | 0.20.1 | ✅ title screen |
+| Fabric | 26.4.1 | 0.20.1 | ⚠️ loader and game start, then the emulator GPU limit |
+| Forge | 1.12.2 | 1.12.2-14.23.5.2864 | ✅ title screen |
+| Forge | 1.20.1 | 1.20.1-47.1.39 | ✅ title screen |
+| Forge | 1.20.1 | 1.20.1-47.4.32 | ✅ title screen |
+| Forge | 1.21.11 | 1.21.11-61.2.6 | ✅ title screen |
+| Forge | 26.1.2 | 26.1.2-64.1.8 | ✅ title screen |
+| Forge | 26.4.1 | 26.4.1-68.0.2 | ⚠️ loader and game start, then the emulator GPU limit |
+| Legacy Fabric | 1.12.2 | 0.20.1 | ✅ title screen |
+| Legacy Fabric | 1.13.2 | 0.20.1 | ✅ title screen |
+| NeoForge | 1.21.1 | 21.1.268 | ✅ title screen |
+| NeoForge | 1.21.11 | 21.11.48 | ✅ title screen |
+| NeoForge | 26.1.2 | 26.1.2.130 | ✅ title screen |
+| NeoForge | 26.4.1 | 26.4.1.5-beta | ⚠️ loader and game start, then the emulator GPU limit |
+| OptiFine | 1.20.1 | HD_U_I6 | ✅ title screen |
+| OptiFine | 1.21.11 | HD_U_J9 | ✅ title screen |
+| OptiFine | 26.3 | HD_U_K3 | ⚠️ loader and game start, then the emulator GPU limit |
+| Quilt | 1.20.1 | 0.30.2 | ✅ title screen |
+| Quilt | 1.21.1 | 0.29.1 | ✅ title screen |
+| Quilt | 1.21.1 | 0.30.2 | ✅ title screen |
+| Quilt | 1.21.11 | 0.30.2 | ✅ title screen |
+| Quilt | 26.1.2 | 0.30.2 | ✅ title screen |
+| Quilt | 26.4.1 | 0.30.2 | ⚠️ loader and game start, then the emulator GPU limit |
+| Quilt | 26.4.1 | 0.31.0-beta.9 | ⚠️ loader and game start, then the emulator GPU limit |
+
+⚠️ rows are not a pass: the emulator lacks `GL_EXT_texture_buffer`, so the title screen on Minecraft
+26.2 and newer still has to be seen on a phone. Both Quilt builds asked for on 26.4.1 (0.30.2 and
+0.31.0-beta.9) got equally far. The crash screen was read and looked at on a 320 dp wide screen at
+font size 1.0 and 1.6.
 
 ### Real devices (Firebase Test Lab)
 

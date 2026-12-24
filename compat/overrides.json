@@ -66,7 +66,36 @@
       ]
     }
   ],
-  "testedLoaders": [],
+  "testedLoaders": [
+    {"loader": "fabric", "mc": "1.20.1", "version": "0.14.22", "result": "pass", "source": "launch test run 51641025413, 2026-12-24"},
+    {"loader": "fabric", "mc": "1.20.1", "version": "0.20.1", "result": "pass", "source": "launch test run 51641025413, 2026-12-24"},
+    {"loader": "fabric", "mc": "1.21.1", "version": "0.20.1", "result": "pass", "source": "launch test run 51639392140, 2026-12-24"},
+    {"loader": "fabric", "mc": "1.21.11", "version": "0.20.1", "result": "pass", "source": "launch test run 51639392140, 2026-12-24"},
+    {"loader": "fabric", "mc": "26.1.2", "version": "0.20.1", "result": "pass", "source": "launch test run 51639392140, 2026-12-24"},
+    {"loader": "fabric", "mc": "26.4.1", "version": "0.20.1", "result": "started", "source": "launch test run 51641025413, 2026-12-24"},
+    {"loader": "forge", "mc": "1.12.2", "version": "1.12.2-14.23.5.2864", "result": "pass", "source": "launch test run 51639392140, 2026-12-24"},
+    {"loader": "forge", "mc": "1.20.1", "version": "1.20.1-47.1.39", "result": "pass", "source": "launch test run 51641025413, 2026-12-24"},
+    {"loader": "forge", "mc": "1.20.1", "version": "1.20.1-47.4.32", "result": "pass", "source": "launch test run 51641025413, 2026-12-24"},
+    {"loader": "forge", "mc": "1.21.11", "version": "1.21.11-61.2.6", "result": "pass", "source": "launch test run 51639392140, 2026-12-24"},
+    {"loader": "forge", "mc": "26.1.2", "version": "26.1.2-64.1.8", "result": "pass", "source": "launch test run 51639392140, 2026-12-24"},
+    {"loader": "forge", "mc": "26.4.1", "version": "26.4.1-68.0.2", "result": "started", "source": "launch test run 51641025413, 2026-12-24"},
+    {"loader": "legacy_fabric", "mc": "1.12.2", "version": "0.20.1", "result": "pass", "source": "launch test run 51639392140, 2026-12-24"},
+    {"loader": "legacy_fabric", "mc": "1.13.2", "version": "0.20.1", "result": "pass", "source": "launch test run 51641025413, 2026-12-24"},
+    {"loader": "neoforge", "mc": "1.21.1", "version": "21.1.268", "result": "pass", "source": "launch test run 51641025413, 2026-12-24"},
+    {"loader": "neoforge", "mc": "1.21.11", "version": "21.11.48", "result": "pass", "source": "launch test run 51639392140, 2026-12-24"},
+    {"loader": "neoforge", "mc": "26.1.2", "version": "26.1.2.130", "result": "pass", "source": "launch test run 51639392140, 2026-12-24"},
+    {"loader": "neoforge", "mc": "26.4.1", "version": "26.4.1.5-beta", "result": "started", "source": "launch test run 51641025413, 2026-12-24"},
+    {"loader": "optifine", "mc": "1.20.1", "version": "HD_U_I6", "result": "pass", "source": "launch test run 51639392140, 2026-12-24"},
+    {"loader": "optifine", "mc": "1.21.11", "version": "HD_U_J9", "result": "pass", "source": "launch test run 51639392140, 2026-12-24"},
+    {"loader": "optifine", "mc": "26.3", "version": "HD_U_K3", "result": "started", "source": "launch test run 51641025413, 2026-12-24"},
+    {"loader": "quilt", "mc": "1.20.1", "version": "0.30.2", "result": "pass", "source": "launch test run 51639392140, 2026-12-24"},
+    {"loader": "quilt", "mc": "1.21.1", "version": "0.29.1", "result": "pass", "source": "launch test run 51641025413, 2026-12-24"},
+    {"loader": "quilt", "mc": "1.21.1", "version": "0.30.2", "result": "pass", "source": "launch test run 51639392140, 2026-12-24"},
+    {"loader": "quilt", "mc": "1.21.11", "version": "0.30.2", "result": "pass", "source": "launch test run 51639392140, 2026-12-24"},
+    {"loader": "quilt", "mc": "26.1.2", "version": "0.30.2", "result": "pass", "source": "launch test run 51639392140, 2026-12-24"},
+    {"loader": "quilt", "mc": "26.4.1", "version": "0.30.2", "result": "started", "source": "launch test run 51641025413, 2026-12-24"},
+    {"loader": "quilt", "mc": "26.4.1", "version": "0.31.0-beta.9", "result": "started", "source": "launch test run 51639392140, 2026-12-24"}
+  ],
   "androidMods": [
     {
       "name": "Physics Mod",

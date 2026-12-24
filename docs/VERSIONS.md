@@ -16,6 +16,8 @@ Those rows show "retest" or "passed on retest".
   every beta and alpha, and the Classic, Indev, Infdev and pre-Classic versions in Mojang's list.
 - **26.2, 26.3 and 26.4** start, load and reach the renderer. Then they stop because the emulator's
   GPU lacks features these versions need. They need a real phone to confirm.
+- **Which loader version was tested:** the exact builds are in [TEST_REPORT.md](TEST_REPORT.md), "Loader
+  builds". Quilt on 26.4.1 needs 0.30.0 or newer; the launcher picks 0.30.2.
 - **Mod loaders: 21 of 22 rows reach the title screen**: Fabric, Quilt, Forge (1.7.10 to 1.21.11),
   NeoForge (1.21.1, 1.21.11), OptiFine and Legacy Fabric. Fabric 26.4 stops at the same GPU limit.
 - A resource pack turned on and a world opened from a seed were also tested (feature rows).
