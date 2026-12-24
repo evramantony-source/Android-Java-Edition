@@ -443,6 +443,7 @@ class CiActivity : ComponentActivity() {
          */
         suspend fun crashScreen() {
             account()
+            a.settings.update { it.copy(firstRunDone = true) } // a fresh emulator would show the welcome page instead
             val inst = instance("ci-crash", a.catalog.load().latestRelease, LoaderType.QUILT, "0.24.0")
             val logs = File(gameDir(inst), "logs").apply { mkdirs() }
             val start = "[19:42:05] [main/INFO]: Loading Minecraft ${inst.mcVersion} with Quilt Loader 0.24.0\n[19:42:05] [main/INFO]: Mappings not present!\n"
