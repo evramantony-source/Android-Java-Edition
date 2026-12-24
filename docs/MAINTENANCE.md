@@ -149,6 +149,8 @@ into the APK.
   "rules": [ ...rules... ],
   "javaSources": [ ...where to download Java... ],
   "vulkan": { ...what Minecraft's Vulkan renderer needs... },
+  "loaderRules": [ ...mod loader builds known not to work... ],
+  "testedLoaders": [ ...mod loader builds a launch test started... ],
   "androidMods": [ ...mods known to fail on Android... ]
 }
 ```
@@ -344,6 +346,35 @@ releases and whether GitHub publishes a checksum for it.
 specification). The **Graphics compatibility** screen checks the phone against this list, and
 **Auto** uses Vulkan only when everything is present. If Mojang announces a new requirement, add its
 name here. docs/VULKAN.md has more.
+
+### `loaderRules` and `testedLoaders`: which mod loader build the app picks
+
+The app picks the **newest finished build that works** with the chosen Minecraft version, and a beta
+only when no finished build does. `loaderRules` says what doesn't work. The app stops a launch with
+such a build and offers **Update loader**.
+
+| Field | Meaning |
+|---|---|
+| `loader` | `fabric`, `quilt`, `forge`, `neoforge`, `optifine` or `legacy_fabric` |
+| `mcFrom`, `mcTo` | Minecraft versions the rule covers, both included; leave out for no limit. Compared by number, so a pre-release counts as its release |
+| `min` | oldest build that works there |
+| `broken` | builds that don't work, e.g. `["0.30.2"]` |
+| `outdated` | builds that work but shouldn't be kept; the instance page offers the update and launches aren't stopped |
+| `unsupported` | `true`: no build works yet. The app says "not supported yet" and suggests Fabric |
+| `reason` | one plain sentence shown to the player |
+| `sources` | where this was seen |
+
+`testedLoaders` lists builds that passed a launch test. A build is called **recommended** only when
+this list has exactly that loader, Minecraft version and build with `"result": "pass"` (title screen
+reached). `"started"` means the test emulator's GPU stopped it at the renderer; the app then says
+"latest", and "latest · untested" for a build not in the list.
+
+**To update the list after a run:** open the **Launch test** run → **Summary** → "Tested loader
+builds" shows the results. Download the **tested-loaders** artifact; it holds `overrides.json` with
+the results added. Copy it over `compat/overrides.json` on `main`.
+
+**To test one build:** run **Launch test** with `versions` set to `loader:minecraft:build`, e.g.
+`quilt:26.4.1:0.30.2`. Without the build (`quilt:26.4.1`) it uses the one the app picks.
 
 ### `androidMods`: mods known to fail on Android
 

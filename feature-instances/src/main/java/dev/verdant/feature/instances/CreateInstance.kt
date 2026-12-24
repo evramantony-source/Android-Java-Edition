@@ -46,6 +46,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.verdant.core.install.GameInstaller
 import dev.verdant.core.install.VersionCatalog
 import dev.verdant.core.install.loader.LoaderVersion
+import dev.verdant.core.install.loader.TestResult
 import dev.verdant.core.model.LoaderType
 import dev.verdant.core.repo.InstanceRepository
 import dev.verdant.ui.components.ChoiceRow
@@ -149,7 +150,7 @@ class CreateInstanceViewModel @Inject constructor(
     fun setLoader(l: LoaderType) { _ui.update { it.copy(loader = l) }; loadLoaders() }
     fun setLoaderVersion(v: String) = _ui.update { it.copy(loaderVersion = v) }
 
-    /** Loader builds for the chosen game version; the recommended one is preselected. */
+    /** Loader builds for the chosen game version; the launcher's pick is preselected (none when no build works). */
     private fun loadLoaders() {
         loaderJob?.cancel()
         val u = _ui.value
@@ -158,7 +159,7 @@ class CreateInstanceViewModel @Inject constructor(
         loaderJob = viewModelScope.launch {
             try {
                 val list = installer.loaderVersions(u.loader, u.version)
-                _ui.update { it.copy(loadingLoaders = false, loaderVersions = list, loaderVersion = (list.firstOrNull { v -> v.recommended } ?: list.firstOrNull())?.version) }
+                _ui.update { it.copy(loadingLoaders = false, loaderVersions = list, loaderVersion = list.firstOrNull { v -> v.suggested }?.version) }
             } catch (e: CancellationException) { throw e } catch (e: Exception) {
                 _ui.update { it.copy(loadingLoaders = false, loaderError = e.message ?: e.toString()) }
             }
@@ -252,13 +253,17 @@ fun CreateInstanceSheet(onDismiss: () -> Unit, onCreated: (String) -> Unit, vers
                     }
                     ui.loaderError != null -> ErrorCard(ui.loaderError!!, stringResource(R.string.versions_offline_fix)) { TextButton(onClick = { vm.setLoader(ui.loader) }) { Text(stringResource(R.string.retry)) } }
                     ui.loaderVersions.isEmpty() -> Text(stringResource(R.string.loader_unsupported, ui.loader.display, ui.version), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                    ui.loaderVersions.none { it.suggested } -> ErrorCard(
+                        stringResource(R.string.loader_not_yet, ui.loader.display, ui.version),
+                        ui.loaderVersions.firstNotNullOfOrNull { it.problem },
+                    ) { if (ui.loader != LoaderType.FABRIC) TextButton(onClick = { vm.setLoader(LoaderType.FABRIC) }) { Text(stringResource(R.string.use_fabric_instead)) } }
                     else -> VerdantCard(Modifier.fillMaxWidth()) {
-                        val rec = stringResource(R.string.recommended)
-                        val beta = stringResource(R.string.beta)
-                        ChoiceRow(stringResource(R.string.loader_version, ui.loader.display), ui.loaderVersion ?: "", ui.loaderVersions.take(300).map { v ->
-                            v.version to listOfNotNull(v.display, rec.takeIf { v.recommended }, beta.takeIf { !v.stable }).joinToString(" · ")
-                        }, vm::setLoaderVersion)
+                        val labels = loaderLabels()
+                        ChoiceRow(stringResource(R.string.loader_version, ui.loader.display), ui.loaderVersion ?: "", ui.loaderVersions.take(300).map { v -> v.version to labels.of(v) }, vm::setLoaderVersion)
                     }
+                }
+                ui.loaderVersions.firstOrNull { it.version == ui.loaderVersion }?.problem?.let {
+                    Text(stringResource(R.string.loader_wont_work, "${ui.loader.display} ${ui.loaderVersions.first { it.version == ui.loaderVersion }.display}", ui.version) + " " + it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 }
             }
             if (ui.offersFabricApi && ui.catalog != null) VerdantCard(Modifier.fillMaxWidth()) {
@@ -278,3 +283,29 @@ fun CreateInstanceSheet(onDismiss: () -> Unit, onCreated: (String) -> Unit, vers
 
 /** Loaders offered when creating an instance. */
 val CREATE_LOADERS = listOf(LoaderType.VANILLA, LoaderType.FABRIC, LoaderType.QUILT, LoaderType.FORGE, LoaderType.NEOFORGE, LoaderType.OPTIFINE, LoaderType.LEGACY_FABRIC)
+
+/** The words after a loader build's number. */
+internal class LoaderLabels(private val recommended: String, private val latest: String, private val untested: String, private val tested: String, private val beta: String, private val broken: String) {
+    /**
+     * "recommended" only for the launcher's pick when a launch test of exactly this build reached
+     * the title screen; "latest" when the pick was only seen starting; "untested" when it was never tested.
+     */
+    fun of(v: LoaderVersion): String = listOfNotNull(
+        v.display,
+        beta.takeIf { v.beta },
+        when {
+            v.problem != null -> broken
+            v.suggested && v.tested == TestResult.PASSED -> recommended
+            v.suggested -> latest
+            v.tested == TestResult.PASSED -> tested
+            else -> null
+        },
+        untested.takeIf { v.suggested && v.tested == TestResult.NONE && v.problem == null },
+    ).joinToString(" · ")
+}
+
+@Composable
+internal fun loaderLabels() = LoaderLabels(
+    stringResource(R.string.recommended), stringResource(R.string.loader_latest), stringResource(R.string.loader_untested),
+    stringResource(R.string.loader_tested), stringResource(R.string.beta), stringResource(R.string.loader_broken),
+)

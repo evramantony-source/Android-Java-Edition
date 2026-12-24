@@ -30,7 +30,12 @@ class CompatStore(private val cacheFile: File, private val bundled: () -> InputS
         val builtIn by lazy { runCatching { bundled()?.use { CompatJson.parse(it.reader().readText()) } }.getOrNull() }
         val file = cached?.let { (text, parsed) ->
             // A downloaded copy older than a section the app knows (no key at all) leaves that section to the built-in copy.
-            if (!text.contains("\"androidMods\"")) parsed.copy(androidMods = builtIn?.androidMods.orEmpty()) else parsed
+            fun lacks(key: String) = !text.contains("\"$key\"")
+            var f = parsed
+            if (lacks("androidMods")) f = f.copy(androidMods = builtIn?.androidMods.orEmpty())
+            if (lacks("loaderRules")) f = f.copy(loaderRules = builtIn?.loaderRules.orEmpty())
+            if (lacks("testedLoaders")) f = f.copy(testedLoaders = builtIn?.testedLoaders.orEmpty())
+            f
         } ?: builtIn ?: CompatFile()
         memo = stamp to file
         return file

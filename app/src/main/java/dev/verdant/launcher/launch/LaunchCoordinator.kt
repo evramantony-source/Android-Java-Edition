@@ -125,6 +125,14 @@ class LaunchCoordinator @Inject constructor(
                 }
                 LaunchFix.DisableShaders -> ShaderSwitch.off(instances.gameDirFor(inst, settings.current().game))
                 LaunchFix.Repair -> verifyNext = true
+                is LaunchFix.UpdateLoader -> {
+                    _state.value = LaunchState.Working(instanceId, "Updating ${inst.loader.display}", null)
+                    val target = fix.version ?: runCatching { gameInstaller.loaderVersions(inst.loader, inst.mcVersion).firstOrNull { it.suggested }?.version }.getOrNull()
+                    _state.value = LaunchState.Idle
+                    if (target == null) return@launch fail(instanceId, "No ${inst.loader.display} version that works with Minecraft ${inst.mcVersion} was found.", "Check the internet connection, or pick a version in the instance settings.")
+                    // versionId = the plain game version: the loader is installed again on the next launch.
+                    instances.update(instanceId) { it.copy(loaderVersion = target, versionId = it.mcVersion) }
+                }
                 is LaunchFix.EnableMods, is LaunchFix.InstallMod, is LaunchFix.ReplaceMod -> {
                     _state.value = LaunchState.Working(instanceId, if (fix is LaunchFix.EnableMods) "Turning mods on" else "Installing ${(fix as? LaunchFix.InstallMod)?.name ?: (fix as LaunchFix.ReplaceMod).name}", null)
                     val r = runCatching { modFixer.apply(instances.gameDirFor(inst, settings.current().game), inst.mcVersion, inst.loader, fix) }
@@ -281,6 +289,11 @@ class LaunchCoordinator @Inject constructor(
             val meta = dev.verdant.core.repo.ModMetadata.read(f)
             ModJar(f.name, meta?.id, meta?.loader, f.lastModified())
         }
+        val loaderProblem = inst.loaderVersion?.let { v -> runCatching { gameInstaller.loaderProblem(inst.loader, inst.mcVersion, v) }.getOrNull() }?.takeIf { it.blocks }
+        // Only looked up when there is something to update; offline the rule's oldest working build is offered.
+        val loaderUpdate = if (loaderProblem == null || loaderProblem.unsupported) null else kotlinx.coroutines.withTimeoutOrNull(8_000) {
+            runCatching { gameInstaller.loaderVersions(inst.loader, inst.mcVersion).firstOrNull { it.suggested } }.getOrNull()?.let { it.version to it.display }
+        }
         CheckInput(
             mcVersion = inst.mcVersion,
             loader = inst.loader,
@@ -296,6 +309,9 @@ class LaunchCoordinator @Inject constructor(
             bestRenderer = recommended.firstOrNull()?.let { it.id to it.name },
             mods = mods,
             powerSaveMode = (context.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isPowerSaveMode,
+            loaderVersion = inst.loaderVersion,
+            loaderProblem = loaderProblem,
+            loaderUpdate = loaderUpdate,
         )
     }
 

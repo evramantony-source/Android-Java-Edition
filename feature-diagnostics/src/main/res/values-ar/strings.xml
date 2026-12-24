@@ -40,4 +40,7 @@
     <string name="crash_causes">السبب المرجّح</string>
     <string name="crash_no_cause">لم يطابق أي سبب معروف هذا الانهيار. شارك السجل مع مؤلف التعديل أو الحزمة.</string>
     <string name="crash_fix_applied">تم الإصلاح. جارٍ تشغيل اللعبة مجددًا…</string>
+    <string name="fix_update_loader">تحديث المُحمِّل</string>
+    <string name="fix_update_loader_to">تحديث المُحمِّل إلى %1$s</string>
+    <string name="crash_error">الخطأ</string>
 </resources>

@@ -58,6 +58,8 @@ data class InstanceUi(
     val runtimes: List<RuntimeInfo> = emptyList(),
     val renderers: List<RendererInfo> = emptyList(),
     val recommended: Set<String> = emptySet(),
+    /** A newer loader build than the instance's, when there is one. */
+    val loaderOffer: LoaderOffer? = null,
     val drivers: List<dev.verdant.engine.api.DriverChoice> = emptyList(),
     val releases: List<String> = emptyList(),
     val loaderVersions: List<dev.verdant.core.install.loader.LoaderVersion> = emptyList(),
@@ -87,6 +89,9 @@ data class ItemMeta(val title: String, val version: String?, val icon: ByteArray
     override fun equals(other: Any?) = other is ItemMeta && other.title == title && other.version == version && other.iconUrl == iconUrl && (other.icon?.size == icon?.size)
     override fun hashCode() = title.hashCode() * 31 + (version?.hashCode() ?: 0)
 }
+
+/** "Update loader": the build to change to, and what's known against the current one. */
+data class LoaderOffer(val version: String, val display: String, val problem: dev.verdant.core.install.loader.LoaderProblem?)
 
 @HiltViewModel
 class InstanceViewModel @Inject constructor(
@@ -155,6 +160,16 @@ class InstanceViewModel @Inject constructor(
     init {
         refreshAll()
         refreshLayouts()
+        // A build that doesn't work (or was picked by mistake) shows on the instance page straight away.
+        viewModelScope.launch {
+            val inst = instance.value ?: return@launch
+            val v = inst.loaderVersion ?: return@launch
+            if (withContext(Dispatchers.IO) { runCatching { gameInstaller.loaderProblem(inst.loader, inst.mcVersion, v) }.getOrNull() } == null) return@launch
+            // Offline there is nothing to offer here; the check before launch still stops a build that can't work.
+            val list = try { gameInstaller.loaderVersions(inst.loader, inst.mcVersion) } catch (e: CancellationException) { throw e } catch (_: Exception) { return@launch }
+            _ui.update { it.copy(loaderVersions = list) }
+            refreshLoaderOffer()
+        }
         viewModelScope.launch {
             val mc = instance.value?.mcVersion ?: return@launch
             val (all, rec) = withContext(Dispatchers.IO) { rendererCatalog.renderers() to rendererCatalog.recommendedRenderers(mc) }
@@ -383,28 +398,45 @@ class InstanceViewModel @Inject constructor(
     /** Vanilla only: points the instance at another Minecraft version (files download on next Play). */
     /**
      * Changes the game version. A modded instance also needs a loader build for the new version:
-     * the current one is kept when it supports it (Fabric-like loaders), else the recommended one.
+     * the current one is kept when it supports it (Fabric-like loaders), else the launcher's pick.
      * The loader is installed again on the next Play.
      */
     fun changeVersion(mc: String) = io {
         val inst = instance.value ?: return@io
         if (inst.loader == LoaderType.VANILLA) { repo.update(id) { it.copy(mcVersion = mc, versionId = mc) }; return@io }
         val list = gameInstaller.loaderVersions(inst.loader, mc)
-        val keep = list.firstOrNull { it.version == inst.loaderVersion } ?: list.firstOrNull { it.recommended } ?: list.firstOrNull()
-            ?: error("${inst.loader.display} isn't available for Minecraft $mc.")
+        val keep = list.firstOrNull { it.version == inst.loaderVersion && it.problem == null } ?: list.firstOrNull { it.suggested }
+            ?: error("${inst.loader.display} isn't available for Minecraft $mc yet.")
         repo.update(id) { it.copy(mcVersion = mc, versionId = mc, loaderVersion = keep.version) }
         _ui.update { it.copy(loaderVersions = list) }
+        refreshLoaderOffer()
     }
 
     fun loadLoaderVersions() = io {
         val inst = instance.value ?: return@io
-        if (inst.loader == LoaderType.VANILLA || _ui.value.loaderVersions.isNotEmpty()) return@io
-        _ui.update { it.copy(loaderVersions = gameInstaller.loaderVersions(inst.loader, inst.mcVersion)) }
+        if (inst.loader == LoaderType.VANILLA) return@io
+        if (_ui.value.loaderVersions.isEmpty()) {
+            val list = gameInstaller.loaderVersions(inst.loader, inst.mcVersion)
+            _ui.update { it.copy(loaderVersions = list) }
+        }
+        refreshLoaderOffer()
+    }
+
+    /** Offers the launcher's pick when it is newer than the instance's build, or when that build doesn't work. */
+    private fun refreshLoaderOffer(current: String? = instance.value?.loaderVersion) {
+        val inst = instance.value ?: return
+        val list = _ui.value.loaderVersions // newest first
+        val pick = list.firstOrNull { it.suggested }
+        val at = list.indexOfFirst { it.version == current }
+        val problem = current?.let { gameInstaller.loaderProblem(inst.loader, inst.mcVersion, it) }
+        val offer = pick?.takeIf { current != null && it.version != current && (problem != null || at > list.indexOf(it)) }
+        _ui.update { it.copy(loaderOffer = offer?.let { o -> LoaderOffer(o.version, o.display, problem) }) }
     }
 
     fun changeLoaderVersion(v: String) = io {
         if (instance.value?.loaderVersion == v) return@io
         repo.update(id) { it.copy(loaderVersion = v, versionId = it.mcVersion) }
+        refreshLoaderOffer(v)
     }
 
     /** Re-checks every game file against Mojang's SHA-1 and downloads what's missing or damaged. */

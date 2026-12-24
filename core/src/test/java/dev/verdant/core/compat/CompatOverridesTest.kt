@@ -80,10 +80,12 @@ class CompatOverridesTest {
     @Test fun downloadedCopyWithoutAndroidListKeepsTheBuiltInOne() {
         val dir = java.nio.file.Files.createTempDirectory("compat").toFile()
         val cache = java.io.File(dir, "overrides.json")
-        val bundled = """{"schema":1,"androidMods":[{"name":"X","ids":["x"],"reason":"r"}]}"""
+        val bundled = """{"schema":1,"androidMods":[{"name":"X","ids":["x"],"reason":"r"}],"loaderRules":[{"loader":"quilt","min":"1"}],"testedLoaders":[{"loader":"quilt","mc":"1","version":"1","result":"pass"}]}"""
         val store = CompatStore(cache) { bundled.byteInputStream() }
         cache.writeText("""{"schema":1,"rules":[]}""")
         assertEquals(listOf("x"), store.current().androidMods.single().ids)
+        assertEquals("1", store.current().loaderRules.single().min)
+        assertEquals("pass", store.current().testedLoaders.single().result)
         // A downloaded list, even an empty one, wins.
         cache.writeText("""{"schema":1,"androidMods":[]}"""); cache.setLastModified(cache.lastModified() + 2000)
         assertTrue(store.current().androidMods.isEmpty())

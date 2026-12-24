@@ -213,4 +213,14 @@
     <string name="vulkan_driver">برنامج تشغيل Vulkan</string>
     <string name="controller_profile">ملف يد التحكم</string>
     <string name="controller_profile_auto">حسب نوع يد التحكم (الإعدادات ← يد التحكم)</string>
+    <string name="loader_latest">الأحدث</string>
+    <string name="loader_untested">غير مُختبَر</string>
+    <string name="loader_tested">مُختبَر</string>
+    <string name="loader_broken">لا يعمل</string>
+    <string name="loader_not_yet">%1$s: غير مدعوم بعد لـ Minecraft %2$s</string>
+    <string name="use_fabric_instead">استخدم Fabric بدلاً منه</string>
+    <string name="loader_wont_work">%1$s لا يعمل مع Minecraft %2$s.</string>
+    <string name="update_loader">تحديث المُحمِّل</string>
+    <string name="update_loader_to">التحديث إلى %1$s. تبقى التعديلات والعوالم في مكانها.</string>
+    <string name="loader_update_offer">إصدار %1$s هذا يعمل، لكن %2$s أحدث</string>
 </resources>

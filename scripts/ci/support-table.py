@@ -70,7 +70,8 @@ def main(folder, device_json=None):
         name = r.get("name", "")
         extra = next((f" + {k.lower()}" for k in ("Resource pack", "Seed world") if name.startswith(k)), "")
         real = f" {real_device(devices, r)} |" if devices is not None else ""
-        print(f"| {r['version']} | {r['loader']}{extra} | {label} |{real} {detail} |")
+        build = f" {r['loaderVersion']}" if r.get("loaderVersion") else ""
+        print(f"| {r['version']} | {r['loader']}{build}{extra} | {label} |{real} {detail} |")
 
 
 if __name__ == "__main__":

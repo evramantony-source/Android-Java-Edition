@@ -40,6 +40,33 @@
       "vertexAttributeInstanceRateDivisor"
     ]
   },
+  "loaderRules": [
+    {
+      "loader": "quilt",
+      "mcFrom": "26.1",
+      "min": "0.30.0",
+      "reason": "Minecraft 26.1 and newer needs Quilt 0.30.0 or newer: older versions can't read Java 25 classes, or expect obfuscated game files.",
+      "sources": [
+        "Phone report 2026-12-23 (Quilt 0.24.0 on 26.4.1: Unsupported class file major version 69)",
+        "Loader start-up runs on 26.1 and 26.4.1, 2026-12-24: 0.28.1, 0.29.0 and 0.29.2 fail; 0.30.0, 0.30.1, 0.30.2 and 0.31.0-beta.9 start (docs/DECISIONS.md D-121)"
+      ]
+    },
+    {
+      "loader": "quilt",
+      "outdated": ["0.24.0"],
+      "reason": "Earlier versions of this launcher picked Quilt 0.24.0 (from 2024) by mistake."
+    },
+    {
+      "loader": "fabric",
+      "mcFrom": "26.1",
+      "min": "0.16.14",
+      "reason": "Minecraft 26.1 and newer needs Fabric Loader 0.16.14 or newer: older versions can't read Java 25 classes.",
+      "sources": [
+        "Loader start-up runs on 26.1 and 26.4.1, 2026-12-24: 0.16.13 fails; 0.16.14 to 0.20.1 start (docs/DECISIONS.md D-121)"
+      ]
+    }
+  ],
+  "testedLoaders": [],
   "androidMods": [
     {
       "name": "Physics Mod",

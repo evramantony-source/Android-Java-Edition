@@ -1,5 +1,6 @@
 package dev.verdant.core.launch
 
+import dev.verdant.core.install.loader.LoaderProblem
 import dev.verdant.core.model.LoaderType
 
 /** How serious a problem found before launch is. */
@@ -38,6 +39,11 @@ sealed interface LaunchFix {
     data class InstallMod(val slug: String, val name: String) : LaunchFix
     /** Disable [files] and install Modrinth project [slug] in their place. */
     data class ReplaceMod(val files: List<String>, val slug: String, val name: String) : LaunchFix
+    /**
+     * Give the instance another build of its loader [name]: [version], or the one the launcher picks
+     * when the fix is applied. The loader is installed again on the next launch; mods stay in place.
+     */
+    data class UpdateLoader(val name: String, val version: String? = null, val display: String? = null) : LaunchFix
 }
 
 data class LaunchIssue(val id: String, val level: IssueLevel, val title: String, val detail: String, val fix: LaunchFix? = null)
@@ -65,6 +71,12 @@ data class CheckInput(
     val bestRenderer: Pair<String, String>? = null,
     val mods: List<ModJar> = emptyList(),
     val powerSaveMode: Boolean = false,
+    /** The instance's loader build as people know it ("0.24.0", "47.3.0"). */
+    val loaderVersion: String? = null,
+    /** What's known against that build on [mcVersion] (compat/overrides.json). */
+    val loaderProblem: LoaderProblem? = null,
+    /** The build to update to: version and display name; null when it couldn't be looked up. */
+    val loaderUpdate: Pair<String, String>? = null,
 )
 
 /**
@@ -82,6 +94,7 @@ object PreLaunchChecker {
     fun check(i: CheckInput): List<LaunchIssue> = buildList {
         storage(i)?.let(::add)
         memory(i).let(::addAll)
+        loader(i)?.let(::add)
         java(i)?.let(::add)
         renderer(i)?.let(::add)
         addAll(mods(i))
@@ -146,6 +159,24 @@ object PreLaunchChecker {
             "Only $avail MB is free right now and the game wants ${i.allocatedRamMb} MB. Close other apps, or Android may close the game.",
         )
         return out
+    }
+
+    /** A loader build known not to work with this game version: the game would stop before it starts. */
+    private fun loader(i: CheckInput): LaunchIssue? {
+        val p = i.loaderProblem?.takeIf { it.blocks } ?: return null
+        val name = i.loader.display
+        if (p.unsupported) return LaunchIssue(
+            "loader-unsupported", IssueLevel.BLOCKER, "$name doesn't support Minecraft ${i.mcVersion} yet",
+            "${p.reason} ${if (i.loader != LoaderType.FABRIC) "Create a Fabric instance for ${i.mcVersion} instead, or use an older Minecraft version." else "Use an older Minecraft version."}".trim(),
+        )
+        // Offline there is no list to choose from; the oldest working build is known from the rule.
+        val target = i.loaderUpdate ?: p.min?.let { it to it }
+        return LaunchIssue(
+            "loader-old", IssueLevel.BLOCKER, "$name ${i.loaderVersion.orEmpty()} doesn't work with Minecraft ${i.mcVersion}",
+            listOf(p.reason, target?.let { "Update it to ${it.second}; your mods and worlds stay in place." } ?: "Pick another $name version in the instance settings.")
+                .filter { it.isNotBlank() }.joinToString(" "),
+            LaunchFix.UpdateLoader(name, target?.first, target?.second),
+        )
     }
 
     private fun java(i: CheckInput): LaunchIssue? {

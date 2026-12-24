@@ -50,13 +50,10 @@ class ForgeLikeProvider(
     private suspend fun forgeVersions(mc: String): List<LoaderVersion> {
         val xml = Http.getString(Mirrors.urlsFor("$FORGE_MAVEN/net/minecraftforge/forge/maven-metadata.xml"))
         val all = parseMavenMetadata(xml).filter { it.startsWith("$mc-") }
-        val promos = runCatching { Http.getString(FORGE_PROMOTIONS) }.getOrNull()
-            ?.let { runCatching { LenientJson.parseToJsonElement(it).jsonObject["promos"]?.jsonObject }.getOrNull() }
-        val recommended = (promos?.get("$mc-recommended") ?: promos?.get("$mc-latest"))?.jsonPrimitive?.contentOrNull
         return all.sortedWith(VersionOrder.reversed()).map { full ->
             val short = shortForge(full, mc)
-            LoaderVersion(full, stable = true, recommended = short == recommended, display = short)
-        }.let { list -> if (list.none { it.recommended } && list.isNotEmpty()) listOf(list[0].copy(recommended = true)) + list.drop(1) else list }
+            LoaderVersion(full, stable = isStable(short), display = short, beta = !isStable(short))
+        }
     }
 
     private suspend fun neoForgeVersions(mc: String): List<LoaderVersion> {
@@ -65,9 +62,8 @@ class ForgeLikeProvider(
         val text = Http.getString(Mirrors.urlsFor("$NEOFORGE_MAVEN_API/versions/releases/net/neoforged/$artifact"))
         val all = LenientJson.parseToJsonElement(text).jsonObject["versions"]?.jsonArray?.mapNotNull { it.jsonPrimitive.contentOrNull }.orEmpty()
         val matching = if (legacy) all.filter { it.startsWith("1.20.1-") } else neoForgeFor(mc, all)
-        val sorted = matching.sortedWith(VersionOrder.reversed())
-        val best = sorted.firstOrNull { isStable(it) } ?: sorted.firstOrNull()
-        return sorted.map { LoaderVersion(it, stable = isStable(it), recommended = it == best, display = it.removePrefix("1.20.1-")) }
+        return matching.sortedWith(VersionOrder.reversed())
+            .map { LoaderVersion(it, stable = isStable(it), display = it.removePrefix("1.20.1-"), beta = !isStable(it)) }
     }
 
     override suspend fun install(mcVersion: String, loaderVersion: String, listener: ProgressListener): String = withContext(Dispatchers.IO) {
@@ -266,7 +262,6 @@ class ForgeLikeProvider(
         const val FORGE_MAVEN = "https://maven.minecraftforge.net"
         const val NEOFORGE_MAVEN = "https://maven.neoforged.net/releases"
         private const val NEOFORGE_MAVEN_API = "https://maven.neoforged.net/api/maven"
-        private const val FORGE_PROMOTIONS = "https://files.minecraftforge.net/net/minecraftforge/forge/promotions_slim.json"
 
         private fun JsonObject.str(key: String) = (this[key] as? JsonPrimitive)?.contentOrNull
 
@@ -284,7 +279,7 @@ class ForgeLikeProvider(
         /** "1.20.1-47.3.0" → "47.3.0"; "1.7.10-10.13.4.1614-1.7.10" → "10.13.4.1614". */
         fun shortForge(full: String, mc: String) = full.removePrefix("$mc-").removeSuffix("-$mc")
 
-        fun isStable(v: String) = !Regex("(?i)(alpha|beta|rc|pre)").containsMatchIn(v)
+        fun isStable(v: String) = !isPreRelease(v)
 
         /**
          * NeoForge numbers its builds after the game: 1.21.1 → 21.1.x, 1.21 → 21.0.x, 1.20.4 →
@@ -331,6 +326,11 @@ class ForgeLikeProvider(
         }
     }
 }
+
+private val PRE_RELEASE = Regex("(?i)(alpha|beta|rc|pre)")
+
+/** True for alphas, betas, release candidates and pre-releases, which loaders mark in the version itself. */
+fun isPreRelease(v: String): Boolean = PRE_RELEASE.containsMatchIn(v)
 
 /** Orders version strings part by part, numerically where both parts are numbers ("47.10" > "47.9"). */
 object VersionOrder : Comparator<String> {

@@ -16,6 +16,10 @@ data class CrashContext(
     /** Renderer used, and the best other renderer for this version: id and name. */
     val renderer: Pair<String, String>? = null,
     val otherRenderer: Pair<String, String>? = null,
+    /** The instance's loader build as people know it, e.g. "0.24.0". */
+    val loaderVersion: String? = null,
+    /** A build of the loader to update to (version and display name); null when it already has the launcher's pick. */
+    val loaderUpdate: Pair<String, String>? = null,
 )
 
 /** A likely cause of a crash, in plain words, with the fix to try first. */
@@ -29,6 +33,22 @@ object CrashSignatures {
     fun analyze(log: String, c: CrashContext): List<CrashCause> {
         val out = mutableListOf<CrashCause>()
         fun has(vararg needles: String) = needles.any { log.contains(it, ignoreCase = true) }
+
+        // The loader's class reader (ASM) is older than the Java the game's classes are built for: the
+        // game stops before its first log line. Nearly always the loader, which brings its own ASM.
+        val major = Regex("""Unsupported class file major version (\d+)""").find(log)?.groupValues?.get(1)?.toIntOrNull()
+        val loaderNames = has("Requested target namespace intermediary not loaded")
+        if (c.loader != LoaderType.VANILLA && (major != null || loaderNames)) {
+            val name = "${c.loader.display} ${c.loaderVersion.orEmpty()}".trim()
+            out += CrashCause(
+                "loader-old", "$name is too old for Minecraft ${c.mcVersion}",
+                (if (major != null) "This Minecraft version is built for Java ${major - 44}, and this ${c.loader.display} version can't read Java ${major - 44} classes, so the game stops before it starts. "
+                else "This ${c.loader.display} version expects the old, obfuscated game files, which this Minecraft version no longer has. ") +
+                    (c.loaderUpdate?.let { "Update the loader to ${it.second}; mods and worlds stay in place." }
+                        ?: "Pick a newer ${c.loader.display} version in the instance settings, or use Fabric."),
+                c.loaderUpdate?.let { LaunchFix.UpdateLoader(c.loader.display, it.first, it.second) },
+            )
+        }
 
         // Missing dependencies: Fabric/Quilt and Forge/NeoForge spell them differently.
         val missing = linkedSetOf<String>()

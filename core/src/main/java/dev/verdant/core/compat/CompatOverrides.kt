@@ -20,6 +20,49 @@ data class CompatFile(
     val vulkan: VulkanNeeds? = null,
     /** Mods known to fail or misbehave on Android, for the mod advice checks (D-118). */
     @Serializable(with = AndroidModList::class) val androidMods: List<AndroidMod> = emptyList(),
+    /** Which mod loader builds work with which game versions (D-121). */
+    @Serializable(with = LoaderRuleList::class) val loaderRules: List<LoaderRule> = emptyList(),
+    /** Loader builds a launch test has started, exactly as tested; only these may be called "recommended". */
+    @Serializable(with = TestedLoaderList::class) val testedLoaders: List<TestedLoader> = emptyList(),
+)
+
+/**
+ * Loader builds that don't work with some game versions. Checked before every launch and when the
+ * launcher picks a loader build. Every field but [loader] is optional.
+ */
+@Serializable
+data class LoaderRule(
+    /** "fabric", "quilt", "forge", "neoforge", "optifine", "legacy_fabric". */
+    val loader: String,
+    /** Oldest game version the rule covers, e.g. "26.1" (its snapshots and pre-releases included); null = all. */
+    val mcFrom: String? = null,
+    /** Newest game version the rule covers, inclusive; null = all. */
+    val mcTo: String? = null,
+    /** The oldest build that works. */
+    val min: String? = null,
+    /** Builds that don't work although they are newer than [min]. */
+    val broken: List<String> = emptyList(),
+    /** No build of this loader works yet: shown as "Not supported yet", with Fabric suggested instead. */
+    val unsupported: Boolean = false,
+    /** Builds that work but should be replaced; the instance page offers the update, launches aren't stopped. */
+    val outdated: List<String> = emptyList(),
+    /** Plain-language reason, shown to the player. */
+    val reason: String = "",
+    /** Where this comes from, for people reading the file. */
+    val sources: List<String> = emptyList(),
+)
+
+/** One launch-tested combination. */
+@Serializable
+data class TestedLoader(
+    val loader: String,
+    val mc: String,
+    /** The exact loader build, as the launcher installs it. */
+    val version: String,
+    /** "pass" = title screen reached; "started" = the game started, but the emulator's GPU can't draw this version. */
+    val result: String,
+    /** Workflow run or date, for people reading the file. */
+    val source: String? = null,
 )
 
 /**
@@ -223,3 +266,5 @@ object CompatJson {
 object RuleList : TolerantListSerializer<CompatRule>(CompatRule.serializer())
 object JavaSourceList : TolerantListSerializer<JavaSource>(JavaSource.serializer())
 object AndroidModList : TolerantListSerializer<AndroidMod>(AndroidMod.serializer())
+object LoaderRuleList : TolerantListSerializer<LoaderRule>(LoaderRule.serializer())
+object TestedLoaderList : TolerantListSerializer<TestedLoader>(TestedLoader.serializer())

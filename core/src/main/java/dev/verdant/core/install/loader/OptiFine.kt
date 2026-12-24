@@ -57,10 +57,8 @@ class OptiFineProvider(
     suspend fun buildsFor(mc: String): List<OptiFineBuild> = builds().filter { sameGame(it.mc, mc) }
 
     override suspend fun versions(mcVersion: String): List<LoaderVersion> {
-        val list = buildsFor(mcVersion)
-        val best = list.firstOrNull { !it.preview }?.edition ?: list.firstOrNull()?.edition
-        return list.map { b ->
-            LoaderVersion(b.edition, stable = !b.preview, recommended = b.edition == best, display = b.display + (b.forge?.let { " · $it" } ?: ""))
+        return buildsFor(mcVersion).sortedWith(compareByDescending(EditionOrder) { it.edition }).map { b ->
+            LoaderVersion(b.edition, stable = !b.preview, display = b.display + (b.forge?.let { " · $it" } ?: ""), beta = b.preview)
         }
     }
 
@@ -203,3 +201,12 @@ class OptiFineProvider(
     }
 }
 
+/**
+ * Orders OptiFine editions: "HD_U_J10" > "HD_U_J9" > "HD_U_J9_pre2" > "HD_U_I7". Letters and
+ * numbers are compared as separate parts, so numbers count as numbers.
+ */
+object EditionOrder : Comparator<String> {
+    private val PART = Regex("\\d+|[A-Za-z]+")
+    private fun split(e: String) = e.replace(Regex("(?<=[A-Za-z])(?=\\d)|(?<=\\d)(?=[A-Za-z])"), "_").let { t -> PART.findAll(t).joinToString(".") { it.value } }
+    override fun compare(a: String, b: String): Int = VersionOrder.compare(split(a), split(b))
+}

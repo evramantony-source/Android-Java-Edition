@@ -213,4 +213,14 @@
     <string name="vulkan_driver">Vulkan driver</string>
     <string name="controller_profile">Controller profile</string>
     <string name="controller_profile_auto">By controller type (Settings → Controller)</string>
+    <string name="loader_latest">latest</string>
+    <string name="loader_untested">untested</string>
+    <string name="loader_tested">tested</string>
+    <string name="loader_broken">doesn\'t work</string>
+    <string name="loader_not_yet">%1$s: not supported yet for Minecraft %2$s</string>
+    <string name="use_fabric_instead">Use Fabric instead</string>
+    <string name="loader_wont_work">%1$s doesn\'t work with Minecraft %2$s.</string>
+    <string name="update_loader">Update loader</string>
+    <string name="update_loader_to">Update to %1$s. Mods and worlds stay in place.</string>
+    <string name="loader_update_offer">This %1$s version works, but %2$s is newer</string>
 </resources>

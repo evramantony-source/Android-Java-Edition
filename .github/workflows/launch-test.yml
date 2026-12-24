@@ -17,7 +17,7 @@ on:
         type: boolean
         default: false
       versions:
-        description: Instead of the standard rows, launch these (comma-separated; a version, loader:version, e.g. forge:1.20.1, a Modrinth modpack as pack:<slug>:<loader>:<version>, or a CurseForge one as cfpack:<project id>:<loader>:<version>, which needs the CURSEFORGE_API_KEY secret)
+        description: Instead of the standard rows, launch these (comma-separated; a version, loader:version, e.g. forge:1.20.1, loader:version:build, e.g. quilt:26.4.1:0.30.2, a Modrinth modpack as pack:<slug>:<loader>:<version>, or a CurseForge one as cfpack:<project id>:<loader>:<version>, which needs the CURSEFORGE_API_KEY secret)
         type: string
         default: ""
       renderer:
@@ -25,7 +25,7 @@ on:
         type: string
         default: ""
   schedule:
-    - cron: "17 4 * * 1" # Mondays 04:17 UTC: the standard rows
+    - cron: "17 4 * * 1" # Mondays 04:17 UTC: the standard rows, with the launcher's pick of every loader on the newest release
     - cron: "41 2 * * 6" # Saturdays 02:41 UTC: every version
   workflow_call:
     inputs:
@@ -74,13 +74,14 @@ jobs:
             exit 0
           fi
           if [ -n "$VERSIONS" ]; then
-            # An entry is a version ("1.20.1") or loader:version ("forge:1.20.1", "legacy_fabric:1.12.2").
+            # An entry is a version ("1.20.1"), loader:version ("forge:1.20.1", "legacy_fabric:1.12.2") or
+            # loader:version:build ("quilt:26.4.1:0.30.2"; without a build, the one the launcher picks).
             matrix=$(jq -nc --arg v "$VERSIONS" --arg r "$RENDERER" '{include: [$v | split(",")[] | gsub("^ +| +$"; "") | select(length > 0) |
               (if startswith("cfpack:") then "curseforge" else "modrinth" end) as $platform |
-              (if startswith("pack:") or startswith("cfpack:") then split(":")[1:] else [""] + (if contains(":") then split(":") else ["vanilla", .] end) end) as [$pack, $loader, $ver] |
+              (if startswith("pack:") or startswith("cfpack:") then split(":")[1:] else [""] + (if contains(":") then split(":") else ["vanilla", .] end) end) as [$pack, $loader, $ver, $build] |
               (($ver | test("^[0-9]+\\.")) and ($ver | split(".")[0] | tonumber) >= 26) as $new |
-              {name: ((if $pack != "" then "Modpack " + $pack + " " else "" end) + (if $loader != "vanilla" then $loader + " " else "" end) + $ver + (if $r != "" then " (" + $r + ")" else "" end) + (if $new then " (to renderer)" else "" end)),
-               version: $ver, loader: $loader, api: "opengl", modpack: (if $pack != "" then $platform + ":" + $pack else "" end),
+              {name: ((if $pack != "" then "Modpack " + $pack + " " else "" end) + (if $loader != "vanilla" then $loader + " " else "" end) + $ver + (if $build then " build " + $build else "" end) + (if $r != "" then " (" + $r + ")" else "" end) + (if $new then " (to renderer)" else "" end)),
+               version: $ver, loader: $loader, loaderVersion: ($build // ""), api: "opengl", modpack: (if $pack != "" then $platform + ":" + $pack else "" end),
                gpu: (if $new then "swangle_indirect" else "swiftshader_indirect" end), limit: (if $new then "renderer" else "" end),
                timeout: (if $pack != "" then 60 elif $loader != "vanilla" then 50 elif $new then 45 else 30 end), renderer: $r}]}')
             echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
@@ -98,7 +99,10 @@ jobs:
           # extensions through). Those rows use ANGLE (GLES 3.1, the furthest the game gets) and
           # limit "renderer": they pass when the game starts and stops only at that GPU limit
           # (scripts/ci/emulator-run.sh, docs/TEST_REPORT.md).
-          matrix=$(jq -nc --arg r "$release" --arg s "$snapshot" --arg v "$v121" '{include: [
+          # Every loader on the newest release it supports, with the build the launcher picks (D-121).
+          echo "$m" > manifest.json
+          loaders=$(python3 scripts/ci/loader-rows.py manifest.json)
+          matrix=$(jq -nc --argjson loaders "$loaders" --arg r "$release" --arg s "$snapshot" --arg v "$v121" '{include: ([
             {name: "1.20.1 (Java 17)",                        version: "1.20.1", loader: "vanilla", api: "opengl", gpu: "swiftshader_indirect", limit: "", timeout: 45},
             {name: ($v + " (Java 21)"),                        version: $v,       loader: "vanilla", api: "opengl", gpu: "swiftshader_indirect", limit: "", timeout: 45},
             {name: ("Resource pack " + $v),                    version: $v,       loader: "vanilla", api: "opengl", gpu: "swiftshader_indirect", limit: "", timeout: 45, pack: "1"},
@@ -107,7 +111,6 @@ jobs:
             {name: ($r + " release, Vulkan (to renderer)"),    version: $r,       loader: "vanilla", api: "vulkan", gpu: "swangle_indirect",     limit: "renderer", timeout: 45},
             {name: ($s + " snapshot, OpenGL (to renderer)"),   version: $s,       loader: "vanilla", api: "opengl", gpu: "swangle_indirect",     limit: "renderer", timeout: 45},
             {name: ($s + " snapshot, Vulkan (to renderer)"),   version: $s,       loader: "vanilla", api: "vulkan", gpu: "swangle_indirect",     limit: "renderer", timeout: 45},
-            {name: ("Fabric " + $r + " (to renderer)"),        version: $r,       loader: "fabric",  api: "opengl", gpu: "swangle_indirect",     limit: "renderer", timeout: 45},
             {name: "Display 1.20.1, portrait start, 50%",      version: "1.20.1", loader: "vanilla", api: "opengl", gpu: "swiftshader_indirect", limit: "", timeout: 45, display: "50"},
             {name: "Display 1.20.1, portrait start, 100%",     version: "1.20.1", loader: "vanilla", api: "opengl", gpu: "swiftshader_indirect", limit: "", timeout: 45, display: "100"},
             {name: ("Display " + $v + ", portrait start, 75%"), version: $v,      loader: "vanilla", api: "opengl", gpu: "swiftshader_indirect", limit: "", timeout: 45, display: "75"},
@@ -120,7 +123,7 @@ jobs:
             {name: ("Quick settings live " + $v + " (Mojang mappings)"), version: $v,  loader: "vanilla", api: "opengl", gpu: "swiftshader_indirect", limit: "", timeout: 50, quick: "1"},
             {name: "Quick settings live Fabric 1.20.1 (intermediary)",   version: "1.20.1", loader: "fabric",  api: "opengl", gpu: "swiftshader_indirect", limit: "", timeout: 50, quick: "1"},
             {name: "Quick settings live Forge 1.20.1 (SRG)",             version: "1.20.1", loader: "forge",   api: "opengl", gpu: "swiftshader_indirect", limit: "", timeout: 60, quick: "1"}
-          ]}')
+          ] + $loaders)}')
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
 
   apk:
@@ -229,17 +232,17 @@ jobs:
           # pipe checksum is off there: with swangle it aborted the emulator on a texture upload.
           emulator-options: -no-snapshot-save ${{ matrix.gpu != 'swiftshader_indirect' && '-no-snapshot-load -feature GLESDynamicVersion,-GLPipeChecksum' || '' }} -no-window -gpu ${{ matrix.gpu }} -no-boot-anim -camera-back none
           disable-animations: true
-          script: LIMIT="${{ matrix.limit }}" API="${{ matrix.api }}" PACK="${{ matrix.pack }}" SEED="${{ matrix.seed }}" RENDERER="${{ matrix.renderer }}" DISPLAY_SCALE="${{ matrix.display }}" MODPACK="${{ matrix.modpack }}" QUICK="${{ matrix.quick }}" PROFILE="${{ matrix.profile }}" scripts/ci/emulator-run.sh "$(ls apk/*.apk | head -1)" out ${{ matrix.timeout || 45 }} launch --es version "${{ matrix.version }}" --es loader "${{ matrix.loader }}" --es api "${{ matrix.api }}"
+          script: LIMIT="${{ matrix.limit }}" API="${{ matrix.api }}" PACK="${{ matrix.pack }}" SEED="${{ matrix.seed }}" RENDERER="${{ matrix.renderer }}" DISPLAY_SCALE="${{ matrix.display }}" MODPACK="${{ matrix.modpack }}" QUICK="${{ matrix.quick }}" PROFILE="${{ matrix.profile }}" LOADER_VERSION="${{ matrix.loaderVersion }}" scripts/ci/emulator-run.sh "$(ls apk/*.apk | head -1)" out ${{ matrix.timeout || 45 }} launch --es version "${{ matrix.version }}" --es loader "${{ matrix.loader }}" --es api "${{ matrix.api }}"
       - name: Upload artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: launch-${{ matrix.version }}-${{ matrix.loader }}-${{ matrix.api }}-${{ matrix.gpu }}${{ matrix.pack && '-pack' || '' }}${{ matrix.seed && '-seed' || '' }}${{ matrix.display && format('-display{0}', matrix.display) || '' }}${{ matrix.modpack && format('-modpack{0}', strategy.job-index) || '' }}${{ matrix.quick && '-quick' || '' }}
+          name: launch-${{ matrix.version }}-${{ matrix.loader }}-${{ matrix.api }}-${{ matrix.gpu }}${{ matrix.pack && '-pack' || '' }}${{ matrix.seed && '-seed' || '' }}${{ matrix.display && format('-display{0}', matrix.display) || '' }}${{ matrix.modpack && format('-modpack{0}', strategy.job-index) || '' }}${{ matrix.quick && '-quick' || '' }}${{ matrix.loaderVersion && format('-{0}', matrix.loaderVersion) || '' }}
           path: out
           if-no-files-found: warn
           retention-days: 14
-      - name: Record the result for the support table
-        if: always() && needs.versions.outputs.coverage == 'true'
+      - name: Record the result for the support table and the tested loader builds
+        if: always() && (needs.versions.outputs.coverage == 'true' || (matrix.loader != 'vanilla' && !matrix.renderer))
         env:
           INDEX: ${{ strategy.job-index }}
           NAME: ${{ matrix.name }}
@@ -251,14 +254,36 @@ jobs:
           detail=$(grep -E "Title screen reached|No latest.log|GPU limit|Crash report|crash|Launcher reported|process ended|Timed out|stopped responding|install failed" out/runner.txt 2>/dev/null | grep -v "^pull failed" | tail -1 | sed 's/^\[[0-9:]*\] //' | cut -c1-180)
           desc=$(grep -m1 "^  Description:" out/runner.txt 2>/dev/null | sed 's/^ *//' | cut -c1-120)
           screen=$(grep -oE "Screen check \(information only\): [a-z]+" out/runner.txt 2>/dev/null | tail -1 | awk '{print $NF}')
-          jq -n --arg index "$INDEX" --arg name "$NAME" --arg version "$VERSION" --arg loader "$LOADER" --arg status "$st" --arg detail "$detail${desc:+ ($desc)}" --arg screen "$screen" '{$index,$name,$version,$loader,$status,$detail,$screen}' > status/row.json
-      - name: Upload the result for the support table
-        if: always() && needs.versions.outputs.coverage == 'true'
+          jq -n --arg index "$INDEX" --arg name "$NAME" --arg version "$VERSION" --arg loader "$LOADER" --arg status "$st" --arg detail "$detail${desc:+ ($desc)}" --arg screen "$screen" --arg loaderVersion "$(cat out/loader-version.txt 2>/dev/null)" '{$index,$name,$version,$loader,$loaderVersion,$status,$detail,$screen}' > status/row.json
+      - name: Upload the result
+        if: always() && (needs.versions.outputs.coverage == 'true' || (matrix.loader != 'vanilla' && !matrix.renderer))
         uses: actions/upload-artifact@v4
         with:
           name: status-${{ strategy.job-index }}
           path: status
           retention-days: 30
+
+  loaders:
+    name: Tested loader builds
+    needs: [versions, launch]
+    if: always() && needs.launch.result != 'skipped' && needs.launch.result != 'cancelled'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: status-*
+          path: status
+      - run: |
+          mkdir -p status
+          { echo "## Tested loader builds"; python3 scripts/ci/tested-loaders.py status "run ${{ github.run_id }}, $(date -u +%F)" compat/overrides.json; } | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tested-loaders
+          path: compat/overrides.json
+          retention-days: 90
 
   support:
     name: Version support table
@@ -291,7 +316,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scenario: [precheck, backup, updates, shortcuts, studio, sync, server, server-fabric, server-forge, server-neoforge]
+        scenario: [precheck, crash, backup, updates, shortcuts, studio, sync, server, server-fabric, server-forge, server-neoforge]
     steps:
       - uses: actions/checkout@v4
         with:

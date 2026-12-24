@@ -80,4 +80,21 @@ class PreLaunchCheckerTest {
         val issues = PreLaunchChecker.check(base.copy(powerSaveMode = true, requiredJava = 21, chosenJava = 17))
         assertEquals(listOf("java-old", "power-save"), issues.map { it.id })
     }
+
+    @Test fun loaderKnownNotToWork() {
+        val p = dev.verdant.core.install.loader.LoaderProblem(true, "Too old.", "0.30.0")
+        val i = base.copy(mcVersion = "26.4.1", loader = LoaderType.QUILT, loaderVersion = "0.24.0", loaderProblem = p)
+        val issue = PreLaunchChecker.check(i.copy(loaderUpdate = "0.30.2" to "0.30.2")).single()
+        assertEquals("loader-old", issue.id)
+        assertEquals(IssueLevel.BLOCKER, issue.level)
+        assertEquals(LaunchFix.UpdateLoader("Quilt", "0.30.2", "0.30.2"), issue.fix)
+        // Offline: the oldest build known to work.
+        assertEquals(LaunchFix.UpdateLoader("Quilt", "0.30.0", "0.30.0"), PreLaunchChecker.check(i).single().fix)
+        val none = PreLaunchChecker.check(i.copy(loaderProblem = p.copy(unsupported = true))).single()
+        assertEquals("loader-unsupported", none.id)
+        assertEquals(null, none.fix)
+        assertTrue(none.detail.contains("Fabric"))
+        // Works, only outdated: nothing stops the launch.
+        assertEquals(emptyList<String>(), ids(i.copy(loaderProblem = p.copy(blocks = false))))
+    }
 }

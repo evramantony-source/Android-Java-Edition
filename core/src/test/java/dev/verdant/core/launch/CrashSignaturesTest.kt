@@ -77,4 +77,47 @@ class CrashSignaturesTest {
         assertEquals(listOf("renderer"), ids("", fabric.copy(signal = true, exitCode = 11)))
         assertEquals(emptyList<String>(), ids("Stopping!", fabric.copy(exitCode = 1)))
     }
+
+    /** The Galaxy S25 Ultra report: Quilt 0.24.0 on 26.4.1. The exception is only in the game's own output. */
+    private val quiltTrace = """
+        [19:42:05] [main/INFO]: Mappings not present!
+        java.lang.reflect.InvocationTargetException
+        	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:119)
+        	at mio.Wrapper.main(Wrapper.java:21)
+        Caused by: java.lang.IllegalArgumentException: Unsupported class file major version 69
+        	at org.objectweb.asm.ClassReader.<init>(ClassReader.java:200)
+        	at org.quiltmc.loader.impl.entrypoint.GameTransformer.lambda${'$'}locateEntrypoints${'$'}0(GameTransformer.java:89)
+        	... 2 more
+    """.trimIndent()
+
+    @Test fun loaderTooOldForTheGame() {
+        val c = fabric.copy(loader = LoaderType.QUILT, mcVersion = "26.4.1", loaderVersion = "0.24.0", loaderUpdate = "0.30.2" to "0.30.2")
+        val cause = CrashSignatures.analyze(quiltTrace, c).first()
+        assertEquals("loader-old", cause.id)
+        assertEquals("Quilt 0.24.0 is too old for Minecraft 26.4.1", cause.title)
+        assertTrue(cause.detail.contains("Java 25"))
+        assertEquals(LaunchFix.UpdateLoader("Quilt", "0.30.2", "0.30.2"), cause.fix)
+        assertEquals(null, CrashSignatures.analyze(quiltTrace, c.copy(loaderUpdate = null)).first().fix)
+        assertEquals(listOf("loader-old"), ids("java.lang.IllegalStateException: Requested target namespace intermediary not loaded.", c))
+    }
+
+    @Test fun crashLogsShowTheExceptionFromTheGamesOutput() {
+        val dir = java.nio.file.Files.createTempDirectory("crash").toFile()
+        val logs = java.io.File(dir, "logs").apply { mkdirs() }
+        val now = System.currentTimeMillis()
+        fun file(f: java.io.File, text: String, ageMs: Long) { f.parentFile!!.mkdirs(); f.writeText(text); f.setLastModified(now - ageMs) }
+        file(java.io.File(logs, "launcher_latest.log"), quiltTrace, 0)
+        file(java.io.File(logs, "latest.log"), "[19:42:05] [main/INFO]: Mappings not present!", 1000)
+        // An earlier launch's crash report must not be mistaken for this one's.
+        file(java.io.File(dir, "crash-reports/crash-old.txt"), "java.lang.OutOfMemoryError: Java heap space\n\tat a.B.c(B.java:1)", 5 * 60_000)
+        val e = CrashLogs.collect(dir) { f, _ -> f.readText() }
+        assertEquals("java.lang.IllegalArgumentException: Unsupported class file major version 69", e.error.first())
+        assertEquals("Reported as: java.lang.reflect.InvocationTargetException", e.error.last())
+        assertEquals(listOf("launcher_latest.log", "latest.log"), e.parts.map { it.name })
+        assertTrue(!e.text.contains("OutOfMemoryError"))
+        // A launch that died before writing latest.log doesn't show the previous launch's.
+        java.io.File(logs, "latest.log").setLastModified(now - 10 * 60_000)
+        assertEquals(listOf("launcher_latest.log"), CrashLogs.collect(dir) { f, _ -> f.readText() }.parts.map { it.name })
+        assertEquals(emptyList<String>(), CrashLogs.exception("[main/INFO]: all fine\n[main/WARN]: java.io.IOException: logged without a trace"))
+    }
 }

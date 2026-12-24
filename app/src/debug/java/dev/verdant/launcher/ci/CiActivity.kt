@@ -58,6 +58,7 @@ class CiActivity : ComponentActivity() {
     @Inject lateinit var sources: ContentSources
     @Inject lateinit var contentInstaller: ContentInstaller
     @Inject lateinit var updates: UpdateChecker
+    @Inject lateinit var catalog: dev.verdant.core.install.VersionCatalog
     @Inject lateinit var paths: dev.verdant.core.paths.LauncherPaths
     @Inject lateinit var sync: dev.verdant.feature.sync.SyncManager
     @Inject lateinit var server: dev.verdant.feature.server.ServerManager
@@ -102,11 +103,19 @@ class CiActivity : ComponentActivity() {
             return acc.id
         }
 
-        suspend fun instance(id: String, version: String, loader: LoaderType = LoaderType.VANILLA): Instance {
+        /**
+         * [loaderBuild] is a build's number as people write it ("0.30.2"); without it the instance gets
+         * the build the launcher itself picks in "Create instance", never one chosen here (D-121).
+         */
+        suspend fun instance(id: String, version: String, loader: LoaderType = LoaderType.VANILLA, loaderBuild: String? = null): Instance {
             a.instances.reload()
             a.instances.get(id)?.let { a.instances.delete(id) }
-            val loaderVersion = if (loader == LoaderType.VANILLA) null else
-                a.games.loaderVersions(loader, version).let { l -> (l.firstOrNull { it.stable } ?: l.first()).version }
+            val loaderVersion = if (loader == LoaderType.VANILLA) null else {
+                val list = a.games.loaderVersions(loader, version)
+                val pick = if (loaderBuild == null) list.firstOrNull { it.suggested } else list.firstOrNull { it.version == loaderBuild || it.display == loaderBuild }
+                log("LOADERPICK ${loader.display} $version: ${pick?.version ?: "none"} (${if (loaderBuild == null) "the launcher's pick" else "asked for"}; ${list.size} builds, newest ${list.firstOrNull()?.version}, beta=${pick?.beta}, tested=${pick?.tested})")
+                (pick ?: error("no ${loader.display} ${loaderBuild ?: "build that works"} for $version")).version
+            }
             return a.instances.create("CI $version", version, loader = loader, loaderVersion = loaderVersion, id = id)
         }
 
@@ -120,6 +129,7 @@ class CiActivity : ComponentActivity() {
             when (scenario) {
                 "launch" -> launch(e)
                 "precheck" -> precheck()
+                "crash" -> crashScreen()
                 "backup" -> backup()
                 "updates" -> updates()
                 "shortcuts" -> shortcuts()
@@ -143,7 +153,7 @@ class CiActivity : ComponentActivity() {
             val acc = account()
             // Modpack rows: "modrinth:<slug>" or "curseforge:<project id>", installed like Browse does.
             var inst = e.getString("modpack")?.takeIf { it.isNotBlank() }?.let { modpack(it, version, loader) }
-                ?: instance("ci-" + InstanceRepository.slug("$version-${loader.name}-$api"), version, loader)
+                ?: instance("ci-" + InstanceRepository.slug("$version-${loader.name}-$api"), version, loader, e.getString("loaderVersion")?.ifBlank { null })
             e.getString("profile")?.takeIf { it.isNotBlank() }?.let { modProfile(inst, it) }
             inst = a.instances.update(inst.id) {
                 it.copy(settings = it.settings.copy(
@@ -409,7 +419,43 @@ class CiActivity : ComponentActivity() {
             settle()
             check("advice-android-disable", File(mods, "ci-physics.jar.disabled").isFile, "Physics Mod disabled")
             log("ADVICE ok: ${sodiumJar()?.name}")
+
+            // An instance an earlier version of the app made with Quilt 0.24.0: stopped, and updated with one tap (D-121).
+            val newest = a.catalog.load().latestRelease
+            var old = instance("ci-precheck-quilt", newest, LoaderType.QUILT, "0.24.0")
+            old = a.instances.update(old.id) { it.copy(settings = it.settings.copy(ramMb = 1024)) }!!
+            a.launcher.launch(old.id, acc)
+            val s5 = attention()
+            val loaderIssue = (s5 as? LaunchState.NeedsAttention)?.issues?.firstOrNull { it.id == "loader-old" }
+            check("loader-old-listed", loaderIssue?.level == dev.verdant.core.launch.IssueLevel.BLOCKER && loaderIssue.fix is LaunchFix.UpdateLoader,
+                "Quilt 0.24.0 on $newest: ${loaderIssue?.title ?: s5.toString()} | ${loaderIssue?.detail} | ${loaderIssue?.fix}")
+            val want = a.games.loaderVersions(LoaderType.QUILT, newest).first { it.suggested }.version
+            a.launcher.applyFix(old.id, acc, loaderIssue!!.fix!!)
+            withTimeout(30_000) { while (a.instances.get(old.id)?.loaderVersion == "0.24.0") kotlinx.coroutines.delay(200) }
+            settle()
+            check("loader-update", a.instances.get(old.id)?.loaderVersion == want, "updated to ${a.instances.get(old.id)?.loaderVersion}, the launcher's pick is $want")
             result("precheck", true, "all checks passed")
+        }
+
+        /**
+         * The crash screen with the logs of a loader that failed before latest.log had anything to say.
+         * scripts/ci/emulator-run.sh then reads the screen (crash-ui-check.py) at two font sizes.
+         */
+        suspend fun crashScreen() {
+            account()
+            val inst = instance("ci-crash", a.catalog.load().latestRelease, LoaderType.QUILT, "0.24.0")
+            val logs = File(gameDir(inst), "logs").apply { mkdirs() }
+            val start = "[19:42:05] [main/INFO]: Loading Minecraft ${inst.mcVersion} with Quilt Loader 0.24.0\n[19:42:05] [main/INFO]: Mappings not present!\n"
+            File(logs, "latest.log").writeText(start)
+            File(logs, "launcher_latest.log").writeText(start + "java.lang.reflect.InvocationTargetException\n\tat mio.Wrapper.main(Wrapper.java:21)\n" +
+                "Caused by: java.lang.IllegalArgumentException: Unsupported class file major version 69\n\tat org.objectweb.asm.ClassReader.<init>(ClassReader.java:200)\n\t... 2 more\n")
+            context.startActivity(android.content.Intent(context, dev.verdant.launcher.MainActivity::class.java)
+                .putExtra(dev.verdant.launcher.game.GameActivity.EXTRA_EXIT_CODE, 1)
+                .putExtra(dev.verdant.launcher.game.GameActivity.EXTRA_GAME_DIR, gameDir(inst).absolutePath)
+                .putExtra(dev.verdant.launcher.game.GameActivity.EXTRA_INSTANCE_ID, inst.id)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK))
+            kotlinx.coroutines.delay(3000)
+            result("crash", true, "crash screen opened")
         }
 
         // --------------------------------------------------------------- Q6 local server (D-120)

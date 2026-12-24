@@ -104,6 +104,17 @@ fun InstanceScreen(
     Column(Modifier.fillMaxSize()) {
         Header(i, play, onBack, vm, profiles, hostServer)
         ui.message?.let { Box(Modifier.padding(horizontal = 16.dp)) { ErrorCard(it, null, onDismiss = vm::clearMessage) } }
+        // A loader build known not to work here, or picked by mistake by an earlier version of the app.
+        ui.loaderOffer?.let { o ->
+            val p = o.problem ?: return@let
+            Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                ErrorCard(
+                    if (p.blocks) stringResource(R.string.loader_wont_work, "${i.loader.display} ${i.loaderVersion.orEmpty()}", i.mcVersion)
+                    else stringResource(R.string.loader_update_offer, i.loader.display, o.display),
+                    p.reason.ifBlank { null },
+                ) { TextButton(onClick = { vm.changeLoaderVersion(o.version) }, enabled = !play.running && !play.preparing) { Text(stringResource(R.string.update_loader)) } }
+            }
+        }
         PrimaryScrollableTabRow(selectedTabIndex = tab, edgePadding = 16.dp) {
             listOf(R.string.tab_content, R.string.tab_worlds, R.string.tab_screenshots, R.string.tab_logs, R.string.tab_settings).forEachIndexed { idx, r ->
                 Tab(selected = tab == idx, onClick = { tab = idx; if (idx == 2) vm.refreshScreenshots(); if (idx == 3) vm.refreshLogs() }, text = { Text(stringResource(r)) })

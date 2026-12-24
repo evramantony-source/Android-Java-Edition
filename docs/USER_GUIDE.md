@@ -7,6 +7,21 @@ turns each one on or off, and none of them is needed to start the game.
 tested, with the result of each. In short: every version from the 2009 pre-Classic builds to 26.1.2
 reached its screen on the test emulator. 26.2 and newer need a phone GPU the emulator doesn't have.
 
+## Mod loader versions
+
+When you create an instance, the launcher picks the newest finished loader version that works with
+your Minecraft version. The words after the number tell you how sure it is:
+
+- **recommended**: a launch test of exactly this version reached the title screen;
+- **latest**: the newest one that should work; the test could only follow it part of the way;
+- **latest · untested**: the newest one, not launch-tested yet;
+- **beta**: only a test version of the loader exists for this Minecraft version, or you chose one;
+- **doesn't work**: known to fail with this Minecraft version.
+
+If an instance uses a loader version that can't start its Minecraft version, Play stops with
+**Update loader to …**; one tap updates it and starts the game. The same button is on the instance
+page, and in its **Settings** tab whenever a newer version exists. Mods and worlds stay in place.
+
 ## In-game quick settings
 
 Open the game menu (the round button over the game) and pick **Quick settings**. The top shows the

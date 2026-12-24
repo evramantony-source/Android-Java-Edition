@@ -69,12 +69,15 @@ fun InstanceSettingsTab(i: Instance, vm: InstanceViewModel) {
             LaunchedEffect(Unit) { vm.loadReleases(); vm.loadLoaderVersions() }
             ChoiceRow(stringResource(R.string.minecraft_version), i.mcVersion, (ui.releases.ifEmpty { listOf(i.mcVersion) }).take(80).map { it to it }, vm::changeVersion)
             if (i.loader != LoaderType.VANILLA) {
-                val rec = stringResource(R.string.recommended)
+                val labels = loaderLabels()
                 val current = i.loaderVersion ?: ""
                 val options = ui.loaderVersions.ifEmpty { listOf(dev.verdant.core.install.loader.LoaderVersion(current)) }.take(300)
-                    .map { v -> v.version to listOfNotNull(v.display, rec.takeIf { v.recommended }).joinToString(" · ") }
+                    .map { v -> v.version to labels.of(v) }
                 ChoiceRow(stringResource(R.string.loader_version, i.loader.display), current, options, vm::changeLoaderVersion,
                     summary = stringResource(R.string.loader_reinstall_note))
+                ui.loaderOffer?.let { o ->
+                    SettingRow(stringResource(R.string.update_loader), stringResource(R.string.update_loader_to, o.display), onClick = { vm.changeLoaderVersion(o.version) }, leading = Icons.Download)
+                }
             }
             val repairTitle = stringResource(R.string.repairing, i.name)
             val repairDone = stringResource(R.string.repair_done)

@@ -2,11 +2,13 @@ package dev.verdant.feature.diagnostics
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -24,6 +26,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -39,6 +42,7 @@ import java.io.File
  * Shown when the game exits with an error (S10), with the crash-signature mapper's likely causes
  * and their one-tap fixes above the log.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CrashScreen(
     exitCode: Int, signal: Boolean, gameDir: String?, onRestart: (() -> Unit)?, onClose: () -> Unit,
@@ -49,9 +53,10 @@ fun CrashScreen(
     val context = LocalContext.current
     val noLogs = stringResource(R.string.no_logs)
     val ui by vm.ui.collectAsStateWithLifecycle()
-    val tail = ui.tail
     val dir = gameDir?.let(::File)
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    // One scrolling page: with large fonts or a small screen every part stays reachable.
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp)) {
+        item { Column(Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Bug, null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.error)
             Spacer(Modifier.width(12.dp))
@@ -90,24 +95,42 @@ fun CrashScreen(
                 }
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Wraps to a second row instead of squeezing the last button (narrow screens, large fonts).
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Button(onClick = {
                 dir?.let { d ->
                     val crash = File(d, "crash-reports").listFiles()?.maxByOrNull { it.lastModified() }
                     Share.files(context, Share.gameLogs(d) + listOfNotNull(crash), "Minecraft crash (exit $exitCode)", noLogs)
                 }
-            }) { Icon(Icons.Share, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.share_log)) }
-            if (onRestart != null) OutlinedButton(onClick = onRestart) { Icon(Icons.Refresh, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.restart)) }
-            TextButton(onClick = onClose) { Text(stringResource(R.string.close)) }
+            }) { Icon(Icons.Share, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.share_log), maxLines = 1, softWrap = false) }
+            if (onRestart != null) OutlinedButton(onClick = onRestart) { Icon(Icons.Refresh, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.restart), maxLines = 1, softWrap = false) }
+            TextButton(onClick = onClose) { Text(stringResource(R.string.close), maxLines = 1, softWrap = false) }
+        }
+        if (ui.error.isNotEmpty()) {
+            Text(stringResource(R.string.crash_error), style = MaterialTheme.typography.titleSmall)
+            VerdantCard(Modifier.fillMaxWidth()) {
+                SelectionContainer {
+                    Column(Modifier.padding(12.dp)) {
+                        ui.error.forEachIndexed { i, line ->
+                            LogLine(line, if (i == 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+                        }
+                    }
+                }
+            }
         }
         Text(stringResource(R.string.log_tail), style = MaterialTheme.typography.titleSmall)
-        VerdantCard(Modifier.fillMaxWidth().weight(1f, fill = true).heightIn(min = 160.dp)) {
-            SelectionContainer {
-                LazyColumn(Modifier.fillMaxSize().padding(8.dp)) {
-                    if (tail.isEmpty()) item { Text(stringResource(R.string.no_logs), style = MaterialTheme.typography.bodySmall) }
-                    items(tail) { line -> Text(line, fontFamily = FontFamily.Monospace, fontSize = 11.sp, lineHeight = 14.sp) }
-                }
+        if (ui.logs.isEmpty()) Text(stringResource(R.string.no_logs), style = MaterialTheme.typography.bodySmall)
+        } }
+        ui.logs.forEach { part ->
+            item { Text(part.name, Modifier.padding(top = 8.dp, bottom = 4.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary) }
+            // One item per block of lines, so a log can be selected and still scrolls smoothly.
+            items(part.lines.chunked(20)) { block ->
+                SelectionContainer { Column(Modifier.fillMaxWidth()) { block.forEach { LogLine(it, MaterialTheme.colorScheme.onSurface) } } }
             }
         }
     }
 }
+
+@Composable
+private fun LogLine(line: String, color: Color) =
+    Text(line, color = color, fontFamily = FontFamily.Monospace, fontSize = 11.sp, lineHeight = 14.sp)

@@ -17,9 +17,9 @@ import sys
 # the newest release of the 1.21 line in the manifest; "release" the newest release.
 LOADERS = [
     ("fabric", "Fabric", ["1.14.4", "1.16.5", "1.20.1", "newest:1.21", "release"]),
-    ("quilt", "Quilt", ["1.20.1", "newest:1.21"]),
-    ("forge", "Forge", ["1.7.10", "1.8.9", "1.12.2", "1.16.5", "1.18.2", "1.20.1", "newest:1.21"]),
-    ("neoforge", "NeoForge", ["1.21.1", "newest:1.21"]),
+    ("quilt", "Quilt", ["1.20.1", "newest:1.21", "release"]),
+    ("forge", "Forge", ["1.7.10", "1.8.9", "1.12.2", "1.16.5", "1.18.2", "1.20.1", "newest:1.21", "release"]),
+    ("neoforge", "NeoForge", ["1.21.1", "newest:1.21", "release"]),
     ("optifine", "OptiFine", ["1.8.9", "1.12.2", "1.16.5", "1.20.1"]),
     ("legacy_fabric", "Legacy Fabric", ["1.8.9", "1.12.2"]),
     # Cleanroom is not offered in v1.0 (D-048), so it has no row.

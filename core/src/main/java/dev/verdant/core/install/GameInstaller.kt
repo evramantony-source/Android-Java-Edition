@@ -1,6 +1,9 @@
 package dev.verdant.core.install
 
+import dev.verdant.core.compat.CompatFile
+import dev.verdant.core.install.loader.LoaderAdvice
 import dev.verdant.core.install.loader.LoaderException
+import dev.verdant.core.install.loader.LoaderProblem
 import dev.verdant.core.install.loader.LoaderProvider
 import dev.verdant.core.install.loader.LoaderVersion
 import dev.verdant.core.model.Instance
@@ -18,13 +21,23 @@ class GameInstaller(
     private val vanilla: VanillaInstaller,
     private val instances: InstanceRepository,
     private val providers: Map<LoaderType, LoaderProvider>,
+    /** Loader minimums and launch-test results (`compat/overrides.json`). */
+    private val compat: () -> CompatFile = { CompatFile() },
 ) {
     fun provider(type: LoaderType): LoaderProvider? = providers[type]
 
     val supportedLoaders: Set<LoaderType> get() = providers.keys
 
+    /**
+     * Builds of [type] for [mcVersion], newest first, with known problems, launch-test results and
+     * the one the launcher picks by itself ([LoaderVersion.suggested]; none when no build works).
+     */
     suspend fun loaderVersions(type: LoaderType, mcVersion: String): List<LoaderVersion> =
-        provider(type)?.versions(mcVersion) ?: emptyList()
+        LoaderAdvice.advise(type, mcVersion, provider(type)?.versions(mcVersion) ?: emptyList(), compat())
+
+    /** What's known against [loaderVersion] of [type] on [mcVersion]; null when nothing is. */
+    fun loaderProblem(type: LoaderType, mcVersion: String, loaderVersion: String): LoaderProblem? =
+        LoaderAdvice.problem(type, mcVersion, loaderVersion, compat().loaderRules)
 
     suspend fun ensureInstalled(instance: Instance, skipIntegrity: Boolean, listener: ProgressListener): Instance {
         var inst = instance

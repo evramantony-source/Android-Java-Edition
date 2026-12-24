@@ -32,4 +32,7 @@
     <string name="crash_causes">Likely cause</string>
     <string name="crash_no_cause">No known cause matched this crash. Share the log with the mod or pack author.</string>
     <string name="crash_fix_applied">Fixed. Starting the game again…</string>
+    <string name="fix_update_loader">Update loader</string>
+    <string name="fix_update_loader_to">Update loader to %1$s</string>
+    <string name="crash_error">The error</string>
 </resources>

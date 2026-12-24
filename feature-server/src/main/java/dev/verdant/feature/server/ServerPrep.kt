@@ -6,6 +6,7 @@ import dev.verdant.core.install.LenientJson
 import dev.verdant.core.install.ProgressListener
 import dev.verdant.core.install.VanillaInstaller
 import dev.verdant.core.install.VersionJson
+import dev.verdant.core.install.loader.FabricLikeProvider
 import dev.verdant.core.install.loader.ForgeLikeProvider
 import dev.verdant.core.install.loader.JavaJob
 import dev.verdant.core.install.loader.JavaRunner
@@ -73,9 +74,8 @@ class ServerPrep(
 
     private suspend fun fabricLike(instance: Instance, version: VersionJson, dir: File, java: Int, listener: ProgressListener): ServerLaunch {
         val loader = instance.loaderVersion ?: throw ServerException("This instance has no ${instance.loader.display} version.")
-        val meta = if (instance.loader == LoaderType.QUILT) "https://meta.quiltmc.org/v3" else "https://meta.fabricmc.net/v2"
         listener.onProgress(InstallProgress("Downloading the ${instance.loader.display} server profile"))
-        val text = Http.getString(Mirrors.urlsFor("$meta/versions/loader/${instance.mcVersion}/$loader/server/json"))
+        val text = FabricLikeProvider.profile(instance.loader, instance.mcVersion, loader, server = true)
         val profile = LenientJson.decodeFromString(VersionJson.serializer(), text)
         val tasks = vanilla.libraryTasks(profile)
         vanilla.runTasks(tasks, listener)

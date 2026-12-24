@@ -83,13 +83,14 @@ object CoreModule {
     fun gameInstaller(
         paths: LauncherPaths, installer: VanillaInstaller, instances: dev.verdant.core.repo.InstanceRepository,
         runner: dev.verdant.core.install.loader.JavaRunner, optiFine: dev.verdant.core.install.loader.OptiFineProvider,
+        compat: dev.verdant.core.compat.CompatStore,
     ): dev.verdant.core.install.GameInstaller {
         val providers = buildMap<LoaderType, LoaderProvider> {
             listOf(LoaderType.FABRIC, LoaderType.QUILT, LoaderType.LEGACY_FABRIC).forEach { put(it, FabricLikeProvider(it, paths)) }
             listOf(LoaderType.FORGE, LoaderType.NEOFORGE).forEach { put(it, ForgeLikeProvider(it, paths, installer, runner)) }
             put(LoaderType.OPTIFINE, optiFine)
         }
-        return dev.verdant.core.install.GameInstaller(paths, installer, instances, providers)
+        return dev.verdant.core.install.GameInstaller(paths, installer, instances, providers) { compat.current() }
     }
 
     @Provides @Singleton

@@ -133,12 +133,34 @@ launcher's `--add-exports`. Every launch-test row that starts the game now also 
 | 26.4 and newest release candidate, Vulkan | ✅ `Vulkan driver: System driver (system-first: system driver lacks VK_KHR_dynamic_rendering, …; Turnip can't run on this GPU)`; native loader loaded the system `libvulkan.so`; `Graphics backend: Vulkan failed → OpenGL fallback (Device missing capabilities; driver: system libvulkan.so)`, the expected result on the emulator's GPU |
 | NeoForge 26.4 | ✅ no OSHI errors |
 | Forge 26.4 | ✅ no stub error; ⚠️ its system report still says "No SystemInfoProvider found" (hardware, software). A separate problem in ForgeBootstrap's module layer; the game runs |
-| Quilt 26.4 / 26.4-pre-1 | not testable: Quilt has no loader for 26.4, and Quilt Loader 0.24.0 stops on 26.4-pre-1 before the game starts ("Unsupported class file major version 69": its ASM can't read Java 25 classes). The stub jar was on the class path; Quilt uses the same Knot class loader as Fabric |
+| Quilt 26.4 / 26.4-pre-1 | ❌ **missed bug, corrected 2026-12-24.** Quilt had no loader for 26.4 that day. On 26.4-pre-1 the launcher picked Quilt Loader 0.24.0, which stopped before the game started ("Unsupported class file major version 69"). This row was wrongly written off here as "not testable"; the real fault was that the launcher picked a 2024 loader build (D-121, section "Loader builds" below) |
 
 Runs 49822831660, 49822883259 (commit `040b9c7`), 49827011870 and 49827007510 (`c5a339e`), 2026-12-16.
 **Not verified on an Adreno phone yet**: whether the S25 Ultra's own driver now gives
 "Vulkan active". The device test's Vulkan rows on an Adreno phone check the chosen driver (section
 below), once the Firebase secrets are set.
+
+### Loader builds: which one the launcher picks (D-121)
+
+**Why the Quilt 0.24.0 crash on 26.4.1 wasn't caught earlier.**
+
+| Earlier test | Minecraft | Quilt Loader | Result |
+|---|---|---|---|
+| Every-version run 48121240172, 2026-12-08 | 1.20.1 and 1.21.11 | not recorded in the logs; the same code picked 0.24.0 for both | passed: 0.24.0 works there |
+| Modpack row, run 51087429934 | 1.21.1 | 0.29.1, chosen by the pack | passed |
+| Run 49822883259, 2026-12-16 | 26.4 | none listed that day | failed: "List is empty" |
+| Run 49827007510, 2026-12-16 | 26.4-pre-1 | 0.24.0 | failed with this same error; wrongly written off as "not testable" |
+
+So no Quilt row on Minecraft 26.x ever passed, no scheduled row covered Quilt on the newest release,
+and the test logs didn't show which loader build was used.
+
+**What runs now.** Every Monday (and on every launch-test push) the "Launcher's pick" rows start every
+loader on the newest Minecraft release it has builds for, with the build "Create instance" would pick.
+Each row prints that build, and the "Tested loader builds" job lists all of them. The `precheck` row
+checks that an instance with Quilt 0.24.0 on the newest release is stopped before launch and updated
+by one tap; the `crash` row reads the crash screen at normal and large font size.
+
+Results: added after the first full run of these rows.
 
 ### Real devices (Firebase Test Lab)
 

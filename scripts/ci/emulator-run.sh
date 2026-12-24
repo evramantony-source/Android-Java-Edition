@@ -16,6 +16,9 @@
 # With PACK set, the CI hook first makes a resource pack from the version's jar and turns it on
 # (the Resource Pack Creator's "Test in game" path); the row then also needs latest.log to show
 # the game loaded "Verdant CI pack".
+# LOADER_VERSION (environment): a loader build for the instance; without it the CI hook takes the one
+# the launcher picks. The build used is written to loader-version.txt.
+# Scenario "crash" also reads the crash screen at two font sizes (scripts/ci/crash-ui-check.py).
 # RENDERER (environment): a renderer id or name for the instance (else the launcher's choice).
 #
 # DISPLAY_SCALE (environment, a resolution scale in percent): the display test. The emulator starts
@@ -61,7 +64,7 @@ adb logcat -v threadtime > "$OUT/logcat.txt" 2>&1 &
 LOGCAT_PID=$!
 
 # An empty extra value would be dropped by the shell, so PACK is only passed when set.
-adb shell am start -W -n "$PKG/dev.verdant.launcher.ci.CiActivity" --es scenario "$SCENARIO" "$@" ${PACK:+--es pack "$PACK"} ${SEED:+--es seed "$SEED"} ${RENDERER:+--es renderer "$RENDERER"} ${DISPLAY_SCALE:+--es scale "$DISPLAY_SCALE"} ${MODPACK:+--es modpack "$MODPACK"} ${QUICK:+--es quick "$QUICK"} ${PROFILE:+--es profile "$PROFILE"} 2>&1 | tee -a "$OUT/runner.txt"
+adb shell am start -W -n "$PKG/dev.verdant.launcher.ci.CiActivity" --es scenario "$SCENARIO" "$@" ${PACK:+--es pack "$PACK"} ${SEED:+--es seed "$SEED"} ${RENDERER:+--es renderer "$RENDERER"} ${DISPLAY_SCALE:+--es scale "$DISPLAY_SCALE"} ${MODPACK:+--es modpack "$MODPACK"} ${QUICK:+--es quick "$QUICK"} ${PROFILE:+--es profile "$PROFILE"} ${LOADER_VERSION:+--es loaderVersion "$LOADER_VERSION"} 2>&1 | tee -a "$OUT/runner.txt"
 # A rejected start (bad arguments, missing activity) would otherwise wait out the whole timeout.
 if grep -qE "^(Error|Exception occurred)" "$OUT/runner.txt"; then
   log "The test activity did not start"; echo "STATUS: start-failed" >> "$OUT/runner.txt"
@@ -374,7 +377,27 @@ if [ -n "$DISPLAY_SCALE" ] && device_ok; then
   fi
   if [ "$display_ok" = 1 ]; then log "Display test passed"; else log "Display test failed (display-checks.txt)"; status=fail; fi
 fi
+if [ "$SCENARIO" = crash ] && [ "$status" = pass ] && device_ok; then
+  adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 0
+  for scale in 1.0 1.6; do
+    adb shell settings put system font_scale $scale; sleep 6
+    rm -rf "$OUT/ui-$scale"; mkdir -p "$OUT/ui-$scale"
+    for i in 1 2 3 4 5 6; do # from the top down, one part of the page at a time
+      timeout 60 adb shell uiautomator dump /sdcard/ui.xml >> "$OUT/pull.txt" 2>&1
+      timeout 30 adb pull /sdcard/ui.xml "$OUT/ui-$scale/$i.xml" >> "$OUT/pull.txt" 2>&1
+      timeout 30 adb exec-out screencap -p > "$OUT/ui-$scale/$i.png" 2>/dev/null
+      read -r W H < <(adb shell wm size | tail -1 | grep -oE "[0-9]+x[0-9]+" | tr x ' ')
+      adb shell input swipe $((W/2)) $((H*70/100)) $((W/2)) $((H*40/100)) 800; sleep 2
+    done
+    python3 "$(dirname "$0")/crash-ui-check.py" "$OUT/ui-$scale" > "$OUT/.ui" 2>&1 || status=fail
+    log "Crash screen, font size $scale:"; tee -a "$OUT/runner.txt" < "$OUT/.ui"; rm -f "$OUT/.ui"
+    for i in 1 2 3 4 5 6 7; do adb shell input swipe $((W/2)) $((H*30/100)) $((W/2)) $((H*85/100)) 200; done; sleep 1
+  done
+  adb shell settings put system font_scale 1.0
+fi
 collect
+ci_lines | sed -n 's/^INSTANCE [^ ]* [^ ]* [A-Z_]* \([^ ]*\) api=.*/\1/p' | tail -1 | tr -d '\r' > "$OUT/loader-version.txt"
+[ -s "$OUT/loader-version.txt" ] && log "Loader build: $(cat "$OUT/loader-version.txt")"
 # Checks on the logs of every row that started the game (D-111, D-112):
 #  - MioLibPatcher's OSHI stub must load (Fabric's and Quilt's Knot refused it before: no CPU or
 #    memory in the system report);
