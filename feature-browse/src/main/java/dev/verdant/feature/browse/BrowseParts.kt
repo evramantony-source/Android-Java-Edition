@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -99,7 +100,8 @@ fun ProjectCard(p: ProjectSummary, installed: Boolean, busy: Boolean, onClick: (
             Text(p.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (p.author.isNotBlank()) Text(stringResource(R.string.by_author, p.author), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             Text(p.description, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
-            Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            // Wraps to a second line beside the Install button on a narrow screen.
+            FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Stat(Icons.Download, compactNumber(p.downloads))
                 Stat(Icons.Heart, compactNumber(p.follows))
                 if (p.updated > 0) Stat(Icons.Time, relativeTime(p.updated))
@@ -119,7 +121,7 @@ fun ProjectCard(p: ProjectSummary, installed: Boolean, busy: Boolean, onClick: (
 fun Stat(icon: ImageVector, text: String) = Row(verticalAlignment = Alignment.CenterVertically) {
     Icon(icon, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
     Spacer(Modifier.width(3.dp))
-    Text(text, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(text, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
 }
 
 /** Which instance to install into. Mods need an instance with a mod loader. */

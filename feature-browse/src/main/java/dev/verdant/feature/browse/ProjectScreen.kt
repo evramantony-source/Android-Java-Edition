@@ -149,7 +149,7 @@ private fun Header(p: Project, ui: ProjectUi, vm: ProjectViewModel) {
             Column(Modifier.weight(1f)) {
                 Text(s.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
                 if (s.author.isNotBlank()) Text(stringResource(R.string.by_author, s.author), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                androidx.compose.foundation.layout.FlowRow(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Stat(Icons.Download, compactNumber(s.downloads))
                     Stat(Icons.Heart, compactNumber(s.follows))
                     if (s.updated > 0) Stat(Icons.Time, relativeTime(s.updated))

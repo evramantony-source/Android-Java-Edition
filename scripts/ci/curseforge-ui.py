@@ -114,6 +114,9 @@ def main():
     adb("shell", "input", "keyevent", "4")
     time.sleep(2)
     check("results with a key", bool(wait("Just Enough Items (JEI)", scroll=True)))
+    # A date once ran down the card, one letter per line.
+    narrow = [t for t, b in nodes() if len(t) > 3 and b[3] - b[1] > 3 * (b[2] - b[0])]
+    check("no text squeezed into a column", not narrow, str(narrow or ""))
     tap("Just Enough Items (JEI)")
     check("project page", bool(wait("Versions")) and bool(find("Gallery")) and bool(wait("by tester", exact=False)))
     adb("shell", "input", "keyevent", "4")
