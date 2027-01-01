@@ -82,7 +82,7 @@ fun ContentIcon(meta: ItemMeta?, fallback: androidx.compose.ui.graphics.vector.I
 
 /** Files a CurseForge pack couldn't download because their authors block other apps. */
 @Composable
-fun ManualDownloadsCard(files: List<ManualFile>, onImport: (List<android.net.Uri>) -> Unit, onDismiss: () -> Unit) {
+fun ManualDownloadsCard(files: List<ManualFile>, onImport: (List<android.net.Uri>) -> Unit, onDismiss: () -> Unit, onFetch: (() -> Unit)? = null) {
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { if (it.isNotEmpty()) onImport(it) }
     val uri = LocalUriHandler.current
     VerdantCard(Modifier.fillMaxWidth()) {
@@ -93,7 +93,8 @@ fun ManualDownloadsCard(files: List<ManualFile>, onImport: (List<android.net.Uri
                 Text(stringResource(R.string.manual_title, files.size), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
                 TextButton(onClick = onDismiss) { Text(stringResource(R.string.hide)) }
             }
-            Text(stringResource(R.string.manual_body), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(if (files.any { it.sha1 == null && !it.lookedUp && it.platform != null }) R.string.manual_pack_body else R.string.manual_body), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            onFetch?.let { androidx.compose.material3.Button(onClick = it) { Text(stringResource(R.string.manual_fetch)) } }
             androidx.compose.material3.OutlinedButton(onClick = { pick.launch(arrayOf("*/*")) }) { Text(stringResource(R.string.manual_import)) }
             files.forEach { f ->
                 Row(verticalAlignment = Alignment.CenterVertically) {

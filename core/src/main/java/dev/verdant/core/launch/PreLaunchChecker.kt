@@ -44,12 +44,17 @@ sealed interface LaunchFix {
      * when the fix is applied. The loader is installed again on the next launch; mods stay in place.
      */
     data class UpdateLoader(val name: String, val version: String? = null, val display: String? = null) : LaunchFix
+    /** Get the files a pack lists but couldn't include from CurseForge, with the saved key. */
+    data class GetPackFiles(val count: Int) : LaunchFix
 }
 
 data class LaunchIssue(val id: String, val level: IssueLevel, val title: String, val detail: String, val fix: LaunchFix? = null)
 
 /** A mod jar as the checker sees it. [loader] is what its metadata says ("Fabric", "Forge", ...), or null if unknown. */
 data class ModJar(val fileName: String, val modId: String?, val loader: String?, val modified: Long)
+
+/** What a pack's own list says is missing (D-125): [titles], and whether CurseForge can still be asked with the saved key. */
+data class MissingPackFiles(val titles: List<String>, val canDownload: Boolean, val hasKey: Boolean)
 
 /** Everything the checker looks at. Gathered by the launcher; null means "not known, don't check". */
 data class CheckInput(
@@ -77,6 +82,8 @@ data class CheckInput(
     val loaderProblem: LoaderProblem? = null,
     /** The build to update to: version and display name; null when it couldn't be looked up. */
     val loaderUpdate: Pair<String, String>? = null,
+    /** Files the pack's Missing Mods Checker would stop the game for; null when nothing is missing. */
+    val packFiles: MissingPackFiles? = null,
 )
 
 /**
@@ -97,6 +104,7 @@ object PreLaunchChecker {
         loader(i)?.let(::add)
         java(i)?.let(::add)
         renderer(i)?.let(::add)
+        addAll(packFiles(i))
         addAll(mods(i))
         if (i.powerSaveMode) add(LaunchIssue(
             "power-save", IssueLevel.WARNING, "Battery saver is on",
@@ -104,6 +112,30 @@ object PreLaunchChecker {
             LaunchFix.OpenBatterySaver,
         ))
     }.sortedBy { it.level }
+
+    private fun packFiles(i: CheckInput): List<LaunchIssue> {
+        val p = i.packFiles?.takeIf { it.titles.isNotEmpty() } ?: return emptyList()
+        // Without the checker mod nothing waits for the files; the mod checks say what is broken without them.
+        val checker = i.mods.filter { it.modId == dev.verdant.core.content.modpack.PackFiles.CHECKER_ID }.map { it.fileName }.ifEmpty { return emptyList() }
+        val n = p.titles.size
+        val names = p.titles.take(3).joinToString(", ") + if (n > 3) " and ${n - 3} more" else ""
+        val how = when {
+            p.canDownload -> "The launcher can get them with your CurseForge key. Files whose authors block other apps are left for you to download by hand."
+            !p.hasKey -> "Add your CurseForge key in Settings → CurseForge and press Play again to get them here, or download them by hand from the instance's Content tab."
+            else -> "CurseForge doesn't let the launcher download ${if (n == 1) "it" else "them"}. Get ${if (n == 1) "it" else "them"} by hand from the instance's Content tab."
+        }
+        return listOf(
+            LaunchIssue(
+                "pack-files", IssueLevel.BLOCKER, if (n == 1) "This pack needs 1 more file from CurseForge" else "This pack needs $n more files from CurseForge",
+                "The pack couldn't include $names. $how", if (p.canDownload) LaunchFix.GetPackFiles(n) else null,
+            ),
+            LaunchIssue(
+                "pack-files-checker", IssueLevel.BLOCKER, "The pack would wait forever for those files",
+                "Its Missing Mods Checker opens a window that Android can't show, and the game doesn't start until every file is there. You can turn it off and play without the files, but mods that need them may not work.",
+                LaunchFix.DisableMods(checker),
+            ),
+        )
+    }
 
     /** The most memory this device can give the game safely, rounded to 256 MB. */
     fun safeMaxMemory(totalRamMb: Int): Int = ((totalRamMb - SYSTEM_RESERVE_MB).coerceAtLeast(512) / 256) * 256

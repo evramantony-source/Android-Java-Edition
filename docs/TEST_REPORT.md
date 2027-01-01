@@ -739,6 +739,10 @@ For each row, create the instance, tap **Play**, and check that the main menu ap
 7. Close and reopen the app. **Expected:** Browse is still on CurseForge.
 8. **Settings → CurseForge → Remove**. **Expected:** Browse shows the guide again; installed mods stay.
 
+9. With your key saved, install **Better MC [FORGE] BMC4** from the Modrinth side of Browse. **Expected:** it also
+   gets the pack's CurseForge files; the ones that block other apps are listed on the instance's **Content** tab.
+   **Play** offers to get what is missing instead of freezing. Do the same with **Better MC [FABRIC] BMC2**.
+
 ### P4-10: Import a modpack from a file
 For each file you can get, tap the **upload** icon at the top of **Library** and choose it:
 1. A `.mrpack` downloaded from modrinth.com in your browser.

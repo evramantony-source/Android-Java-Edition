@@ -522,6 +522,31 @@ class CiActivity : ComponentActivity() {
             val added = dev.verdant.core.content.modpack.ManualDownloads.import(packDir, picked, picked.name)
             check("curseforge-blocked-import", added is dev.verdant.core.content.modpack.ManualDownloads.Result.Added && "closed-1.jar" in mods(packDir), "$added")
 
+            // A pack that lists CurseForge files for its Missing Mods Checker, whose window never shows on
+            // Android (Better MC): Play stops instead of freezing, and the fix gets what CurseForge allows.
+            val acc = account()
+            val waits = instance("ci-pack-files", "1.20.1", LoaderType.FABRIC).let { i -> a.instances.update(i.id) { it.copy(settings = it.settings.copy(ramMb = 1024)) } ?: i }
+            val waitsDir = gameDir(waits)
+            File(waitsDir, "mods").mkdirs(); File(waitsDir, "config").mkdirs()
+            File(waitsDir, "mods/checker.jar").writeBytes(FakeCurseForge.modJar(dev.verdant.core.content.modpack.PackFiles.CHECKER_ID, "Missing Mods Checker", "1.0.1"))
+            File(waitsDir, "config/missing_mods_checker.json").writeText("""[
+                {"displayName":"Mock Textures","pattern":"textures.zip","url":"https://www.curseforge.com/minecraft/texture-packs/mock-textures/download/9601","destination":"resourcepacks"},
+                {"displayName":"Closed Mod","pattern":"closed-1.jar","url":"https://www.curseforge.com/minecraft/mc-mods/closed-mod/download/9201","destination":"mods"}]""")
+            suspend fun stopped(): List<dev.verdant.core.launch.LaunchIssue> {
+                val s = withTimeout(120_000) { a.launcher.state.first { it is LaunchState.NeedsAttention || it is LaunchState.Failed || it is LaunchState.Started } }
+                return (s as? LaunchState.NeedsAttention)?.issues ?: error("Play didn't stop for the missing pack files: $s")
+            }
+            a.launcher.launch(waits.id, acc)
+            val first = stopped()
+            val get = first.firstOrNull { it.id == "pack-files" }?.fix
+            check("pack-files-listed", get == LaunchFix.GetPackFiles(2) && first.any { it.id == "pack-files-checker" && it.fix == LaunchFix.DisableMods(listOf("checker.jar")) }, "issues: ${first.joinToString { "${it.id} ${it.fix}" }}")
+            a.launcher.applyFix(waits.id, acc, get!!)
+            withTimeout(60_000) { while (!File(waitsDir, "resourcepacks/textures.zip").isFile) kotlinx.coroutines.delay(200) }
+            val second = stopped() // the fix presses Play again by itself
+            check("pack-files-fetched", second.firstOrNull { it.id == "pack-files" }?.let { it.fix == null && "Closed Mod" in it.detail && "Mock Textures" !in it.detail } == true,
+                "after the fix: ${second.firstOrNull { it.id == "pack-files" }?.detail}")
+            a.launcher.cancel()
+
             // The key as text in any file the app wrote: settings, logs, instances, databases, caches.
             val roots = listOfNotNull(context.dataDir, context.getExternalFilesDir(null), context.externalCacheDir)
             val leaks = kotlinx.coroutines.withContext(Dispatchers.IO) {

@@ -20,6 +20,10 @@
     <string name="fix_disable_mod_ids">Disable %1$s</string>
     <string name="fix_storage">Open storage settings</string>
     <string name="fix_battery">Open battery saver</string>
+    <plurals name="fix_pack_files">
+        <item quantity="one">Get %1$d file from CurseForge</item>
+        <item quantity="other">Get %1$d files from CurseForge</item>
+    </plurals>
     <string name="fix_repair">Repair game files</string>
     <string name="fix_shaders">Turn shaders off</string>
     <string name="fix_find_mod">Find %1$s</string>

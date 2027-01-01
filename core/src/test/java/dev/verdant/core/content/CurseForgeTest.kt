@@ -313,4 +313,47 @@ class CurseForgeTest {
             assertTrue(m, m.contains("empty file")); assertFalse(m, m.contains("Size mismatch"))
         }
     }
+
+    // ------------------------------------------------ files a pack couldn't include (Missing Mods Checker)
+
+    private fun packList(dir: File) {
+        File(dir, "config").mkdirs()
+        File(dir, "mods").mkdirs()
+        File(dir, "config/missing_mods_checker.json").writeText("""[
+            {"displayName":"JEI","pattern":"jei-1.jar","url":"https://www.curseforge.com/minecraft/mc-mods/jei/download/9101","destination":"mods"},
+            {"displayName":"Closed Mod","pattern":"closed-1.jar","url":"https://www.curseforge.com/minecraft/mc-mods/closed-mod/download/9201","destination":"mods"},
+            {"displayName":"Mock Textures","pattern":"Textures [1.20.1].zip","url":"https://www.curseforge.com/minecraft/texture-packs/mock-textures/download/9601","destination":"resourcepacks"},
+            {"displayName":"Here","pattern":"here-.*\\.jar","url":"https://www.curseforge.com/minecraft/mc-mods/here/download/1","destination":"mods"},
+            {"displayName":"Outside","pattern":"evil.jar","url":"https://www.curseforge.com/minecraft/mc-mods/evil/download/2","destination":"../../evil"}
+        ]""")
+        File(dir, "mods/here-2.jar").writeText("x")
+    }
+
+    @Test fun packFilesWithoutAKeyWaitForThePlayer() = run {
+        val dir = tmp.newFolder(); packList(dir)
+        val files = dev.verdant.core.content.modpack.PackFiles(sources)
+        val waiting = files.note(dir)
+        assertEquals(listOf("JEI", "Closed Mod", "Mock Textures"), waiting.map { it.title })
+        assertEquals("https://www.curseforge.com/minecraft/mc-mods/jei/files/9101", waiting.first().pageUrl)
+        assertFalse(files.canFetch(waiting))
+        assertEquals(CurseForgeAuth.KEY_PROBLEM, failure { files.fetch(dir) }.message)
+        assertEquals("asking twice lists each file once", 3, files.note(dir).size)
+    }
+
+    @Test fun packFilesComeWithTheKeyExceptBlockedOnes() = withKey {
+        val dir = tmp.newFolder(); packList(dir)
+        val files = dev.verdant.core.content.modpack.PackFiles(sources)
+        assertTrue(files.canFetch(files.note(dir)))
+        assertEquals(2, files.fetch(dir))
+        assertEquals(listOf("here-2.jar", "jei-1.jar"), mods(dir))
+        assertTrue("saved under the name the pack looks for", File(dir, "resourcepacks/Textures [1.20.1].zip").isFile)
+        val left = files.note(dir)
+        assertEquals(listOf("closed-1.jar"), left.map { it.fileName })
+        assertFalse("nothing more to ask CurseForge for", files.canFetch(left))
+        assertTrue("the blocked file was not requested", cf.hits.none { "9201/" in it.path && !it.path.startsWith("/v1") })
+        assertEquals("238222", ContentIndex.find(dir, "mods", "jei-1.jar")?.projectId)
+        val picked = File(tmp.root, "closed-1 (1).jar").apply { writeBytes(cf.file(9201).bytes) }
+        assertTrue(ManualDownloads.import(dir, picked, picked.name) is ManualDownloads.Result.Added)
+        assertTrue(dev.verdant.core.content.modpack.PackFiles.missing(dir).isEmpty())
+    }
 }

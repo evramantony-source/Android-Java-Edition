@@ -104,7 +104,7 @@ class InstancesViewModel @Inject constructor(
                     (context.contentResolver.openInputStream(uri) ?: error("Couldn't open the file.")).use { i -> tmp.outputStream().use { i.copyTo(it) } }
                 }
                 val r = modpacks.install(tmp) { stage, p -> h.update(stage, p) }
-                if (r.manual.isEmpty()) "Created ${r.instance.name}" else "Created ${r.instance.name}; ${r.manual.size} files must be downloaded by hand (see the instance)"
+                if (r.manual.isEmpty()) "Created ${r.instance.name}" else "Created ${r.instance.name}; ${r.manual.size} files are still missing (see the instance's Content tab)"
             } finally {
                 tmp.delete()
             }

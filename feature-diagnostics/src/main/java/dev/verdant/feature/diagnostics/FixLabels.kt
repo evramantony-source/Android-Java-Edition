@@ -21,6 +21,7 @@ fun fixLabel(fix: LaunchFix): String = when (fix) {
     is LaunchFix.EnableMods -> pluralStringResource(R.plurals.fix_enable_mods, fix.files.size, fix.files.size)
     is LaunchFix.InstallMod -> stringResource(R.string.fix_install_mod, fix.name)
     is LaunchFix.ReplaceMod -> stringResource(R.string.fix_replace_mod, fix.name)
+    is LaunchFix.GetPackFiles -> pluralStringResource(R.plurals.fix_pack_files, fix.count, fix.count)
     is LaunchFix.UpdateLoader -> fix.display?.let { stringResource(R.string.fix_update_loader_to, it) } ?: stringResource(R.string.fix_update_loader)
 }
 

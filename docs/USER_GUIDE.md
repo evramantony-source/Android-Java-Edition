@@ -49,6 +49,17 @@ Some authors don't allow other apps to download their files. The app respects th
 
 Only the exact file CurseForge lists is accepted; its name doesn't matter.
 
+### Modpacks that need more files from CurseForge
+Some Modrinth packs, such as Better MC, can't include mods that are only on CurseForge. They list them for a
+mod called Missing Mods Checker, which opens a window that Android can't show. Without those files the game
+would wait forever, so **Play** stops and tells you what is missing:
+- **Get … files from CurseForge** downloads them with your key. Files whose authors block other apps are left
+  for you: open their page from the instance's **Content** tab, then tap **Import downloaded files**.
+- No key yet? Add it in **Settings → CurseForge**, then press **Play** again.
+- **Disable 1 mod** turns the checker off so you can play without the files. Mods that need them may not work.
+
+With a key saved, the files are downloaded while the pack installs.
+
 ### Dependencies, duplicates and updates
 - Required mods are installed along with the one you choose.
 - If the same mod is already there from the other site or added by hand, the app doesn't add a second copy.

@@ -113,10 +113,14 @@ object CoreModule {
     fun updateChecker(sources: dev.verdant.core.content.ContentSources) = dev.verdant.core.content.UpdateChecker(sources)
 
     @Provides @Singleton
+    fun packFiles(sources: dev.verdant.core.content.ContentSources) = dev.verdant.core.content.modpack.PackFiles(sources)
+
+    @Provides @Singleton
     fun modpackInstaller(
         paths: LauncherPaths, instances: dev.verdant.core.repo.InstanceRepository,
         sources: dev.verdant.core.content.ContentSources, games: dev.verdant.core.install.GameInstaller,
-    ) = dev.verdant.core.content.modpack.ModpackInstaller(paths, instances, sources, games)
+        packFiles: dev.verdant.core.content.modpack.PackFiles,
+    ) = dev.verdant.core.content.modpack.ModpackInstaller(paths, instances, sources, games, packFiles)
 
     @Provides @Singleton
     fun controlSettings(paths: LauncherPaths) = dev.verdant.core.settings.ControlSettingsStore(paths.controls)

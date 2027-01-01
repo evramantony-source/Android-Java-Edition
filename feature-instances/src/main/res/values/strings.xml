@@ -223,6 +223,8 @@
     <string name="update_loader">Update loader</string>
     <string name="update_loader_to">Update to %1$s. Mods and worlds stay in place.</string>
     <string name="loader_update_offer">This %1$s version works, but %2$s is newer</string>
+    <string name="manual_pack_body">The pack couldn\'t include these because they are only on CurseForge. With your CurseForge key (Settings → CurseForge) the launcher gets most of them for you. Or open each page, download the file, then tap Import downloaded files.</string>
+    <string name="manual_fetch">Get them from CurseForge</string>
     <string name="manual_import">Import downloaded files</string>
     <string name="updates_unchecked">%1$d files from CurseForge couldn\'t be checked. Check your key in Settings &gt; CurseForge and your connection.</string>
 </resources>

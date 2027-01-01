@@ -205,8 +205,9 @@ class ContentActions @Inject constructor(
         }
         onCreated(result.instance.id)
         if (result.manual.isEmpty()) return "Created ${result.instance.name}"
-        _blocked.value = BlockedDownload(result.manual, gameDir(result.instance))
-        return "Created ${result.instance.name}; ${result.manual.size} files must be downloaded by hand (see the instance)"
+        // Files the pack left out and CurseForge wasn't asked about (no key) have their own card and launch check.
+        result.manual.filter { it.sha1 != null }.takeIf { it.isNotEmpty() }?.let { _blocked.value = BlockedDownload(it, gameDir(result.instance)) }
+        return "Created ${result.instance.name}; ${result.manual.size} files are still missing (see the instance's Content tab)"
     }
 
     /** Takes the files the player downloaded themselves. Only the exact files CurseForge lists are accepted. */
@@ -261,7 +262,7 @@ class ContentActions @Inject constructor(
             try {
                 val r = modpacks.install(file) { s, p -> h.update(s, p) }
                 onCreated(r.instance.id)
-                if (r.manual.isEmpty()) "Created ${r.instance.name}" else "Created ${r.instance.name}; ${r.manual.size} files must be downloaded by hand (see the instance)"
+                if (r.manual.isEmpty()) "Created ${r.instance.name}" else "Created ${r.instance.name}; ${r.manual.size} files are still missing (see the instance's Content tab)"
             } finally {
                 file.delete()
                 _changes.update { it + 1 }

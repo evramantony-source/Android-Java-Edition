@@ -97,4 +97,16 @@ class PreLaunchCheckerTest {
         // Works, only outdated: nothing stops the launch.
         assertEquals(emptyList<String>(), ids(i.copy(loaderProblem = p.copy(blocks = false))))
     }
+
+    @Test fun packFilesStopPlayOnlyWhileTheCheckerModIsOn() {
+        val missing = MissingPackFiles(listOf("A", "B", "C", "D"), canDownload = true, hasKey = true)
+        val i = base.copy(loader = LoaderType.FABRIC, packFiles = missing, mods = listOf(ModJar("checker.jar", "missingmodschecker", "Fabric", 0)))
+        val issues = PreLaunchChecker.check(i).associateBy { it.id }
+        assertEquals(LaunchFix.GetPackFiles(4), issues.getValue("pack-files").fix)
+        assertEquals(LaunchFix.DisableMods(listOf("checker.jar")), issues.getValue("pack-files-checker").fix)
+        val noKey = PreLaunchChecker.check(i.copy(packFiles = missing.copy(canDownload = false, hasKey = false))).first { it.id == "pack-files" }
+        assertEquals(null, noKey.fix)
+        assertTrue(noKey.detail, "Settings → CurseForge" in noKey.detail)
+        assertTrue(PreLaunchChecker.check(i.copy(mods = emptyList())).none { it.id.startsWith("pack-files") })
+    }
 }

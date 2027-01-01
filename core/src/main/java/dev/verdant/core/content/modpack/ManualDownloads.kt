@@ -24,6 +24,8 @@ data class ManualFile(
     val iconUrl: String? = null,
     /** File of an older version, removed once this one is in place. */
     val replaces: String? = null,
+    /** CurseForge was asked about this file and it can't be downloaded for the player. */
+    val lookedUp: Boolean = false,
 )
 
 /** The files an instance still waits for, kept in `.verdant/manual.json` until they are imported or dismissed. */
@@ -62,6 +64,12 @@ object ManualDownloads {
         write(gameDir, list(gameDir).filterNot { (it.folder to it.fileName) in new } + files)
     }
 
+    /** Swaps one waiting entry for another; it is dropped if its file is there now. */
+    fun replace(gameDir: File, old: ManualFile, new: ManualFile) = synchronized(lock) {
+        write(gameDir, list(gameDir).map { if (it == old) new else it })
+        list(gameDir)
+    }
+
     fun dismiss(gameDir: File) = synchronized(lock) { store(gameDir).delete() }
 
     /**
@@ -85,7 +93,7 @@ object ManualDownloads {
                 File(gameDir, "${m.folder}/$old$DISABLED").delete()
             }
             if (m.folder == "mods") SameMod.copiesOf(gameDir, clean).forEach { SameMod.turnOff(it) }
-            if (m.platform != null) ContentIndex.put(gameDir, IndexEntry(m.platform, m.projectId, m.versionId, m.versionNumber, m.folder, clean, sha, m.title, m.iconUrl, null, file.length()))
+            if (m.platform != null && m.projectId.isNotEmpty()) ContentIndex.put(gameDir, IndexEntry(m.platform, m.projectId, m.versionId, m.versionNumber, m.folder, clean, sha, m.title, m.iconUrl, null, file.length()))
         }
         write(gameDir, waiting - m)
         Result.Added(m)

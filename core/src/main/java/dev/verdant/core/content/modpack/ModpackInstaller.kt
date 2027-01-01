@@ -46,6 +46,7 @@ class ModpackInstaller(
     private val instances: InstanceRepository,
     private val sources: ContentSources,
     private val games: GameInstaller,
+    private val packFiles: PackFiles = PackFiles(sources),
 ) {
     /** Reads [file] without changing anything. */
     suspend fun inspect(file: File): PackInfo = withContext(Dispatchers.IO) {
@@ -97,10 +98,19 @@ class ModpackInstaller(
             File(gameDir, ".verdant").mkdirs()
             File(gameDir, ".verdant/pack.json").writeText(LenientJson.encodeToString(PackSource.serializer(), source ?: PackSource(info.format, info.name, info.version)))
             ManualDownloads.add(gameDir, manual)
+            // Files the pack itself can't include. Without a key, or if CurseForge can't be reached,
+            // they stay on the instance's list and Play asks about them.
+            if (packFiles.canFetch(packFiles.note(gameDir))) try {
+                packFiles.fetch(gameDir, onProgress)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.w("ModpackInstaller", "some of the pack's CurseForge files weren't downloaded: ${e.message}")
+            }
             // Fetch the game and loader now so the first Play starts at once; Play repairs it if this fails.
             onProgress("Installing Minecraft ${info.mcVersion}", null)
             runCatching { inst = games.ensureInstalled(inst, false) { p -> onProgress(p.stage, if (p.total > 0) p.fraction else null) } }
-            PackResult(inst, manual)
+            PackResult(inst, ManualDownloads.list(gameDir))
         } catch (e: Throwable) {
             runCatching { instances.delete(inst.id) }
             throw e

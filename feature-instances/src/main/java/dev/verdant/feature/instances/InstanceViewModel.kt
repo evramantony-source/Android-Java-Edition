@@ -69,6 +69,7 @@ data class InstanceUi(
     val meta: Map<String, ItemMeta> = emptyMap(),
     /** Modpack files the user still has to download by hand. */
     val manual: List<dev.verdant.core.content.modpack.ManualFile> = emptyList(),
+    val canFetchPackFiles: Boolean = false,
     val screenshots: List<File> = emptyList(),
     /** World whose data packs are open, and its packs. */
     val datapackWorld: WorldInfo? = null,
@@ -115,6 +116,7 @@ class InstanceViewModel @Inject constructor(
     private val paths: dev.verdant.core.paths.LauncherPaths,
     private val compat: dev.verdant.core.compat.CompatStore,
     val modFixer: dev.verdant.feature.modadvice.ModFixer,
+    private val packFiles: dev.verdant.core.content.modpack.PackFiles,
 ) : ViewModel() {
     /** Local server (Settings → Features) is on. */
     val serverOn: StateFlow<Boolean> = settings.settings
@@ -207,7 +209,7 @@ class InstanceViewModel @Inject constructor(
             }
             Triple(files, meta, dev.verdant.core.content.modpack.ModpackInstaller.manualFiles(dir))
         }
-        _ui.update { it.copy(content = content, meta = meta, manual = manual) }
+        _ui.update { it.copy(content = content, meta = meta, manual = manual, canFetchPackFiles = packFiles.canFetch(manual)) }
     }
 
     /** Opens the "Add OptiFine" picker (Forge instances use OptiFine as a mod). */
@@ -238,6 +240,17 @@ class InstanceViewModel @Inject constructor(
             }
             refreshContentNow()
             "Added to mods"
+        }
+    }
+
+    /** Gets the files a pack couldn't include from CurseForge, with the saved key. */
+    fun fetchPackFiles() {
+        val inst = instance.value ?: return
+        tasks.run("Getting ${inst.name}'s files from CurseForge") { h ->
+            val dir = repo.gameDirFor(inst, settings.current().game)
+            val added = try { packFiles.fetch(dir) { text, p -> h.update(text, p) } } finally { refreshContentNow() }
+            val left = _ui.value.manual.size
+            if (left == 0) "Added $added files" else "Added $added files; $left must be downloaded by hand"
         }
     }
 

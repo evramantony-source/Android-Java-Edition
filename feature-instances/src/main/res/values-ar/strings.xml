@@ -223,6 +223,8 @@
     <string name="update_loader">تحديث المُحمِّل</string>
     <string name="update_loader_to">التحديث إلى %1$s. تبقى التعديلات والعوالم في مكانها.</string>
     <string name="loader_update_offer">إصدار %1$s هذا يعمل، لكن %2$s أحدث</string>
+    <string name="manual_pack_body">لم تستطع الحزمة تضمين هذه الملفات لأنها متوفرة على CurseForge فقط. باستخدام مفتاح CurseForge (الإعدادات ← CurseForge) ينزّل المشغّل معظمها لك. أو افتح كل صفحة ونزّل الملف، ثم اضغط «استيراد الملفات المنزّلة».</string>
+    <string name="manual_fetch">نزّلها من CurseForge</string>
     <string name="manual_import">استيراد الملفات المنزّلة</string>
     <string name="updates_unchecked">تعذّر فحص %1$d من ملفات CurseForge. تحقق من مفتاحك في الإعدادات &gt; CurseForge ومن اتصالك.</string>
 </resources>

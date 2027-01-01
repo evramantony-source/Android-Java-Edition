@@ -24,6 +24,14 @@
     <string name="fix_disable_mod_ids">عطّل %1$s</string>
     <string name="fix_storage">افتح إعدادات التخزين</string>
     <string name="fix_battery">افتح موفّر البطارية</string>
+    <plurals name="fix_pack_files">
+        <item quantity="zero">نزّل الملفات من CurseForge</item>
+        <item quantity="one">نزّل ملفًا واحدًا من CurseForge</item>
+        <item quantity="two">نزّل ملفين من CurseForge</item>
+        <item quantity="few">نزّل %1$d ملفات من CurseForge</item>
+        <item quantity="many">نزّل %1$d ملفًا من CurseForge</item>
+        <item quantity="other">نزّل %1$d ملف من CurseForge</item>
+    </plurals>
     <string name="fix_repair">أصلح ملفات اللعبة</string>
     <string name="fix_shaders">أوقف المظلِّلات</string>
     <string name="fix_find_mod">ابحث عن %1$s</string>

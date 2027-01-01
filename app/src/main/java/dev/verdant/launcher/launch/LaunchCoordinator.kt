@@ -63,6 +63,8 @@ class LaunchCoordinator @Inject constructor(
     private val compat: dev.verdant.core.compat.CompatStore,
     private val modFixer: dev.verdant.feature.modadvice.ModFixer,
     private val sync: dev.verdant.feature.sync.SyncManager,
+    private val packFiles: dev.verdant.core.content.modpack.PackFiles,
+    private val sources: dev.verdant.core.content.ContentSources,
 ) : LaunchController {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val _state = MutableStateFlow<LaunchState>(LaunchState.Idle)
@@ -125,6 +127,19 @@ class LaunchCoordinator @Inject constructor(
                 }
                 LaunchFix.DisableShaders -> ShaderSwitch.off(instances.gameDirFor(inst, settings.current().game))
                 LaunchFix.Repair -> verifyNext = true
+                is LaunchFix.GetPackFiles -> {
+                    _state.value = LaunchState.Working(instanceId, "Getting the pack's files from CurseForge", null)
+                    val failed = try {
+                        packFiles.fetch(instances.gameDirFor(inst, settings.current().game)) { text, p -> _state.value = LaunchState.Working(instanceId, text, p) }
+                        null
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        e.message ?: e.javaClass.simpleName
+                    }
+                    _state.value = LaunchState.Idle
+                    if (failed != null) return@launch fail(instanceId, failed, "Press Play to try the remaining files again.")
+                }
                 is LaunchFix.UpdateLoader -> {
                     _state.value = LaunchState.Working(instanceId, "Updating ${inst.loader.display}", null)
                     val target = fix.version ?: runCatching { gameInstaller.loaderVersions(inst.loader, inst.mcVersion).firstOrNull { it.suggested }?.version }.getOrNull()
@@ -294,6 +309,11 @@ class LaunchCoordinator @Inject constructor(
         val loaderUpdate = if (loaderProblem == null || loaderProblem.unsupported) null else kotlinx.coroutines.withTimeoutOrNull(8_000) {
             runCatching { gameInstaller.loaderVersions(inst.loader, inst.mcVersion).firstOrNull { it.suggested } }.getOrNull()?.let { it.version to it.display }
         }
+        // A pack's own list of CurseForge files matters only while its checker mod is on (D-125).
+        val missingPackFiles = if (mods.none { it.modId == dev.verdant.core.content.modpack.PackFiles.CHECKER_ID }) null else runCatching {
+            val missing = dev.verdant.core.content.modpack.PackFiles.missing(gameDir)
+            if (missing.isEmpty()) null else dev.verdant.core.launch.MissingPackFiles(missing.map { it.title }, packFiles.canFetch(packFiles.note(gameDir)), sources.curseforge != null)
+        }.getOrNull()
         CheckInput(
             mcVersion = inst.mcVersion,
             loader = inst.loader,
@@ -312,6 +332,7 @@ class LaunchCoordinator @Inject constructor(
             loaderVersion = inst.loaderVersion,
             loaderProblem = loaderProblem,
             loaderUpdate = loaderUpdate,
+            packFiles = missingPackFiles,
         )
     }
 
