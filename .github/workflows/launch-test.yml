@@ -17,7 +17,7 @@ on:
         type: boolean
         default: false
       versions:
-        description: Instead of the standard rows, launch these (comma-separated; a version, loader:version, e.g. forge:1.20.1, loader:version:build, e.g. quilt:26.4.1:0.30.2, a Modrinth modpack as pack:<slug>:<loader>:<version>)
+        description: Instead of the standard rows, launch these (comma-separated; a version, loader:version, e.g. forge:1.20.1, loader:version:build, e.g. quilt:26.4.1:0.30.2, a Modrinth modpack as pack:<slug>:<loader>:<version>, or pack:<slug>!<text>:<loader>:<version> to turn off the mods with <text> in their file name)
         type: string
         default: ""
       renderer:

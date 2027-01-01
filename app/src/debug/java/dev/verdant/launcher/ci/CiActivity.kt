@@ -256,7 +256,9 @@ class CiActivity : ComponentActivity() {
          */
         suspend fun modpack(spec: String, version: String, loader: LoaderType): Instance {
             val platform = if (spec.substringBefore(':') == "curseforge") dev.verdant.core.content.Platform.CURSEFORGE else dev.verdant.core.content.Platform.MODRINTH
-            val id = spec.substringAfter(':')
+            // "<slug>!<text>": mods whose file name contains <text> are turned off before the launch.
+            val id = spec.substringAfter(':').substringBefore('!')
+            val turnOff = spec.substringAfter('!', "")
             val src = runCatching { a.sources[platform] }.getOrElse {
                 result("modpack-install", false, "SKIP ${platform.name}: ${it.message}"); throw it
             }
@@ -297,6 +299,10 @@ class CiActivity : ComponentActivity() {
             // Fabric/Quilt profiles reuse the vanilla version's jar; Forge/NeoForge make their own profile too.
             check("modpack-game-installed", a.paths.versionJson(inst.versionId).isFile && a.paths.clientJar(inst.mcVersion).isFile,
                 "profile ${inst.versionId} and the ${inst.mcVersion} client jar")
+            if (turnOff.isNotBlank()) {
+                val off = mods.filter { it.name.contains(turnOff, ignoreCase = true) && dev.verdant.core.content.SameMod.turnOff(it) }
+                check("modpack-turned-off", off.isNotEmpty(), "turned off for this row: ${off.map { it.name }}")
+            }
             result("modpack-install", true, "${v.versionNumber}: ${mods.size} mods, ${inst.loader} ${inst.loaderVersion ?: ""}")
             return inst
         }
