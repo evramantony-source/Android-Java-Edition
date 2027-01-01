@@ -230,7 +230,21 @@ display_test_sdl() { # 26.x rows the emulator can't draw: orientation and sizes 
   dstep "orientation and sizes with an SDL window" $DCHECK layout "$OUT/display-sdl.txt" "$DISPLAY_SCALE" sdl
 }
 
+# A game that stops logging: asks the in-game helper (OptionsBridge, threads=1) what every Java thread
+# is doing, keeps the answer as threads-<n>.txt and prints the main thread's stack.
+dump_threads() {
+  local b="$1/.verdant/bridge" f="$OUT/threads-$2.txt" i
+  adb shell "rm -f '$b/threads.txt'; echo threads=1 > '$b/ci.tmp' && mv '$b/ci.tmp' '$b/cmd-90000$2.properties'" >> "$OUT/pull.txt" 2>&1
+  for i in 1 2 3 4 5 6 7 8 9 10; do
+    sleep 2; timeout 20 adb shell "cat '$b/threads.txt' 2>/dev/null" | tr -d '\r' > "$f"
+    [ -s "$f" ] && break
+  done
+  if [ -s "$f" ]; then log "Main thread (threads-$2.txt):"; awk '/^"main"/{p=1} p&&/^$/{exit} p' "$f" | head -25 | sed 's/^/  /' | tee -a "$OUT/runner.txt"
+  else log "The game didn't answer with its threads (no Java code runs, or quick settings is off)"; fi
+}
+
 deadline=$(( $(date +%s) + TIMEOUT_MIN * 60 ))
+quiet_since=0; quiet_size=-1; dumps=0
 seen_game=0; game_seen_at=0; status=""; lost=0
 while [ "$(date +%s)" -lt "$deadline" ]; do
   sleep 10
@@ -324,6 +338,15 @@ while [ "$(date +%s)" -lt "$deadline" ]; do
         [ "$status" = pass ] || { log "The game didn't open the seed world"; echo "$latest" | grep -iE "server|level|world|quick" | head -30 | tee -a "$OUT/runner.txt"; }
       fi
       break
+    fi
+    # Silence: two thread dumps, after 5 and 10 minutes, then give up after 15.
+    if [ -n "$latest" ] && [ "$seen_game" = 1 ]; then
+      if [ "${#latest}" != "$quiet_size" ]; then quiet_size=${#latest}; quiet_since=$(date +%s); fi
+      quiet=$(( $(date +%s) - quiet_since ))
+      if [ $quiet -ge $(( (dumps + 1) * 300 )) ] && [ "$dumps" -lt 2 ]; then
+        dumps=$((dumps+1)); log "latest.log hasn't grown for $((quiet/60)) minutes"; dump_threads "$gd" "$dumps"
+      fi
+      if [ $quiet -ge 900 ] && [ -z "$LIMIT" ]; then log "The game stopped for 15 minutes (see threads-*.txt)"; status=stalled; break; fi
     fi
     crashes=$(timeout 15 adb shell "ls '$gd/crash-reports' 2>/dev/null | wc -l" 2>/dev/null | tr -d '\r ')
     if [[ "$crashes" =~ ^[1-9][0-9]*$ ]]; then

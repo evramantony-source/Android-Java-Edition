@@ -17,7 +17,8 @@
  *  - Compiled for Java 8 bytecode with no Java 9+ API used directly, so it loads on every runtime.
  *
  * Protocol (files in the folder given as the agent argument):
- *  launcher → game: cmd-<seq>.properties   get=1 | set.<key>=<value> ... | save=1
+ *  launcher → game: cmd-<seq>.properties   get=1 | set.<key>=<value> ... | save=1 | threads=1
+ *  game → threads.txt                      what every Java thread is doing (threads=1), for a game that hangs
  *  game → launcher: state.properties       status, namespace, error, value.<key>, result.<key>, seq
  *  names.properties (written by the launcher): runtime names of the game's members for obfuscated
  *  versions, per namespace: ns.<namespace>.<logical key>=<owner class>|<member name>|<descriptor>.
@@ -150,6 +151,21 @@ public final class OptionsBridge implements Runnable {
         }
     }
 
+    private void writeThreads() throws Exception {
+        StringBuilder b = new StringBuilder("Threads at ").append(System.currentTimeMillis()).append('\n');
+        for (Map.Entry<Thread, StackTraceElement[]> e : Thread.getAllStackTraces().entrySet()) {
+            Thread t = e.getKey();
+            b.append("\n\"").append(t.getName()).append("\" ").append(t.getState()).append(t.isDaemon() ? " daemon" : "").append('\n');
+            for (StackTraceElement s : e.getValue()) b.append("    at ").append(s).append('\n');
+        }
+        File tmp = new File(dir, "threads.tmp");
+        OutputStream o = new FileOutputStream(tmp);
+        try { o.write(b.toString().getBytes("UTF-8")); } finally { o.close(); }
+        File out = new File(dir, "threads.txt");
+        out.delete();
+        if (!tmp.renameTo(out)) throw new java.io.IOException("could not write threads.txt");
+    }
+
     private static long seqOf(File f) {
         try {
             String n = f.getName();
@@ -162,6 +178,10 @@ public final class OptionsBridge implements Runnable {
     private void handle(Properties p, long cmdSeq) throws Exception {
         seq = cmdSeq;
         results.clear();
+        if ("1".equals(p.getProperty("threads"))) { // works before the game's classes are loaded
+            writeThreads();
+            return;
+        }
         Binding b = bind();
         if (b == null) {
             writeState(error.startsWith("game not ready") ? "waiting" : "unsupported");
