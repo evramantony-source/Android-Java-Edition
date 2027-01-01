@@ -13,6 +13,7 @@ import android.content.Context
 import android.os.Build
 import android.os.LocaleList
 import android.system.Os
+import android.system.OsConstants
 import android.util.ArrayMap
 import com.google.gson.Gson
 import com.movtery.zalithlauncher.bridge.LoggerBridge
@@ -250,11 +251,28 @@ class GameLauncher(
 
         ZLBridge.setupExitMethod(context.applicationContext)
         ZLBridge.initializeGameExitHook()
+        answerConsoleQuestions()
         ZLBridge.chdir(gameDir.absolutePath)
 
         val exitCode = VMLauncher.launchJVM(args.toTypedArray())
         LoggerBridge.append("Java Exit code: $exitCode")
         return exitCode
+    }
+
+    /**
+     * Mods show desktop message boxes with LWJGL's tinyfd, which asks on the console when it finds no
+     * dialog program. Nobody can type there, and at the end of the input it asks again forever, so the
+     * game froze (Memory Settings in Better MC BMC2). Standard input gets "Cancel" and "No" ready
+     * instead (D-126); the question itself is still in the log.
+     */
+    private fun answerConsoleQuestions() {
+        runCatching {
+            val answers = File(context.cacheDir, "console-answers.txt").apply { writeText("c\nn\n".repeat(4096)) }
+            val fd = Os.open(answers.path, OsConstants.O_RDONLY, 0)
+            Os.dup2(fd, 0)
+            Os.close(fd)
+            LoggerBridge.appendInfo("Console questions from mods are answered with Cancel/No")
+        }.onFailure { Logger.error(TAG, "console answers not set", it) }
     }
 
     private fun ramAllocation(): Int = request.instance.settings.ramMb ?: request.global.ramMb
