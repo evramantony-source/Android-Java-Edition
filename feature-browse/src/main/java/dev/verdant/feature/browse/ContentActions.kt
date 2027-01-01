@@ -78,6 +78,8 @@ class ContentActions @Inject constructor(
 
     /** Whether a CurseForge key is saved; Browse shows the setup guide without one. */
     val hasCurseForgeKey: StateFlow<Boolean> get() = keys.hasKey
+    /** Changes whenever a key is saved, replaced or removed. */
+    val curseForgeKeyChanges: StateFlow<Int> get() = keys.changes
 
     suspend fun lastPlatform(): Platform = Platform.entries.firstOrNull { it.name == settings.current().browsePlatform } ?: Platform.MODRINTH
     suspend fun rememberPlatform(p: Platform) = settings.update { it.copy(browsePlatform = p.name) }

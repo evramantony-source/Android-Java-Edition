@@ -100,6 +100,13 @@ class CurseForgeTest {
         assertFalse("testing doesn't save", keys.hasKey.value)
     }
 
+    @Test fun replacingAKeyIsNoticed() = run {
+        keys.save("the-wrong-key"); val before = keys.changes.value
+        keys.save(FakeCurseForge.KEY)
+        assertTrue("Browse reloads on this", keys.changes.value > before)
+        assertEquals(1, sources[Platform.CURSEFORGE].search(SearchQuery("enough")).total)
+    }
+
     @Test fun keyIsStoredEncryptedAndCanBeRemoved() = run {
         keys.save(" ${FakeCurseForge.KEY} ")
         assertTrue(keys.hasKey.value)

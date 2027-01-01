@@ -65,7 +65,7 @@ class ProjectViewModel @Inject constructor(
     init {
         load()
         // Back from Settings with a key: try again.
-        viewModelScope.launch { actions.hasCurseForgeKey.drop(1).collect { if (it && _ui.value.keyProblem) load() } }
+        viewModelScope.launch { actions.curseForgeKeyChanges.drop(1).collect { if (actions.hasCurseForgeKey.value && _ui.value.keyProblem) load() } }
         viewModelScope.launch { actions.busy.collect { b -> _ui.update { it.copy(busy = id in b) } } }
         viewModelScope.launch { actions.changes.drop(1).collect { refreshInstalled() } }
         viewModelScope.launch { favorites.load(); favorites.items.collect { _ui.update { it.copy(favorite = favorites.isFavorite(platform, it.project?.summary?.id ?: id)) } } }

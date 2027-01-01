@@ -134,8 +134,8 @@ class BrowseViewModel @Inject constructor(
             val platform = if (query.isNotEmpty() && last == Platform.CURSEFORGE && !_ui.value.hasCurseForgeKey) Platform.MODRINTH else last
             _ui.update { it.copy(platform = platform) }
             reload()
-            actions.hasCurseForgeKey.drop(1).collect { has ->
-                _ui.update { it.copy(hasCurseForgeKey = has) }
+            actions.curseForgeKeyChanges.drop(1).collect {
+                _ui.update { it.copy(hasCurseForgeKey = actions.hasCurseForgeKey.value) }
                 if (_ui.value.platform == Platform.CURSEFORGE) reload()
             }
         }
