@@ -94,11 +94,17 @@ object CoreModule {
     }
 
     @Provides @Singleton
-    fun contentSources(@Named("curseforgeKey") cfKey: String): dev.verdant.core.content.ContentSources =
-        dev.verdant.core.content.ContentSources(
-            dev.verdant.core.content.ModrinthSource(),
-            cfKey.takeIf { it.isNotBlank() }?.let { dev.verdant.core.content.CurseForgeSource(it) },
-        )
+    fun curseForgeKeys(@ApplicationContext ctx: Context) = dev.verdant.core.content.CurseForgeKeyStore(
+        // Private to the app and outside everything that is shared, exported or backed up (D-122).
+        java.io.File(ctx.noBackupFilesDir, "curseforge.key"), KeystoreCipher("verdant_curseforge_key"),
+    )
+
+    @Provides @Singleton
+    fun curseForge() = dev.verdant.core.content.CurseForgeSource()
+
+    @Provides @Singleton
+    fun contentSources(keys: dev.verdant.core.content.CurseForgeKeyStore, curseForge: dev.verdant.core.content.CurseForgeSource): dev.verdant.core.content.ContentSources =
+        dev.verdant.core.content.ContentSources(dev.verdant.core.content.ModrinthSource(), curseForge) { keys.hasKey.value }
 
     @Provides @Singleton
     fun contentInstaller(sources: dev.verdant.core.content.ContentSources) = dev.verdant.core.content.ContentInstaller(sources)

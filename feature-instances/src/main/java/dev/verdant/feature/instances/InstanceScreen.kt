@@ -246,7 +246,7 @@ private fun ContentTab(i: Instance, ui: InstanceUi, vm: InstanceViewModel, onBro
                 Text(if (updatable.isEmpty()) stringResource(R.string.updates_check) else stringResource(R.string.updates_available, updatable.size))
             }
         }
-        if (ui.manual.isNotEmpty()) item { ManualDownloadsCard(ui.manual, vm::dismissManual) }
+        if (ui.manual.isNotEmpty()) item { ManualDownloadsCard(ui.manual, { u -> vm.importManual(u) }, { vm.dismissManual() }) }
         if (ui.kind == ContentKind.MODS && i.loader == LoaderType.FORGE) item {
             TextButton(onClick = vm::openOptiFine) { Icon(Icons.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.add_optifine)) }
         }

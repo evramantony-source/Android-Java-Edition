@@ -9,6 +9,7 @@ import androidx.core.content.pm.ShortcutManagerCompat
 import dagger.hilt.android.AndroidEntryPoint
 import dev.verdant.core.backup.BackupStore
 import dev.verdant.core.content.ContentInstaller
+import dev.verdant.core.content.FakeCurseForge
 import dev.verdant.core.repo.ContentKind
 import dev.verdant.core.content.ContentSources
 import dev.verdant.core.content.InstallTarget
@@ -58,6 +59,8 @@ class CiActivity : ComponentActivity() {
     @Inject lateinit var sources: ContentSources
     @Inject lateinit var contentInstaller: ContentInstaller
     @Inject lateinit var updates: UpdateChecker
+    @Inject lateinit var curseForge: dev.verdant.core.content.CurseForgeSource
+    @Inject lateinit var curseForgeKeys: dev.verdant.core.content.CurseForgeKeyStore
     @Inject lateinit var catalog: dev.verdant.core.install.VersionCatalog
     @Inject lateinit var paths: dev.verdant.core.paths.LauncherPaths
     @Inject lateinit var sync: dev.verdant.feature.sync.SyncManager
@@ -130,6 +133,7 @@ class CiActivity : ComponentActivity() {
                 "launch" -> launch(e)
                 "precheck" -> precheck()
                 "crash" -> crashScreen()
+                "curseforge" -> curseForge()
                 "backup" -> backup()
                 "updates" -> updates()
                 "shortcuts" -> shortcuts()
@@ -457,6 +461,74 @@ class CiActivity : ComponentActivity() {
                 .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK))
             kotlinx.coroutines.delay(3000)
             result("crash", true, "crash screen opened")
+        }
+
+        /**
+         * CurseForge without a real key: a small server in this process answers like CurseForge's
+         * API and download hosts ([FakeCurseForge]). Everything else is the app's own code, with the
+         * real Android Keystore and the real game install for the modpack. Then the launcher opens
+         * on Browse without a key, and scripts/ci/curseforge-ui.py drives the screens.
+         */
+        suspend fun curseForge() {
+            account()
+            a.settings.update { it.copy(firstRunDone = true, browsePlatform = "CURSEFORGE") }
+            val cf = kotlinx.coroutines.withContext(Dispatchers.IO) { FakeCurseForge().start() } // stays up for the screens
+            a.curseForge.base = cf.base
+            dev.verdant.core.net.CurseForgeAuth.isHost = cf.isHost
+            val curse = dev.verdant.core.content.Platform.CURSEFORGE
+            val problem = dev.verdant.core.net.CurseForgeAuth.KEY_PROBLEM
+            suspend fun message(block: suspend () -> Unit): String = try { block(); "no error" } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { e.message ?: e.toString() }
+
+            a.curseForgeKeys.remove()
+            message { a.sources[curse] }.let { check("curseforge-no-key", it == problem && cf.hits.isEmpty(), "\"$it\", ${cf.hits.size} requests sent") }
+
+            a.curseForgeKeys.save("an-invalid-key")
+            message { a.sources[curse].search(dev.verdant.core.content.SearchQuery("jei")) }.let { check("curseforge-invalid-key", it == problem, "search: \"$it\"") }
+            val jei = cf.file(9102)
+            message { dev.verdant.core.net.Http.download(listOf(cf.base.removeSuffix("/v1") + "/edge/9102/jei-2.jar"), File(context.cacheDir, "jei.jar"), FakeCurseForge.sha1(jei.bytes), jei.bytes.size.toLong()) }
+                .let { check("curseforge-invalid-key-download", it.startsWith(problem) && "Size mismatch" !in it, "download: \"$it\"") }
+
+            a.curseForgeKeys.save(FakeCurseForge.KEY)
+            a.curseForge.testKey(null)
+            val keyFile = File(context.noBackupFilesDir, "curseforge.key")
+            check("curseforge-key-encrypted", keyFile.isFile && FakeCurseForge.KEY !in keyFile.readText(), "the Keystore-encrypted file has ${keyFile.length()} bytes")
+
+            val hit = a.sources[curse].search(dev.verdant.core.content.SearchQuery("enough", ProjectType.MOD, "1.20.1", listOf("fabric"))).hits.singleOrNull()
+            check("curseforge-search", hit?.id == "238222", "found ${hit?.title}")
+
+            val inst = instance("ci-curseforge", "1.20.1", LoaderType.FABRIC)
+            val dir = gameDir(inst)
+            val target = InstallTarget(dir, "1.20.1", listOf("fabric"), ProjectType.MOD)
+            fun mods(d: File) = File(d, "mods").list().orEmpty().sorted()
+            a.contentInstaller.install(a.contentInstaller.plan(target, hit!!))
+            check("curseforge-mod", mods(dir) == listOf("fabric-api-1.jar", "jei-2.jar"), "mod and required dependency: ${mods(dir)}")
+            a.contentInstaller.install(a.contentInstaller.plan(target, cf.summary(500002)))
+            val far = cf.hits.last { it.path.startsWith("/cdn") }
+            check("curseforge-key-dropped", "far-1.jar" in mods(dir) && far.host == "localhost" && far.key == null, "after a redirect to ${far.host} the key was ${if (far.key == null) "not sent" else "SENT"}")
+
+            val packInst = modpack("curseforge:600001", "1.20.1", LoaderType.FABRIC)
+            val packDir = gameDir(packInst)
+            val waiting = dev.verdant.core.content.modpack.ManualDownloads.list(packDir)
+            check("curseforge-modpack", mods(packDir) == listOf("fabric-api-1.jar", "jei-2.jar") && File(packDir, "config/mock.txt").isFile, "mods ${mods(packDir)}")
+            check("curseforge-blocked", waiting.singleOrNull()?.pageUrl == "https://www.curseforge.com/minecraft/mc-mods/closed-mod/files/9201" && cf.hits.none { "9201/" in it.path && !it.path.startsWith("/v1") },
+                "left to the player: ${waiting.map { it.pageUrl }}")
+            val picked = File(context.cacheDir, "closed-1 (1).jar").apply { writeBytes(cf.file(9201).bytes) }
+            val added = dev.verdant.core.content.modpack.ManualDownloads.import(packDir, picked, picked.name)
+            check("curseforge-blocked-import", added is dev.verdant.core.content.modpack.ManualDownloads.Result.Added && "closed-1.jar" in mods(packDir), "$added")
+
+            // The key as text in any file the app wrote: settings, logs, instances, databases, caches.
+            val roots = listOfNotNull(context.dataDir, context.getExternalFilesDir(null), context.externalCacheDir)
+            val leaks = kotlinx.coroutines.withContext(Dispatchers.IO) {
+                roots.flatMap { r -> r.walkTopDown().filter { it.isFile && it.length() in 1..8_000_000 && it.extension != "jar" }.filter { f -> runCatching { FakeCurseForge.KEY in f.readText(Charsets.ISO_8859_1) }.getOrDefault(false) }.toList() }
+            }
+            check("curseforge-key-not-in-files", leaks.isEmpty(), "files with the key as text: ${leaks.map { it.path }}")
+
+            a.curseForgeKeys.remove()
+            check("curseforge-key-removed", !keyFile.exists() && !a.curseForgeKeys.hasKey.value, "key file deleted")
+            context.startActivity(android.content.Intent(context, dev.verdant.launcher.MainActivity::class.java)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK))
+            kotlinx.coroutines.delay(3000)
+            result("curseforge", true, "all checks passed, launcher opened for the screen checks")
         }
 
         // --------------------------------------------------------------- Q6 local server (D-120)

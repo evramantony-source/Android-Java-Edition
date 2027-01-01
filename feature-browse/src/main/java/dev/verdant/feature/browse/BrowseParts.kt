@@ -56,6 +56,7 @@ fun ProjectType.icon(): ImageVector = when (this) {
     ProjectType.RESOURCE_PACK -> Icons.ResourcePacks
     ProjectType.SHADER -> Icons.Shaders
     ProjectType.DATAPACK -> Icons.DataPacks
+    ProjectType.WORLD -> Icons.Worlds
 }
 
 fun ProjectType.label(): Int = when (this) {
@@ -64,6 +65,7 @@ fun ProjectType.label(): Int = when (this) {
     ProjectType.RESOURCE_PACK -> R.string.type_resource_packs
     ProjectType.SHADER -> R.string.type_shaders
     ProjectType.DATAPACK -> R.string.type_datapacks
+    ProjectType.WORLD -> R.string.type_worlds
 }
 
 /** Project icon from the platform, or the type's symbol while it loads / when there is none. */
@@ -177,6 +179,9 @@ fun PlanDialog(title: String, plan: InstallPlan, onConfirm: () -> Unit, onDismis
                 }
             }
             if (plan.alreadyInstalled) item { Text(stringResource(R.string.already_installed), color = MaterialTheme.colorScheme.primary) }
+            items(plan.duplicates) { d ->
+                Text(stringResource(R.string.plan_duplicate, d.title, d.platform?.display ?: stringResource(R.string.plan_by_hand), d.fileName), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.tertiary)
+            }
             if (plan.items.size > 1) item { Text(pluralStringResource(R.plurals.with_dependencies, plan.items.size - 1, plan.items.size - 1), style = MaterialTheme.typography.titleSmall) }
             items(plan.items) { it ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -185,6 +190,7 @@ fun PlanDialog(title: String, plan: InstallPlan, onConfirm: () -> Unit, onDismis
                     Column(Modifier.weight(1f)) {
                         Text(it.title, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(it.file.fileName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (it.blocked) Text(stringResource(R.string.plan_blocked), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
                     }
                 }
             }
@@ -199,6 +205,6 @@ fun PlanDialog(title: String, plan: InstallPlan, onConfirm: () -> Unit, onDismis
             }
         }
     },
-    confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(if (plan.alreadyInstalled) R.string.reinstall else R.string.install)) } },
+    confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(if (plan.alreadyInstalled) R.string.reinstall else if (plan.duplicates.isNotEmpty()) R.string.plan_replace else R.string.install)) } },
     dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
 )

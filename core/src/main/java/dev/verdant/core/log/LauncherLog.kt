@@ -34,8 +34,8 @@ class LauncherLog(private val dir: File) {
     fun write(level: Char, tag: String, message: String, error: Throwable? = null, now: Long = System.currentTimeMillis()): Unit = synchronized(lock) {
         val w = writer ?: return
         runCatching {
-            w.write("${TIME.get()!!.format(Date(now))} $level/$tag: $message\n")
-            if (error != null) w.write(StringWriter().also { error.printStackTrace(PrintWriter(it)) }.toString())
+            w.write("${TIME.get()!!.format(Date(now))} $level/$tag: ${dev.verdant.core.net.CurseForgeAuth.redact(message)}\n")
+            if (error != null) w.write(dev.verdant.core.net.CurseForgeAuth.redact(StringWriter().also { error.printStackTrace(PrintWriter(it)) }.toString()))
             w.flush()
         }
         Unit

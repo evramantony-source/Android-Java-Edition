@@ -75,6 +75,7 @@ private enum class Section(val title: Int, val summary: Int, val icon: ImageVect
     SYNC(R.string.s_sync, R.string.s_sync_sum, Icons.Backup),
     JAVA(R.string.s_java, R.string.s_java_sum, Icons.Memory),
     DOWNLOADS(R.string.s_downloads, R.string.s_downloads_sum, Icons.Download),
+    CURSEFORGE(R.string.s_curseforge, R.string.s_curseforge_sum, Icons.Browse),
     DIAGNOSTICS(R.string.s_diagnostics, R.string.s_diagnostics_sum, Icons.Bug),
     FEATURES(R.string.s_features, R.string.s_features_sum, Icons.Tune),
     ABOUT(R.string.s_about, R.string.s_about_sum, Icons.Info),
@@ -101,6 +102,7 @@ fun SettingsScreen(
     if (s == Section.CONTROLS) { controls { section = null }; return }
     if (s == Section.CONTROLLER) { controller { section = null }; return }
     if (s == Section.SYNC) { sync { section = null }; return }
+    if (s == Section.CURSEFORGE) { CurseForgeScreen(onBack = { section = null }); return }
     val launcher by vm.settings.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
         if (s == null) {
@@ -120,7 +122,7 @@ fun SettingsScreen(
                 Section.DOWNLOADS -> Downloads(vm)
                 Section.DIAGNOSTICS -> Diagnostics(vm, onEngineTest)
                 Section.FEATURES -> Features(vm)
-                Section.ABOUT, Section.CONTROLS, Section.CONTROLLER, Section.SYNC -> Unit
+                Section.ABOUT, Section.CONTROLS, Section.CONTROLLER, Section.SYNC, Section.CURSEFORGE -> Unit
             }
         }
     }

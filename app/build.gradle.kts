@@ -50,8 +50,6 @@ android {
         buildConfigField("String", "APP_IDENTIFIER", "\"$appIdentifier\"")
         buildConfigField("String", "GIT_SHA", "\"$shortSha\"")
         buildConfigField("String", "MS_CLIENT_ID", "\"${System.getenv("MS_CLIENT_ID") ?: ""}\"")
-        // Optional; without it Browse offers Modrinth only. CurseForge keys contain "$", which is fine in a Java string.
-        buildConfigField("String", "CURSEFORGE_API_KEY", "\"${(System.getenv("CURSEFORGE_API_KEY") ?: "").replace("\\", "\\\\").replace("\"", "\\\"")}\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -116,6 +114,8 @@ android {
         warningsAsErrors = false
     }
     testOptions { unitTests.isReturnDefaultValues = true }
+    // The mock CurseForge, for the emulator check in src/debug.
+    sourceSets { named("debug") { kotlin.directories.add("$rootDir/core/src/mockapi/java") } }
 }
 
 // ---- asset post-processing (port of Zalith Launcher 2's build logic, GPL-3.0) ---------------
@@ -226,6 +226,7 @@ dependencies {
     implementation(libs.androidx.ui.graphics)
     implementation(libs.androidx.ui.tooling.preview)
     debugImplementation(libs.androidx.ui.tooling)
+    debugImplementation(libs.okhttp.mockwebserver) // the mock CurseForge of the emulator check
     implementation(libs.androidx.material3)
     implementation(libs.androidx.hilt.navigation.compose)
     implementation(libs.androidx.hilt.lifecycle.viewmodel.compose)

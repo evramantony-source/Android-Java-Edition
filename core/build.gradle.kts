@@ -17,6 +17,8 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     testOptions { unitTests.isReturnDefaultValues = true }
+    // The mock CurseForge, shared with the app's debug-only emulator checks.
+    sourceSets { named("test") { kotlin.directories.add("src/mockapi/java") } }
 }
 
 ksp {

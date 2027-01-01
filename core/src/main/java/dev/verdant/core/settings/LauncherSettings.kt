@@ -40,6 +40,8 @@ data class LauncherSettings(
     val libraryGrid: Boolean = true,
     /** First-run device auto-tuning has run (it never overrides settings changed by hand). */
     val autoTuned: Boolean = false,
+    /** The platform chosen last in Browse: MODRINTH or CURSEFORGE. (The CurseForge key is not a setting: it must never be in a backup.) */
+    val browsePlatform: String = "MODRINTH",
     /** Ids of optional features (see [Feature]) the user turned off. */
     val disabledFeatures: Set<String> = emptySet(),
 )

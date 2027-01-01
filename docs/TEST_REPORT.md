@@ -727,15 +727,17 @@ For each row, create the instance, tap **Play**, and check that the main menu ap
 2. Install Mod Menu again. **Expected:** the button reads **Installed**. The dialog says this version
    is already installed.
 
-### P4-9: CurseForge (only if the build has `CURSEFORGE_API_KEY`)
-1. In **Browse**, the platform pills show **Modrinth** and **CurseForge**. Pick **CurseForge** and
-   search `Just Enough Items` from a Forge 1.20.1 instance's **Browse** (Content tab).
-   **Expected:** results from CurseForge. **Install** adds JEI to the instance.
-2. Without the key, **Expected:** only Modrinth is offered.
-3. If a CurseForge pack includes a file whose author blocks downloads from other apps,
-   **Expected:** after the install, the instance shows **N files need a manual download** with
-   **Open page**. Download the file in your browser and add it with **Content → Add from file**. The card
-   disappears once the file is there.
+### P4-9: CurseForge
+1. Without a key, **Browse → CurseForge**. **Expected:** a short setup guide, not an empty page.
+2. **Enter key**, type something wrong, **Save**. **Expected:** "CurseForge key missing or invalid".
+3. Save your real key. **Expected:** "CurseForge accepts this key." Back in Browse, results appear.
+4. Try each type (modpacks, mods, resource packs, shaders, data packs, worlds), a search, each sorting,
+   and the version, loader and category filters. Open a project: description, versions, gallery.
+5. Install `Just Enough Items` to a Forge 1.20.1 instance. **Expected:** it appears in the instance.
+6. Install a mod whose author blocks other apps. **Expected:** **Open page** opens CurseForge in the
+   browser; after downloading, **Import file** adds it. Another file is refused with a reason.
+7. Close and reopen the app. **Expected:** Browse is still on CurseForge.
+8. **Settings → CurseForge → Remove**. **Expected:** Browse shows the guide again; installed mods stay.
 
 ### P4-10: Import a modpack from a file
 For each file you can get, tap the **upload** icon at the top of **Library** and choose it:

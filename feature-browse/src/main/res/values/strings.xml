@@ -29,7 +29,6 @@
     <string name="any">Any</string>
     <string name="loader">Loader</string>
     <string name="categories">Categories</string>
-    <string name="cf_one_category">CurseForge filters by one category at a time; the first one chosen is used.</string>
     <string name="done">Done</string>
     <string name="sort_relevance">Relevance</string>
     <string name="sort_downloads">Downloads</string>
@@ -78,4 +77,25 @@
     <string name="id_not_found">No project with that ID or link.</string>
     <string name="open">Open</string>
     <string name="install_instead">Install %1$s instead</string>
+    <string name="type_worlds">Worlds</string>
+    <string name="cf_guide_title">CurseForge needs your own free key</string>
+    <string name="cf_guide_why">CurseForge only answers apps that send an API key. Setting it up takes a few minutes, once.</string>
+    <string name="cf_guide_1">Tap Get a key and sign in to the CurseForge console.</string>
+    <string name="cf_guide_2">Create an API key and copy it.</string>
+    <string name="cf_guide_3">Come back, tap Enter key and paste it.</string>
+    <string name="cf_get_key">Get a key</string>
+    <string name="cf_enter_key">Enter key</string>
+    <plurals name="blocked_title">
+        <item quantity="one">%1$d file to download yourself</item>
+        <item quantity="other">%1$d files to download yourself</item>
+    </plurals>
+    <string name="blocked_body">The author doesn\'t allow other apps to download this. Open its CurseForge page, download the file, then come back and import it.</string>
+    <string name="blocked_open">Open page</string>
+    <string name="blocked_import">Import file</string>
+    <string name="blocked_later">You can also import it later on the instance\'s Content tab.</string>
+    <string name="blocked_close">Close</string>
+    <string name="plan_blocked">You download this one on CurseForge\'s page</string>
+    <string name="plan_duplicate">%1$s is already installed (%2$s: %3$s). Installing replaces that file, because two copies stop the game from starting.</string>
+    <string name="plan_by_hand">added by hand</string>
+    <string name="plan_replace">Replace</string>
 </resources>

@@ -22,6 +22,41 @@ If an instance uses a loader version that can't start its Minecraft version, Pla
 **Update loader to …**; one tap updates it and starts the game. The same button is on the instance
 page, and in its **Settings** tab whenever a newer version exists. Mods and worlds stay in place.
 
+## Modrinth and CurseForge
+
+**Browse** has a **Modrinth | CurseForge** switch at the top, and the app remembers your last choice.
+Both work the same way: search, sorting, filters (type, Minecraft version, loader, category), project
+pages with description, versions and gallery, and **Install**. CurseForge also offers worlds, which are
+added to an instance as a new world. An existing world is never written over.
+
+### Your CurseForge key
+CurseForge only answers apps that send an API key, so you need your own. It's free. Modrinth needs none.
+1. Open **Settings → CurseForge → Open CurseForge console**, sign in and create an API key.
+2. Copy the key, paste it under **API key** and tap **Save**. The app tests it right away.
+3. **Test** checks the saved key again. **Remove** deletes it; your installed mods stay.
+
+The key is stored encrypted on this device only and is sent only to CurseForge. It isn't in logs, crash
+reports, exported instances or backups, so you enter it again on a second device.
+
+"**CurseForge key missing or invalid**" means CurseForge refused the key. Copy the whole key from the
+console again, or create a new one.
+
+### Files you download yourself
+Some authors don't allow other apps to download their files. The app respects that:
+1. Tap **Open page** and download the file from CurseForge in your browser.
+2. Go back and tap **Import file**. You can also do this later on the instance's **Content** tab with
+   **Import downloaded files**.
+
+Only the exact file CurseForge lists is accepted; its name doesn't matter.
+
+### Dependencies, duplicates and updates
+- Required mods are installed along with the one you choose.
+- If the same mod is already there from the other site or added by hand, the app doesn't add a second copy.
+  It asks before replacing the mod you chose, and it keeps a dependency you already have. If it only notices
+  a copy after the download (same mod ID inside the file), it turns the other copy off instead of deleting it.
+- Updates for mods installed from CurseForge come from CurseForge. All other mods are looked up on Modrinth.
+  If CurseForge can't be asked, the update list says how many files weren't checked.
+
 ## In-game quick settings
 
 Open the game menu (the round button over the game) and pick **Quick settings**. The top shows the

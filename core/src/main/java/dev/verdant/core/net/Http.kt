@@ -24,6 +24,9 @@ internal fun retryAfter(r: okhttp3.Response): Long? = r.header("Retry-After")?.t
 /** Thrown after every URL and retry failed; [message] is user-presentable. */
 class DownloadFailedException(message: String, cause: Throwable?) : IOException(message, cause)
 
+/** SHA-1 of nothing: a few game assets really are empty files. */
+private const val EMPTY_SHA1 = "da39a3ee5e6b4b0d3255bfef95601890afd80709"
+
 object Http {
     var userAgent = "VerdantLauncher/1.0"
 
@@ -35,6 +38,7 @@ object Http {
             .callTimeout(10, TimeUnit.MINUTES)
             .retryOnConnectionFailure(true)
             .followRedirects(true)
+            .addNetworkInterceptor(CurseForgeAuth.interceptor)
             .build()
     }
 
@@ -71,6 +75,8 @@ object Http {
                     return block(url)
                 } catch (e: CancellationException) {
                     throw e
+                } catch (e: CurseForgeKeyException) {
+                    throw e // the same answer every time, and the message must reach the player as it is
                 } catch (e: HttpException) {
                     last = e
                     if (e.code == 404 || e.code == 403) break
@@ -118,7 +124,9 @@ object Http {
 
     /**
      * Downloads to [target] atomically through a ".part" file. If [sha1] is given the result
-     * must match, otherwise the attempt fails and is retried.
+     * must match, otherwise the attempt fails and is retried. [size] only counts without a
+     * [sha1]: modpacks list wrong sizes for files that are otherwise exactly right (the Better MC
+     * packs do, D-123), and a matching SHA-1 already proves every byte.
      */
     suspend fun download(
         urls: List<String>,
@@ -132,6 +140,7 @@ object Http {
             val part = File(target.path + ".part")
             val md = MessageDigest.getInstance("SHA-1")
             client.newCall(Request.Builder().url(url).header("User-Agent", userAgent).build()).execute().use { r ->
+                if ((r.code == 401 || r.code == 403) && CurseForgeAuth.isHost(r.request.url)) throw CurseForgeKeyException(r.code)
                 if (!r.isSuccessful) throw HttpException(r.code, url, retryAfter(r))
                 r.body.byteStream().use { input ->
                     part.outputStream().use { out ->
@@ -147,7 +156,10 @@ object Http {
                     }
                 }
             }
-            if (size > 0 && part.length() != size) {
+            if (part.length() == 0L && size != 0L && !sha1.equals(EMPTY_SHA1, ignoreCase = true)) {
+                part.delete(); throw IOException("The server sent an empty file for ${target.name}")
+            }
+            if (sha1 == null && size > 0 && part.length() != size) {
                 part.delete(); throw IOException("Size mismatch for ${target.name}: ${part.length()} != $size")
             }
             if (sha1 != null) {

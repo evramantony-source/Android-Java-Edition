@@ -33,6 +33,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -53,7 +56,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.verdant.core.content.Platform
 import dev.verdant.core.content.ProjectType
 import dev.verdant.core.content.SortOrder
 import dev.verdant.ui.components.ChoiceRow
@@ -66,20 +68,22 @@ import dev.verdant.ui.components.Pill
 import dev.verdant.ui.components.VerdantCard
 
 /** Tab order follows Modrinth: modpacks first, then mods and packs. */
-private val TYPES = listOf(ProjectType.MODPACK, ProjectType.MOD, ProjectType.RESOURCE_PACK, ProjectType.DATAPACK, ProjectType.SHADER)
+private val TYPES = listOf(ProjectType.MODPACK, ProjectType.MOD, ProjectType.RESOURCE_PACK, ProjectType.DATAPACK, ProjectType.SHADER, ProjectType.WORLD)
 
 /**
- * Browse Modrinth (and CurseForge when the build has a key). With an instance ([onBack] set,
+ * Browse Modrinth or CurseForge (which needs the player's own key). With an instance ([onBack] set,
  * opened from its Content tab) results follow that instance's game version and loader.
  */
 @Composable
 fun BrowseScreen(
     onOpenProject: (platform: String, id: String, instanceId: String?) -> Unit,
     onBack: (() -> Unit)? = null,
+    onCurseForgeKey: () -> Unit = {},
     vm: BrowseViewModel = hiltViewModel(),
 ) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val instances by vm.instances.collectAsStateWithLifecycle()
+    val blocked by vm.blocked.collectAsStateWithLifecycle()
     var filters by rememberSaveable { mutableStateOf(false) }
     val list = rememberLazyListState()
     val nearEnd by remember { derivedStateOf { list.layoutInfo.visibleItemsInfo.lastOrNull()?.index?.let { it >= list.layoutInfo.totalItemsCount - 4 } == true } }
@@ -94,8 +98,15 @@ fun BrowseScreen(
             }
         }
         item {
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                ui.platforms.forEachIndexed { i, p ->
+                    SegmentedButton(selected = ui.platform == p, onClick = { vm.setFavoritesOnly(false); vm.setPlatform(p) }, shape = SegmentedButtonDefaults.itemShape(i, ui.platforms.size)) { Text(p.display) }
+                }
+            }
+        }
+        item {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TYPES.forEach { t -> Pill(stringResource(t.label()), ui.type == t, onClick = { vm.setType(t) }) }
+                TYPES.filter { it in ui.types }.forEach { t -> Pill(stringResource(t.label()), ui.type == t, onClick = { vm.setType(t) }) }
             }
         }
         item {
@@ -108,8 +119,14 @@ fun BrowseScreen(
         }
         item { Toolbar(ui, vm, onFilters = { filters = true }) }
         if (ui.type != ProjectType.MODPACK) item { TargetBar(ui, vm, instances.map { it.id to it.name }) }
-        ui.error?.let { e -> item { ErrorCard(e, ui.fix, action = { TextButton(onClick = { vm.search() }) { Text(stringResource(R.string.retry)) } }) } }
-        if (ui.loading) item { Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
+        ui.error?.let { e -> item { ErrorCard(e, ui.fix, action = {
+            Row {
+                if (ui.keyProblem) TextButton(onClick = onCurseForgeKey) { Text(stringResource(R.string.cf_enter_key)) }
+                TextButton(onClick = { vm.search() }) { Text(stringResource(R.string.retry)) }
+            }
+        }) } }
+        if (ui.needsKey) item { CurseForgeGuide(onCurseForgeKey) }
+        else if (ui.loading) item { Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
         else if (ui.hits.isEmpty() && ui.error == null) item {
             if (ui.favoritesOnly) EmptyState(Icons.HeartOutline, stringResource(R.string.no_favorites), stringResource(R.string.no_favorites_body))
             else EmptyState(Icons.Search, stringResource(R.string.no_results), stringResource(R.string.no_results_body))
@@ -128,6 +145,7 @@ fun BrowseScreen(
     ui.pickTargetFor?.let { p -> TargetPicker(p, instances, vm::pickTarget, vm::dismissDialogs) }
     ui.pickWorldFor?.let { (_, worlds) -> WorldPicker(worlds, vm::pickWorld, vm::dismissDialogs) }
     ui.confirm?.let { plan -> PlanDialog(ui.confirmTitle, plan, vm::confirmInstall, vm::dismissDialogs, vm::installAlternative) }
+    blocked?.let { BlockedDialog(it, { u -> vm.importBlocked(u) }, vm::dismissBlocked) }
     if (ui.idOpen) OpenByIdDialog(ui, vm)
     ui.message?.let { m ->
         AlertDialog(onDismissRequest = vm::clearMessage, text = { Text(m) }, confirmButton = { TextButton(onClick = vm::clearMessage) { Text(stringResource(R.string.ok)) } })
@@ -141,7 +159,6 @@ private fun Toolbar(ui: BrowseUi, vm: BrowseViewModel, onFilters: () -> Unit) {
     val active = listOfNotNull(ui.gameVersion.takeIf { ui.lockedTarget == null }, ui.loader).size + ui.categories.size
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (ui.platforms.size > 1) ui.platforms.forEach { p -> Pill(p.display, !ui.favoritesOnly && ui.platform == p, onClick = { vm.setFavoritesOnly(false); vm.setPlatform(p) }) }
             Pill(stringResource(R.string.favorites), ui.favoritesOnly, onClick = { vm.setFavoritesOnly(!ui.favoritesOnly) })
         }
         if (!ui.favoritesOnly) {
@@ -234,7 +251,6 @@ private fun FilterSheet(ui: BrowseUi, vm: BrowseViewModel, onDismiss: () -> Unit
                     cats.forEach { c -> FilterChip(c.id in ui.categories, { vm.toggleCategory(c.id) }, label = { Text(c.name) }) }
                 }
             }
-            if (ui.platform == Platform.CURSEFORGE && ui.categories.size > 1) Text(stringResource(R.string.cf_one_category), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         OutlinedButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)) { Text(stringResource(R.string.done)) }
     }

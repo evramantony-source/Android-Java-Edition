@@ -11,15 +11,28 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 
 /**
- * CurseForge API v1 (https://docs.curseforge.com). Needs the key from the CURSEFORGE_API_KEY
- * build secret. The key is only ever sent to api.curseforge.com, so no mirror is used here.
+ * CurseForge API v1 (https://docs.curseforge.com). Every call needs the player's own API key,
+ * which the network layer adds (see [dev.verdant.core.net.CurseForgeAuth]); no mirror is used here,
+ * because a mirror would have to be given the key. [base] is only changed by tests.
  */
-class CurseForgeSource(private val apiKey: String, private val base: String = API) : ContentSource {
+class CurseForgeSource(@Volatile var base: String = API) : ContentSource {
     override val platform = Platform.CURSEFORGE
 
-    private val headers get() = mapOf("x-api-key" to apiKey)
-    private suspend fun get(path: String) = apiCall(listOf(base + path), "CurseForge", headers)
+    private suspend fun get(path: String) = apiCall(listOf(base + path), "CurseForge")
     private suspend fun data(path: String) = LenientJson.parseToJsonElement(get(path)).jsonObject
+
+    /** Asks CurseForge whether [key] works (null: the saved one), without saving it. Returns on success, throws [CurseForgeKeyProblem] if refused. */
+    suspend fun testKey(key: String?) = withContext(Dispatchers.IO) {
+        val clean = key?.let { dev.verdant.core.net.CurseForgeAuth.clean(it) ?: throw CurseForgeKeyProblem() }
+        apiCall(listOf("$base/games/$GAME"), "CurseForge", clean?.let { mapOf(dev.verdant.core.net.CurseForgeAuth.HEADER to it) }.orEmpty())
+        Unit
+    }
+
+    /** What CurseForge offers now, from its own list of sections; everything known if that list can't be read. */
+    override suspend fun types(): Set<ProjectType> = withContext(Dispatchers.IO) {
+        val ids = runCatching { data("/categories?gameId=$GAME&classesOnly=true").arr("data").mapNotNull { it.o?.long("id")?.toInt() }.toSet() }.getOrDefault(emptySet())
+        ProjectType.entries.filter { it.classId in ids }.toSet().ifEmpty { ProjectType.entries.toSet() }
+    }
 
     override suspend fun search(q: SearchQuery): SearchPage = withContext(Dispatchers.IO) {
         val o = data("/mods/search?" + searchParams(q))
@@ -35,7 +48,7 @@ class CurseForgeSource(private val apiKey: String, private val base: String = AP
         val links = mod.obj("links")
         Project(
             summary = summary,
-            body = body,
+            body = openLinks(body),
             bodyIsHtml = true,
             gallery = mod.arr("screenshots").mapNotNull { it.o }.mapNotNull { s -> s.str("url")?.let { GalleryImage(it, s.str("title")) } },
             links = buildList {
@@ -46,12 +59,13 @@ class CurseForgeSource(private val apiKey: String, private val base: String = AP
             license = null,
             gameVersions = mod.arr("latestFilesIndexes").mapNotNull { it.o?.str("gameVersion") }.distinct(),
             loaders = mod.arr("latestFilesIndexes").mapNotNull { it.o?.long("modLoader")?.toInt()?.let(::loaderName) }.distinct(),
-            pageUrl = links?.str("websiteUrl") ?: "https://www.curseforge.com/minecraft",
+            pageUrl = links?.str("websiteUrl")?.takeIf { it.startsWith("https://") } ?: projectPage(summary.type, summary.slug, summary.id),
         )
     }
 
     override suspend fun versions(projectId: String, gameVersion: String?, loaders: List<String>): List<ProjectVersion> = withContext(Dispatchers.IO) {
-        val loaderParam = loaders.firstNotNullOfOrNull(::loaderId)
+        // The API takes one loader here; for several (Quilt also runs Fabric mods) the list is filtered below.
+        val loaderParam = loaderIds(loaders).singleOrNull()
         val out = mutableListOf<ProjectVersion>()
         var index = 0
         while (index < 500) { // a few pages are plenty for picking a version
@@ -61,14 +75,16 @@ class CurseForgeSource(private val apiKey: String, private val base: String = AP
                 add("index=$index"); add("pageSize=50")
             }.joinToString("&")
             val o = data("/mods/${enc(projectId)}/files?$params")
-            val page = o.arr("data").mapNotNull { it.o?.let(::parseFile) }
-            out += page
+            val page = o.arr("data").mapNotNull { it.o }
+            out += page.filter { it.bool("isServerPack") != true && it.bool("isAvailable") != false }.map(::parseFile)
             val total = o.obj("pagination")?.long("totalCount") ?: 0
             index += 50
             if (page.isEmpty() || index >= total) break
         }
-        // A file tagged for several loaders matches any of them; drop files for other loaders.
-        val filtered = if (loaders.isEmpty()) out else out.filter { v -> v.loaders.isEmpty() || v.loaders.any { it in loaders } }
+        // A file tagged for several loaders matches any of them. Untagged files (old ones) only count
+        // when no tagged file fits.
+        val wanted = if (loaderIds(loaders).isEmpty()) emptyList() else loaders
+        val filtered = if (wanted.isEmpty()) out else out.filter { v -> v.loaders.any { it in wanted } }.ifEmpty { out.filter { it.loaders.isEmpty() } }
         filtered.sortedByDescending { it.published }
     }
 
@@ -88,7 +104,7 @@ class CurseForgeSource(private val apiKey: String, private val base: String = AP
         if (numbers.isEmpty()) return@withContext emptyList()
         numbers.chunked(500).flatMap { chunk ->
             val body = buildJsonObject { put("modIds", buildJsonArray { chunk.forEach { add(JsonPrimitive(it)) } }) }.toString()
-            LenientJson.parseToJsonElement(apiCall(listOf("$base/mods"), "CurseForge", headers, body)).jsonObject
+            LenientJson.parseToJsonElement(apiCall(listOf("$base/mods"), "CurseForge", postJson = body)).jsonObject
                 .arr("data").mapNotNull { it.o?.let(::parseMod) }
         }
     }
@@ -97,7 +113,7 @@ class CurseForgeSource(private val apiKey: String, private val base: String = AP
     suspend fun files(fileIds: List<Long>): List<ProjectVersion> = withContext(Dispatchers.IO) {
         fileIds.distinct().chunked(500).flatMap { chunk ->
             val body = buildJsonObject { put("fileIds", buildJsonArray { chunk.forEach { add(JsonPrimitive(it)) } }) }.toString()
-            LenientJson.parseToJsonElement(apiCall(listOf("$base/mods/files"), "CurseForge", headers, body)).jsonObject
+            LenientJson.parseToJsonElement(apiCall(listOf("$base/mods/files"), "CurseForge", postJson = body)).jsonObject
                 .arr("data").mapNotNull { it.o?.let(::parseFile) }
         }
     }
@@ -121,25 +137,56 @@ class CurseForgeSource(private val apiKey: String, private val base: String = AP
             ProjectType.RESOURCE_PACK -> 12
             ProjectType.SHADER -> 6552
             ProjectType.DATAPACK -> 6945
+            ProjectType.WORLD -> 17
         }
 
-        private fun typeOf(classId: Int) = when (classId) {
+        fun typeOf(classId: Int) = when (classId) {
             4471 -> ProjectType.MODPACK
             12 -> ProjectType.RESOURCE_PACK
             6552 -> ProjectType.SHADER
             6945 -> ProjectType.DATAPACK
+            17 -> ProjectType.WORLD
             else -> ProjectType.MOD
         }
 
-        /** CurseForge ModLoaderType ids. Quilt maps to Fabric: nearly all Quilt-ready mods there are tagged Fabric. */
-        fun loaderId(name: String): Int? = when (name) {
-            "forge" -> 1
-            "fabric", "quilt" -> 4
-            "neoforge" -> 6
-            else -> null
+        private val ProjectType.section get() = when (this) {
+            ProjectType.MOD -> "mc-mods"
+            ProjectType.MODPACK -> "modpacks"
+            ProjectType.RESOURCE_PACK -> "texture-packs"
+            ProjectType.SHADER -> "shaders"
+            ProjectType.DATAPACK -> "data-packs"
+            ProjectType.WORLD -> "worlds"
+        }
+
+        fun projectPage(type: ProjectType, slug: String, id: String): String =
+            if (slug.isNotBlank()) "https://www.curseforge.com/minecraft/${type.section}/$slug" else "https://www.curseforge.com/projects/$id"
+
+        /** The page of one file, where the player downloads it when its author blocks other apps. */
+        fun filePage(type: ProjectType, slug: String, id: String, fileId: String): String =
+            projectPage(type, slug, id) + if (slug.isNotBlank()) "/files/$fileId" else ""
+
+        /** CurseForge ModLoaderType ids. Quilt also runs Fabric mods, and few mods there are tagged Quilt. */
+        fun loaderIds(loaders: List<String>): List<Int> = loaders.flatMap {
+            when (it) {
+                "forge" -> listOf(1)
+                "fabric" -> listOf(4)
+                "quilt" -> listOf(5, 4)
+                "neoforge" -> listOf(6)
+                else -> emptyList()
+            }
+        }.distinct()
+
+        private val LINKOUT = Regex("(href\\s*=\\s*[\"'])(?:https?://(?:www\\.)?curseforge\\.com)?/linkout\\?remoteUrl=([^\"'&]+)[^\"']*")
+
+        /** CurseForge wraps links in descriptions as /linkout?remoteUrl=…, encoded twice; this puts the real address back. */
+        fun openLinks(html: String): String = LINKOUT.replace(html) { m ->
+            val url = runCatching { java.net.URLDecoder.decode(java.net.URLDecoder.decode(m.groupValues[2], "UTF-8"), "UTF-8") }.getOrNull()
+            m.groupValues[1] + (url?.takeIf { it.startsWith("https://") || it.startsWith("http://") }?.replace("\"", "%22")?.replace("'", "%27") ?: "")
         }
 
         private fun loaderName(id: Int): String? = when (id) { 1 -> "forge"; 4 -> "fabric"; 5 -> "quilt"; 6 -> "neoforge"; else -> null }
+
+        private fun loaderTag(id: Int): String? = when (id) { 1 -> "Forge"; 4 -> "Fabric"; 5 -> "Quilt"; 6 -> "NeoForge"; else -> null }
 
         private val LOADER_TAGS = mapOf("forge" to "forge", "fabric" to "fabric", "quilt" to "quilt", "neoforge" to "neoforge")
 
@@ -157,8 +204,9 @@ class CurseForgeSource(private val apiKey: String, private val base: String = AP
                 add("gameId=$GAME"); add("classId=${q.type.classId}")
                 if (q.text.isNotBlank()) add("searchFilter=" + enc(q.text.trim()))
                 q.gameVersion?.let { add("gameVersion=" + enc(it)) }
-                q.loaders.firstNotNullOfOrNull(::loaderId)?.let { add("modLoaderType=$it") }
-                q.categories.firstOrNull()?.let { add("categoryId=" + enc(it)) }
+                // The list form works without a game version; the single modLoaderType doesn't.
+                loaderIds(q.loaders).mapNotNull(::loaderTag).takeIf { it.isNotEmpty() }?.let { l -> add("modLoaderTypes=" + enc(l.joinToString(",", "[", "]") { "\"$it\"" })) }
+                q.categories.take(10).let { c -> if (c.size == 1) add("categoryId=" + enc(c[0])) else if (c.size > 1) add("categoryIds=" + enc(c.joinToString(",", "[", "]"))) }
                 sort?.let { add("sortField=$it"); add("sortOrder=desc") }
                 add("index=$index"); add("pageSize=$size")
             }.joinToString("&")

@@ -33,8 +33,26 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import java.io.File
+import android.content.Context
+import android.net.Uri
+import android.provider.OpenableColumns
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.verdant.core.content.CurseForgeKeyStore
+import dev.verdant.core.content.modpack.ManualDownloads
+import dev.verdant.core.content.modpack.ManualFile
+import dev.verdant.core.net.sha1
 import javax.inject.Inject
 import javax.inject.Singleton
+
+/** A modpack to install once its file is there. */
+data class PackRequest(val project: ProjectSummary, val version: ProjectVersion, val name: String?)
+
+/**
+ * Files the player must download on CurseForge's own page. They belong to the instance in
+ * [gameDir], or are a modpack file ([pack]) that becomes a new instance. [message]: what was
+ * wrong with the last import.
+ */
+data class BlockedDownload(val files: List<ManualFile>, val gameDir: File? = null, val pack: PackRequest? = null, val message: String? = null)
 
 /** Installing content and modpacks, shared by the Browse and project pages. Work runs as tasks. */
 @Singleton
@@ -47,6 +65,8 @@ class ContentActions @Inject constructor(
     private val tasks: TaskQueue,
     private val paths: LauncherPaths,
     private val compat: dev.verdant.core.compat.CompatStore,
+    private val keys: CurseForgeKeyStore,
+    @ApplicationContext private val context: Context,
 ) {
     private val _changes = MutableStateFlow(0)
     /** Bumped whenever an install finishes, so pages refresh their "Installed" marks. */
@@ -55,6 +75,17 @@ class ContentActions @Inject constructor(
     private val _busy = MutableStateFlow<Set<String>>(emptySet())
     /** Project ids being installed right now. */
     val busy: StateFlow<Set<String>> = _busy.asStateFlow()
+
+    /** Whether a CurseForge key is saved; Browse shows the setup guide without one. */
+    val hasCurseForgeKey: StateFlow<Boolean> get() = keys.hasKey
+
+    suspend fun lastPlatform(): Platform = Platform.entries.firstOrNull { it.name == settings.current().browsePlatform } ?: Platform.MODRINTH
+    suspend fun rememberPlatform(p: Platform) = settings.update { it.copy(browsePlatform = p.name) }
+
+    private val _blocked = MutableStateFlow<BlockedDownload?>(null)
+    /** Files waiting for the player's own download, shown as a dialog on the Browse and project pages. */
+    val blocked: StateFlow<BlockedDownload?> = _blocked.asStateFlow()
+    fun dismissBlocked() { _blocked.value = null }
 
     val instanceList get() = instances.instances
 
@@ -112,8 +143,17 @@ class ContentActions @Inject constructor(
         _busy.update { it + root }
         tasks.run("Installing $title") { h ->
             try {
-                installer.install(plan) { done, total, name -> h.update(name, if (total > 0) done.toFloat() / total else null) }
-                if (plan.items.size == 1) "Installed" else "Installed with ${plan.items.size - 1} dependencies"
+                val r = installer.install(plan) { done, total, name -> h.update(name, if (total > 0) done.toFloat() / total else null) }
+                if (r.blocked.isNotEmpty()) _blocked.value = BlockedDownload(r.blocked, plan.target.gameDir)
+                val done = plan.items.size - r.blocked.size
+                listOfNotNull(
+                    when {
+                        r.blocked.isNotEmpty() -> "${r.blocked.size} ${if (r.blocked.size == 1) "file" else "files"} to download on CurseForge" + if (done > 0) ", $done installed" else ""
+                        done <= 1 -> "Installed"
+                        else -> "Installed with ${done - 1} dependencies"
+                    },
+                    r.notes.joinToString("; ").ifBlank { null },
+                ).joinToString("; ")
             } finally {
                 _busy.update { it - root }
                 _changes.update { it + 1 }
@@ -133,28 +173,84 @@ class ContentActions @Inject constructor(
                 val file = v.files.firstOrNull { it.primary && (it.fileName.endsWith(".mrpack") || it.fileName.endsWith(".zip")) }
                     ?: v.files.firstOrNull { it.fileName.endsWith(".mrpack") || it.fileName.endsWith(".zip") }
                     ?: throw ContentException("${project.title} ${v.versionNumber} has no modpack file.")
-                val url = file.url ?: throw ContentException(
-                    "The author of ${project.title} doesn't allow downloads from other apps.",
-                    "Download the pack from CurseForge in a browser, then use Import in the Library.",
-                )
+                val url = file.url
+                if (url == null) {
+                    _blocked.value = BlockedDownload(
+                        listOf(ManualFile(project.title, InstanceFiles.safeName(file.fileName), "", CurseForgeSource.filePage(ProjectType.MODPACK, project.slug, project.id, v.id), file.sha1, file.size)),
+                        pack = PackRequest(project, v, name),
+                    )
+                    return@run "Download the pack on CurseForge, then import it"
+                }
                 val sha1 = file.sha1 ?: throw ContentException("${project.title} has no published SHA-1, so it can't be verified.")
                 val tmp = File(paths.root, "cache/modpacks/${InstanceFiles.safeName(file.fileName)}")
                 h.update("Downloading ${file.fileName}")
                 Http.download(Mirrors.urlsFor(url), tmp, sha1, file.size)
-                val format = if (project.platform == Platform.MODRINTH) PackFormat.MRPACK else PackFormat.CURSEFORGE
-                val result = try {
-                    modpacks.install(tmp, name ?: project.title, PackSource(format, project.title, v.versionNumber, project.platform, project.id, v.id), project.iconUrl) { s, p -> h.update(s, p) }
-                } finally {
-                    tmp.delete()
-                }
-                onCreated(result.instance.id)
-                if (result.manual.isEmpty()) "Created ${result.instance.name}"
-                else "Created ${result.instance.name}; ${result.manual.size} files must be downloaded by hand (see the instance)"
+                createFrom(tmp, PackRequest(project, v, name), h, onCreated)
             } finally {
                 _busy.update { it - project.id }
                 _changes.update { it + 1 }
             }
         }
+    }
+
+    private suspend fun createFrom(file: File, r: PackRequest, h: TaskQueue.Handle, onCreated: (String) -> Unit = {}): String {
+        val p = r.project
+        val format = if (p.platform == Platform.MODRINTH) PackFormat.MRPACK else PackFormat.CURSEFORGE
+        val result = try {
+            modpacks.install(file, r.name ?: p.title, PackSource(format, p.title, r.version.versionNumber, p.platform, p.id, r.version.id), p.iconUrl) { s, f -> h.update(s, f) }
+        } finally {
+            file.delete()
+        }
+        onCreated(result.instance.id)
+        if (result.manual.isEmpty()) return "Created ${result.instance.name}"
+        _blocked.value = BlockedDownload(result.manual, gameDir(result.instance))
+        return "Created ${result.instance.name}; ${result.manual.size} files must be downloaded by hand (see the instance)"
+    }
+
+    /** Takes the files the player downloaded themselves. Only the exact files CurseForge lists are accepted. */
+    suspend fun importBlocked(uris: List<Uri>) {
+        val state = _blocked.value ?: return
+        val problems = mutableListOf<String>()
+        for (uri in uris) {
+            val (name, file) = copyPicked(uri) ?: run { problems += "Couldn't open that file."; null } ?: continue
+            val pack = state.pack
+            if (pack != null) {
+                val want = state.files.single()
+                if (want.sha1 != null && !withContext(Dispatchers.IO) { file.sha1() }.equals(want.sha1, ignoreCase = true)) {
+                    file.delete(); problems += "$name isn't ${want.fileName} as CurseForge lists it. Download that exact file."; continue
+                }
+                _blocked.value = null
+                tasks.run("Installing ${pack.project.title}") { h -> try { createFrom(file, pack, h) } finally { _changes.update { it + 1 } } }
+                return
+            }
+            val dir = state.gameDir ?: return
+            try {
+                when (val r = withContext(Dispatchers.IO) { ManualDownloads.import(dir, file, name) }) {
+                    is ManualDownloads.Result.Added -> Unit
+                    is ManualDownloads.Result.Different -> problems += "$name isn't the version CurseForge lists for ${r.file.title}. Download that exact file."
+                    ManualDownloads.Result.Unknown -> problems += "$name isn't one of these files."
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                problems += e.message ?: e.toString()
+            } finally {
+                file.delete()
+            }
+        }
+        val waiting = state.gameDir?.let { dir -> withContext(Dispatchers.IO) { ManualDownloads.list(dir) } } ?: state.files
+        val left = state.files.filter { f -> state.pack != null || waiting.any { it.fileName == f.fileName && it.folder == f.folder } }
+        _blocked.value = if (left.isEmpty()) null else state.copy(files = left, message = problems.joinToString("\n").ifBlank { null })
+        _changes.update { it + 1 }
+    }
+
+    private suspend fun copyPicked(uri: Uri): Pair<String, File>? = withContext(Dispatchers.IO) {
+        runCatching {
+            val name = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null } ?: "file"
+            val file = importTemp(name)
+            context.contentResolver.openInputStream(uri)!!.use { i -> file.outputStream().use { i.copyTo(it) } }
+            name to file
+        }.getOrNull()
     }
 
     /** Imports a modpack or exported instance file the user picked. The file is deleted afterwards. */

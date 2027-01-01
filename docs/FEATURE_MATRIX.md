@@ -61,8 +61,8 @@ Status: `Planned (Pn)` → `Implemented` (code in the build; launch-related item
 | Feature | Zalith reference | Module | Status | Test method |
 |---|---|---|---|---|
 | Modrinth search/download (mods, modpacks, RP, shaders, datapacks, worlds) | `game/download/addon/platform/modrinth` | feature-browse | Implemented (P4): search, sort, filters, project page, versions, gallery. Worlds are imported from files (P4-12) | U+M |
-| CurseForge search/download (API key via secret) | `platform/curseforge` | feature-browse | Implemented (P4), with the optional `CURSEFORGE_API_KEY` (D-036). Author-blocked files are listed for manual download (D-037) | U+M |
-| MCIM mirror for CurseForge/Modrinth | `platform/mcim` | feature-browse | Implemented for Modrinth in the BMCLAPI modes (D-039). Not for CurseForge (D-036) | U |
+| CurseForge search/download (player's own API key) | `platform/curseforge` | feature-browse | Implemented: key in Settings → CurseForge (D-122), modpacks, mods, resource packs, shaders, data packs and worlds. Author-blocked files are downloaded by the player and imported (D-037, D-124) | U+M |
+| MCIM mirror for CurseForge/Modrinth | `platform/mcim` | feature-browse | Implemented for Modrinth in the BMCLAPI modes (D-039). Not for CurseForge (D-122) | U |
 | Dependency resolution (required deps auto-install) | `addon/utils` | core | Implemented (P4): required dependencies, already-installed and incompatible checks | U+M |
 | Favourites | `addon/favorites` | feature-browse | Implemented (P4, D-047) | U+M |
 | Search by project ID | `SearchIdScreen.kt` | feature-browse | Implemented (P4): **Open by ID or link** (D-047) | U+M |

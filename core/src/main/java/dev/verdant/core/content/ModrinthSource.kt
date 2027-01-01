@@ -79,6 +79,7 @@ class ModrinthSource(private val base: String = API) : ContentSource {
             ProjectType.RESOURCE_PACK -> "resourcepack"
             ProjectType.SHADER -> "shader"
             ProjectType.DATAPACK -> "datapack"
+            ProjectType.WORLD -> "world" // Modrinth has none; see types()
         }
 
         private fun typeOf(s: String?) = when (s) {

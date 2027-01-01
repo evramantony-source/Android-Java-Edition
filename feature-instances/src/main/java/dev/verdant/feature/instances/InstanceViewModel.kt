@@ -83,6 +83,8 @@ data class UpdatesUi(
     val checking: Boolean = false,
     val list: List<dev.verdant.core.content.ContentUpdate> = emptyList(),
     val error: String? = null,
+    /** CurseForge files that couldn't be checked (no key, or CurseForge didn't answer). */
+    val unchecked: Int = 0,
 )
 
 data class ItemMeta(val title: String, val version: String?, val icon: ByteArray?, val iconUrl: String?, val description: String?) {
@@ -237,6 +239,27 @@ class InstanceViewModel @Inject constructor(
             refreshContentNow()
             "Added to mods"
         }
+    }
+
+    /** Takes files the player downloaded themselves; only the exact files the pack or mod needs are accepted. */
+    fun importManual(uris: List<Uri>) = io {
+        val dir = gameDir() ?: return@io
+        val problems = mutableListOf<String>()
+        for (uri in uris) {
+            val name = displayName(uri) ?: "file"
+            val tmp = copyToTemp(uri, name)
+            try {
+                when (val r = withContext(Dispatchers.IO) { dev.verdant.core.content.modpack.ManualDownloads.import(dir, tmp, name) }) {
+                    is dev.verdant.core.content.modpack.ManualDownloads.Result.Added -> Unit
+                    is dev.verdant.core.content.modpack.ManualDownloads.Result.Different -> problems += "$name isn't the version listed for ${r.file.title}. Download that exact file."
+                    dev.verdant.core.content.modpack.ManualDownloads.Result.Unknown -> problems += "$name isn't one of the files listed here."
+                }
+            } finally {
+                tmp.delete()
+            }
+        }
+        refreshContentNow()
+        if (problems.isNotEmpty()) _ui.update { it.copy(message = problems.joinToString("\n")) }
     }
 
     fun dismissManual() = io { gameDir()?.let { withContext(Dispatchers.IO) { dev.verdant.core.content.modpack.ModpackInstaller.dismissManual(it) } }; refreshContentNow() }
@@ -474,9 +497,10 @@ class InstanceViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 val dir = repo.gameDirFor(inst, settings.current().game)
-                val list = updateChecker.check(dir, inst.mcVersion, inst.loader.contentLoaders(inst.mcVersion))
+                var unchecked = 0
+                val list = updateChecker.check(dir, inst.mcVersion, inst.loader.contentLoaders(inst.mcVersion), onUnchecked = { unchecked = it })
                 _updatable.value = list.associateBy { it.current.path }
-                if (_updates.value != null) _updates.value = UpdatesUi(list = list)
+                if (_updates.value != null) _updates.value = UpdatesUi(list = list, unchecked = unchecked)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -501,10 +525,11 @@ class InstanceViewModel @Inject constructor(
                 backupStore.create(inst, global, note = "Before updating ${selected.size} files", includeWorlds = false)
             }
             val dir = repo.gameDirFor(inst, global)
-            updateChecker.apply(dir, selected) { done, total, title -> h.update(title, done.toFloat() / total.coerceAtLeast(1)) }
+            val result = updateChecker.apply(dir, selected) { done, total, title -> h.update(title, done.toFloat() / total.coerceAtLeast(1)) }
             _updatable.update { m -> m - selected.map { it.current.path }.toSet() }
             refreshContentNow()
-            "Updated ${selected.size}"
+            if (result.blocked.isEmpty()) "Updated ${selected.size}"
+            else "Updated ${selected.size - result.blocked.size}; ${result.blocked.size} must be downloaded by hand (see the Content tab)"
         }
     }
 

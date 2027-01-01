@@ -132,16 +132,16 @@ object InstanceFiles {
 
     /**
      * Unpacks a world zip into `saves/`. The world is the folder holding level.dat (zip root or
-     * one folder down); returns the new world folder. Paths leaving `saves/` are refused.
+     * a few folders down); returns the new world folder. Paths leaving `saves/` are refused.
      */
     fun importWorld(gameDir: File, zip: File, suggestedName: String): File = java.util.zip.ZipFile(zip).use { z ->
         val names = z.entries().asSequence().map { it.name }.toList()
         val levelDat = names.filter { it == "level.dat" || it.endsWith("/level.dat") }.minByOrNull { it.count { c -> c == '/' } }
             ?: throw IllegalArgumentException("That zip doesn't contain a world (no level.dat).")
         val prefix = levelDat.removeSuffix("level.dat")
-        require(prefix.count { it == '/' } <= 1) { "The world is nested too deeply in the zip." }
+        require(prefix.count { it == '/' } <= 3) { "The world is nested too deeply in the zip." }
         val saves = File(gameDir, "saves").apply { mkdirs() }
-        val base = safeName(prefix.trimEnd('/').ifEmpty { suggestedName.removeSuffix(".zip") })
+        val base = safeName(prefix.trimEnd('/').substringAfterLast('/').ifEmpty { suggestedName.removeSuffix(".zip") })
         var target = File(saves, base); var n = 2
         while (target.exists()) target = File(saves, "$base ($n)").also { n++ }
         val root = target.canonicalPath + File.separator

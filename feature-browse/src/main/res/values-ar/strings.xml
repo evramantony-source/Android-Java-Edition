@@ -33,7 +33,6 @@
     <string name="any">أي</string>
     <string name="loader">المحمّل</string>
     <string name="categories">الفئات</string>
-    <string name="cf_one_category">يصفّي CurseForge بفئة واحدة في كل مرة؛ تُستخدم أول فئة مختارة.</string>
     <string name="done">تم</string>
     <string name="sort_relevance">الصلة</string>
     <string name="sort_downloads">التنزيلات</string>
@@ -86,4 +85,29 @@
     <string name="id_not_found">لا يوجد مشروع بهذا المعرّف أو الرابط.</string>
     <string name="open">فتح</string>
     <string name="install_instead">ثبّت %1$s بدلًا منه</string>
+    <string name="type_worlds">العوالم</string>
+    <string name="cf_guide_title">يحتاج CurseForge إلى مفتاحك المجاني</string>
+    <string name="cf_guide_why">لا يستجيب CurseForge إلا للتطبيقات التي ترسل مفتاح API. يستغرق إعداده بضع دقائق، مرة واحدة.</string>
+    <string name="cf_guide_1">اضغط «الحصول على مفتاح» وسجّل الدخول إلى لوحة تحكم CurseForge.</string>
+    <string name="cf_guide_2">أنشئ مفتاح API وانسخه.</string>
+    <string name="cf_guide_3">ارجع واضغط «إدخال المفتاح» وألصقه.</string>
+    <string name="cf_get_key">الحصول على مفتاح</string>
+    <string name="cf_enter_key">إدخال المفتاح</string>
+    <plurals name="blocked_title">
+        <item quantity="zero">لا ملفات لتنزيلها بنفسك</item>
+        <item quantity="one">ملف واحد لتنزيله بنفسك</item>
+        <item quantity="two">ملفان لتنزيلهما بنفسك</item>
+        <item quantity="few">%1$d ملفات لتنزيلها بنفسك</item>
+        <item quantity="many">%1$d ملفًا لتنزيلها بنفسك</item>
+        <item quantity="other">%1$d ملف لتنزيلها بنفسك</item>
+    </plurals>
+    <string name="blocked_body">لا يسمح المؤلف للتطبيقات الأخرى بتنزيل هذا الملف. افتح صفحته على CurseForge ونزّل الملف، ثم ارجع واستورده.</string>
+    <string name="blocked_open">فتح الصفحة</string>
+    <string name="blocked_import">استيراد الملف</string>
+    <string name="blocked_later">يمكنك أيضًا استيراده لاحقًا من تبويب المحتوى في النسخة.</string>
+    <string name="blocked_close">إغلاق</string>
+    <string name="plan_blocked">تنزّل هذا الملف بنفسك من صفحة CurseForge</string>
+    <string name="plan_duplicate">%1$s مثبت بالفعل (%2$s: %3$s). التثبيت يستبدل ذلك الملف، لأن وجود نسختين يمنع اللعبة من البدء.</string>
+    <string name="plan_by_hand">أُضيف يدويًا</string>
+    <string name="plan_replace">استبدال</string>
 </resources>

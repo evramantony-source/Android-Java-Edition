@@ -62,7 +62,7 @@ import dev.verdant.ui.components.relativeTime
 
 /** One project: description, versions and gallery, with install to the chosen instance. */
 @Composable
-fun ProjectScreen(onBack: () -> Unit, vm: ProjectViewModel = hiltViewModel()) {
+fun ProjectScreen(onBack: () -> Unit, onCurseForgeKey: () -> Unit = {}, vm: ProjectViewModel = hiltViewModel()) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val instances by vm.instances.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableIntStateOf(0) }
@@ -84,7 +84,12 @@ fun ProjectScreen(onBack: () -> Unit, vm: ProjectViewModel = hiltViewModel()) {
         }
         when {
             ui.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-            p == null -> Box(Modifier.padding(16.dp)) { ErrorCard(ui.error ?: "", ui.fix, action = { TextButton(onClick = { vm.load() }) { Text(stringResource(R.string.retry)) } }) }
+            p == null -> Box(Modifier.padding(16.dp)) { ErrorCard(ui.error ?: "", ui.fix, action = {
+                Row {
+                    if (ui.keyProblem) TextButton(onClick = onCurseForgeKey) { Text(stringResource(R.string.cf_enter_key)) }
+                    TextButton(onClick = { vm.load() }) { Text(stringResource(R.string.retry)) }
+                }
+            }) }
             else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 item { Header(p, ui, vm) }
                 item {
@@ -126,6 +131,8 @@ fun ProjectScreen(onBack: () -> Unit, vm: ProjectViewModel = hiltViewModel()) {
     }
 
     if (ui.pickTargetOpen && p != null) TargetPicker(p.summary, instances, vm::pickTarget, vm::dismiss)
+    val blocked by vm.blocked.collectAsStateWithLifecycle()
+    blocked?.let { BlockedDialog(it, { u -> vm.importBlocked(u) }, vm::dismissBlocked) }
     ui.pickWorld?.let { WorldPicker(it, vm::pickWorld, vm::dismiss) }
     ui.confirm?.let { plan -> PlanDialog(p?.summary?.title.orEmpty(), plan, vm::confirmInstall, vm::dismiss, vm::installAlternative) }
     ui.message?.let { m -> AlertDialog(onDismissRequest = vm::clearMessage, text = { Text(m) }, confirmButton = { TextButton(onClick = vm::clearMessage) { Text(stringResource(R.string.ok)) } }) }

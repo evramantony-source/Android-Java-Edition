@@ -43,7 +43,7 @@ class ContentSourcesTest {
 
     @Test fun curseForgeParams() {
         val p = CurseForgeSource.searchParams(SearchQuery("", ProjectType.SHADER, "1.21", listOf("quilt"), emptyList(), SortOrder.RELEVANCE, 9990, 50))
-        assertTrue(p, p.contains("classId=6552")); assertTrue(p.contains("modLoaderType=4")); assertTrue(p.contains("sortField=2"))
+        assertTrue(p, p.contains("classId=6552")); assertTrue(p, decode(p).contains("modLoaderTypes=[\"Quilt\",\"Fabric\"]")); assertTrue(p.contains("sortField=2"))
         assertTrue(p.contains("index=9950")) // index + pageSize must stay within 10 000
     }
 

@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.verdant.core.content.Category
 import dev.verdant.core.content.ContentException
+import dev.verdant.core.content.CurseForgeKeyProblem
 import dev.verdant.core.content.Favorite
 import dev.verdant.core.content.FavoritesStore
 import dev.verdant.core.content.InstallPlan
@@ -31,7 +32,10 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 data class BrowseUi(
-    val platforms: List<Platform> = listOf(Platform.MODRINTH),
+    val platforms: List<Platform> = Platform.entries,
+    /** Kinds of project the chosen platform offers. */
+    val types: Set<ProjectType> = ProjectType.entries.toSet() - ProjectType.WORLD,
+    val hasCurseForgeKey: Boolean = false,
     val platform: Platform = Platform.MODRINTH,
     val type: ProjectType = ProjectType.MOD,
     val query: String = "",
@@ -47,6 +51,8 @@ data class BrowseUi(
     val loadingMore: Boolean = false,
     val error: String? = null,
     val fix: String? = null,
+    /** The error is about the CurseForge key: offer its settings page. */
+    val keyProblem: Boolean = false,
     /** Instance content is installed into; filters follow it while [lockToTarget]. */
     val target: Instance? = null,
     val lockToTarget: Boolean = true,
@@ -70,6 +76,8 @@ data class BrowseUi(
     /** A project found by ID, for the screen to open once. */
     val openProject: ProjectSummary? = null,
 ) {
+    /** CurseForge is chosen but there is no key yet: the setup guide takes the place of the results. */
+    val needsKey: Boolean get() = platform == Platform.CURSEFORGE && !hasCurseForgeKey && !favoritesOnly
     val effectiveVersion: String? get() = if (lockedTarget != null) lockedTarget!!.mcVersion else gameVersion
     val lockedTarget: Instance? get() = target?.takeIf { lockToTarget && type != ProjectType.MODPACK }
     val effectiveLoaders: List<String> get() = when {
@@ -99,7 +107,7 @@ class BrowseViewModel @Inject constructor(
     private val favoriteStore: FavoritesStore,
     saved: SavedStateHandle,
 ) : ViewModel() {
-    private val _ui = MutableStateFlow(BrowseUi(platforms = actions.sources.available))
+    private val _ui = MutableStateFlow(BrowseUi(hasCurseForgeKey = actions.hasCurseForgeKey.value))
     val ui: StateFlow<BrowseUi> = _ui.asStateFlow()
     private var searchJob: Job? = null
     val instances get() = actions.instanceList
@@ -120,9 +128,37 @@ class BrowseViewModel @Inject constructor(
             favoriteStore.load()
             favoriteStore.items.collect { f -> _ui.update { it.copy(favorites = f) }; if (_ui.value.favoritesOnly) showFavorites() }
         }
-        loadCategories()
-        search()
-        refreshInstalled()
+        viewModelScope.launch {
+            val last = runCatching { actions.lastPlatform() }.getOrDefault(Platform.MODRINTH)
+            // A crash fix that searches for a missing mod must find something, key or not.
+            val platform = if (query.isNotEmpty() && last == Platform.CURSEFORGE && !_ui.value.hasCurseForgeKey) Platform.MODRINTH else last
+            _ui.update { it.copy(platform = platform) }
+            reload()
+            actions.hasCurseForgeKey.drop(1).collect { has ->
+                _ui.update { it.copy(hasCurseForgeKey = has) }
+                if (_ui.value.platform == Platform.CURSEFORGE) reload()
+            }
+        }
+    }
+
+    val blocked get() = actions.blocked
+    fun importBlocked(uris: List<android.net.Uri>) = viewModelScope.launch { actions.importBlocked(uris) }
+    fun dismissBlocked() = actions.dismissBlocked()
+
+    private fun reload() { loadTypes(); loadCategories(); search(); refreshInstalled() }
+
+    private fun loadTypes() = viewModelScope.launch {
+        val p = _ui.value.platform
+        val known = if (p == Platform.CURSEFORGE) ProjectType.entries.toSet() else ProjectType.entries.toSet() - ProjectType.WORLD
+        setTypes(known)
+        if (p != Platform.CURSEFORGE || _ui.value.needsKey) return@launch
+        val offered = runCatching { actions.sources[p].types() }.getOrDefault(known)
+        if (_ui.value.platform == p) setTypes(offered)
+    }
+
+    private fun setTypes(types: Set<ProjectType>) {
+        _ui.update { it.copy(types = types) }
+        if (_ui.value.type !in types) setType(ProjectType.MOD)
     }
 
     // Favourites (Zalith parity) ---------------------------------------------------------------
@@ -142,7 +178,7 @@ class BrowseViewModel @Inject constructor(
         val q = s.query.trim()
         val list = s.favorites.filter { it.type == s.type && (q.isEmpty() || it.title.contains(q, ignoreCase = true)) }
             .map { f -> fresh[f.platform to f.id] ?: f.toSummary() }
-        _ui.update { it.copy(hits = list, total = list.size, loading = false, loadingMore = false, error = null, fix = null) }
+        _ui.update { it.copy(hits = list, total = list.size, loading = false, loadingMore = false, error = null, fix = null, keyProblem = false) }
     }
 
     private fun refreshFavorites() = viewModelScope.launch {
@@ -183,6 +219,7 @@ class BrowseViewModel @Inject constructor(
     private fun loadCategories() = viewModelScope.launch {
         val s = _ui.value
         _ui.update { it.copy(categoryOptions = emptyList()) }
+        if (s.needsKey) return@launch
         val cats = runCatching { actions.sources[s.platform].categories(s.type) }.getOrDefault(emptyList())
         if (_ui.value.platform == s.platform && _ui.value.type == s.type) _ui.update { it.copy(categoryOptions = cats) }
     }
@@ -192,9 +229,10 @@ class BrowseViewModel @Inject constructor(
     fun search(debounce: Long = 0) {
         if (_ui.value.favoritesOnly) return showFavorites()
         searchJob?.cancel()
+        if (_ui.value.needsKey) { _ui.update { it.copy(hits = emptyList(), total = 0, loading = false, loadingMore = false, error = null, fix = null, keyProblem = false) }; return }
         searchJob = viewModelScope.launch {
             if (debounce > 0) delay(debounce)
-            _ui.update { it.copy(loading = true, error = null, fix = null) }
+            _ui.update { it.copy(loading = true, error = null, fix = null, keyProblem = false) }
             val s = _ui.value
             try {
                 val page = actions.sources[s.platform].search(query(s, 0))
@@ -202,7 +240,7 @@ class BrowseViewModel @Inject constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: ContentException) {
-                _ui.update { it.copy(loading = false, hits = emptyList(), total = 0, error = e.message, fix = e.fix) }
+                _ui.update { it.copy(loading = false, hits = emptyList(), total = 0, error = e.message, fix = e.fix, keyProblem = e is CurseForgeKeyProblem) }
             } catch (e: Exception) {
                 _ui.update { it.copy(loading = false, hits = emptyList(), total = 0, error = e.message ?: e.toString(), fix = null) }
             }
@@ -234,7 +272,8 @@ class BrowseViewModel @Inject constructor(
     fun setPlatform(p: Platform) {
         if (p == _ui.value.platform) return
         _ui.update { it.copy(platform = p, categories = emptySet(), loader = it.loader?.takeIf { l -> loaderOptions(it.type, p).any { o -> o.first == l } }) }
-        loadCategories(); search(); refreshInstalled()
+        viewModelScope.launch { actions.rememberPlatform(p) }
+        reload()
     }
     fun setSort(s: SortOrder) { _ui.update { it.copy(sort = s) }; search() }
     fun setGameVersion(v: String?) { _ui.update { it.copy(gameVersion = v) }; search() }
@@ -272,7 +311,7 @@ class BrowseViewModel @Inject constructor(
         }
         try {
             val plan = actions.plan(target, p, null, world)
-            if (plan.items.size == 1 && plan.missing.isEmpty() && plan.conflicts.isEmpty() && plan.advice.isEmpty() && !plan.alreadyInstalled) actions.install(plan, p.title)
+            if (plan.simple) actions.install(plan, p.title)
             else _ui.update { it.copy(confirm = plan, confirmTitle = p.title) }
         } catch (e: CancellationException) {
             throw e

@@ -17,7 +17,7 @@ on:
         type: boolean
         default: false
       versions:
-        description: Instead of the standard rows, launch these (comma-separated; a version, loader:version, e.g. forge:1.20.1, loader:version:build, e.g. quilt:26.4.1:0.30.2, a Modrinth modpack as pack:<slug>:<loader>:<version>, or a CurseForge one as cfpack:<project id>:<loader>:<version>, which needs the CURSEFORGE_API_KEY secret)
+        description: Instead of the standard rows, launch these (comma-separated; a version, loader:version, e.g. forge:1.20.1, loader:version:build, e.g. quilt:26.4.1:0.30.2, a Modrinth modpack as pack:<slug>:<loader>:<version>)
         type: string
         default: ""
       renderer:
@@ -77,11 +77,10 @@ jobs:
             # An entry is a version ("1.20.1"), loader:version ("forge:1.20.1", "legacy_fabric:1.12.2") or
             # loader:version:build ("quilt:26.4.1:0.30.2"; without a build, the one the launcher picks).
             matrix=$(jq -nc --arg v "$VERSIONS" --arg r "$RENDERER" '{include: [$v | split(",")[] | gsub("^ +| +$"; "") | select(length > 0) |
-              (if startswith("cfpack:") then "curseforge" else "modrinth" end) as $platform |
-              (if startswith("pack:") or startswith("cfpack:") then split(":")[1:] else [""] + (if contains(":") then split(":") else ["vanilla", .] end) end) as [$pack, $loader, $ver, $build] |
+              (if startswith("pack:") then split(":")[1:] else [""] + (if contains(":") then split(":") else ["vanilla", .] end) end) as [$pack, $loader, $ver, $build] |
               (($ver | test("^[0-9]+\\.")) and ($ver | split(".")[0] | tonumber) >= 26) as $new |
               {name: ((if $pack != "" then "Modpack " + $pack + " " else "" end) + (if $loader != "vanilla" then $loader + " " else "" end) + $ver + (if $build then " build " + $build else "" end) + (if $r != "" then " (" + $r + ")" else "" end) + (if $new then " (to renderer)" else "" end)),
-               version: $ver, loader: $loader, loaderVersion: ($build // ""), api: "opengl", modpack: (if $pack != "" then $platform + ":" + $pack else "" end),
+               version: $ver, loader: $loader, loaderVersion: ($build // ""), api: "opengl", modpack: (if $pack != "" then "modrinth:" + $pack else "" end),
                gpu: (if $new then "swangle_indirect" else "swiftshader_indirect" end), limit: (if $new then "renderer" else "" end),
                timeout: (if $pack != "" then 60 elif $loader != "vanilla" then 50 elif $new then 45 else 30 end), renderer: $r}]}')
             echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
@@ -151,9 +150,6 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;${NDK_VERSION}" "platforms;android-37.2" "platform-tools" > /dev/null
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
       - run: ./gradlew --stacktrace assembleUniversalDebug
-        env:
-          # Optional: lets cfpack rows install CurseForge modpacks; without it they report that the build has no CurseForge access.
-          CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
       - uses: actions/upload-artifact@v4
         with:
           name: debug-apk
@@ -316,7 +312,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scenario: [precheck, crash, backup, updates, shortcuts, studio, sync, server, server-fabric, server-forge, server-neoforge]
+        scenario: [precheck, crash, curseforge, backup, updates, shortcuts, studio, sync, server, server-fabric, server-forge, server-neoforge]
     steps:
       - uses: actions/checkout@v4
         with:

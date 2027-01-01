@@ -63,7 +63,6 @@ Add each of these:
 | `KEY_ALIAS` | `verdant` (or the alias you chose) |
 | `KEY_PASSWORD` | the same password again |
 | `MS_CLIENT_ID` | *optional*: an Azure application (client) ID for Microsoft login (see below) |
-| `CURSEFORGE_API_KEY` | *optional*: a CurseForge API key, which turns on CurseForge in Browse (see below) |
 
 Step-by-step instructions for doing this on a phone are in `docs/MAINTENANCE.md` (section 4, "Signing
 secrets"). Or, with the GitHub CLI from the folder that holds the files:
@@ -74,7 +73,6 @@ gh secret set KEYSTORE_PASSWORD      # prompts for the value
 gh secret set KEY_ALIAS --body verdant
 gh secret set KEY_PASSWORD           # prompts for the value
 gh secret set MS_CLIENT_ID           # optional
-gh secret set CURSEFORGE_API_KEY     # optional
 ```
 
 You can delete the `.b64` file afterwards. Keep the `.p12` file backed up somewhere private.
@@ -89,17 +87,11 @@ Offline accounts work without this. To enable Microsoft sign-in:
    it, sign-in fails at the Minecraft step with a clear message.
 4. Copy the **Application (client) ID** into the `MS_CLIENT_ID` secret.
 
-### CurseForge API key (optional)
+### CurseForge
 
-Modrinth needs no key. Without a CurseForge key, Browse offers Modrinth only and CurseForge modpacks
-can't be imported. To turn CurseForge on:
-1. Sign in at the CurseForge for Studios console (console.curseforge.com) and create an API key. You
-   must accept CurseForge's API terms.
-2. Put the key in the `CURSEFORGE_API_KEY` secret.
-
-The key is built into the APK, so anyone who unpacks the APK can read it. The app sends it only to
-`api.curseforge.com`, never through a mirror (DECISIONS D-036). Revoke it in the console if it leaks.
-Builds from forks and pull requests don't get repository secrets, so they have no CurseForge.
+There is no CurseForge build secret. Each player enters their own key in **Settings → CurseForge**, and it
+never leaves their device except to CurseForge (DECISIONS D-122). If the repository still has a
+`CURSEFORGE_API_KEY` secret, nothing reads it: delete it under Settings → Secrets and variables → Actions.
 
 ## 3. Download an APK
 

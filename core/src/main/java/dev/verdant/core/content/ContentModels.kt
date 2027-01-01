@@ -3,13 +3,13 @@ package dev.verdant.core.content
 import dev.verdant.core.model.LoaderType
 import kotlinx.serialization.Serializable
 
-/** Where content comes from. CurseForge is only offered when the build has an API key. */
+/** Where content comes from. CurseForge needs the player's own API key (Settings > CurseForge). */
 @Serializable
 enum class Platform(val display: String) { MODRINTH("Modrinth"), CURSEFORGE("CurseForge") }
 
 /** Kinds of project the Browse page lists. */
 @Serializable
-enum class ProjectType { MOD, MODPACK, RESOURCE_PACK, SHADER, DATAPACK }
+enum class ProjectType { MOD, MODPACK, RESOURCE_PACK, SHADER, DATAPACK, WORLD }
 
 enum class SortOrder { RELEVANCE, DOWNLOADS, FOLLOWS, NEWEST, UPDATED }
 
@@ -94,6 +94,9 @@ data class Category(val id: String, val name: String, val header: String?)
 /** A content error the UI shows as is, with an optional fix. */
 open class ContentException(message: String, val fix: String? = null, cause: Throwable? = null) : Exception(message, cause)
 
+/** No CurseForge key is saved, or CurseForge doesn't accept it; the UI offers the key settings. */
+class CurseForgeKeyProblem : ContentException(dev.verdant.core.net.CurseForgeAuth.KEY_PROBLEM, dev.verdant.core.net.CurseForgeAuth.KEY_FIX)
+
 /** The platform answered 404: the project, version or file doesn't exist (any more). */
 class NotFoundException(message: String) : ContentException(message)
 
@@ -105,6 +108,8 @@ interface ContentSource {
     suspend fun versions(projectId: String, gameVersion: String?, loaders: List<String>): List<ProjectVersion>
     suspend fun version(projectId: String, versionId: String): ProjectVersion
     suspend fun categories(type: ProjectType): List<Category>
+    /** The kinds of project this platform offers. */
+    suspend fun types(): Set<ProjectType> = ProjectType.entries.toSet() - ProjectType.WORLD
     /** Several projects at once, for dependency names. Unknown ids are left out. */
     suspend fun projects(ids: List<String>): List<ProjectSummary>
 
@@ -134,6 +139,7 @@ fun ProjectType.folder(world: String? = null): String = when (this) {
     ProjectType.RESOURCE_PACK -> "resourcepacks"
     ProjectType.SHADER -> "shaderpacks"
     ProjectType.DATAPACK -> "saves/${requireNotNull(world) { "Data packs are installed into a world" }}/datapacks"
+    ProjectType.WORLD -> "saves"
     ProjectType.MODPACK -> throw IllegalArgumentException("Modpacks are installed as a new instance")
 }
 

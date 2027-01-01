@@ -129,7 +129,7 @@
     <string name="tab_screenshots">Screenshots</string>
     <string name="manual_title">%1$d files need a manual download</string>
     <string name="hide">Hide</string>
-    <string name="manual_body">Their authors don\'t allow other apps to download them. Open each page, download the file, then add it here with Add from file (put it in the folder shown).</string>
+    <string name="manual_body">Their authors don\'t allow other apps to download them. Open each page, download the file, then tap Import downloaded files. Only the exact files listed here are accepted.</string>
     <string name="open_page">Open page</string>
     <string name="no_screenshots">No screenshots yet</string>
     <string name="no_screenshots_body">Press F2 in game (or the screenshot button on your controls) to take one.</string>
@@ -223,4 +223,6 @@
     <string name="update_loader">Update loader</string>
     <string name="update_loader_to">Update to %1$s. Mods and worlds stay in place.</string>
     <string name="loader_update_offer">This %1$s version works, but %2$s is newer</string>
+    <string name="manual_import">Import downloaded files</string>
+    <string name="updates_unchecked">%1$d files from CurseForge couldn\'t be checked. Check your key in Settings &gt; CurseForge and your connection.</string>
 </resources>

@@ -6,6 +6,7 @@ import dev.verdant.core.content.ContentSources
 import dev.verdant.core.content.CurseForgeSource
 import dev.verdant.core.content.IndexEntry
 import dev.verdant.core.content.Platform
+import dev.verdant.core.content.ProjectType
 import dev.verdant.core.content.modpack.Packs.text
 import dev.verdant.core.install.GameInstaller
 import dev.verdant.core.install.LenientJson
@@ -24,17 +25,12 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.builtins.ListSerializer
 import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.zip.ZipFile
 
 /** Result of a modpack install. [manual] lists files the user must download themselves. */
 data class PackResult(val instance: Instance, val manual: List<ManualFile>)
-
-/** A CurseForge file whose author blocks third-party downloads; [folder] is where it belongs. */
-@Serializable
-data class ManualFile(val title: String, val fileName: String, val folder: String, val pageUrl: String)
 
 /** Where an instance came from, kept in `.verdant/pack.json` for updates and re-export. */
 @Serializable
@@ -100,7 +96,7 @@ class ModpackInstaller(
             iconUrl?.let { url -> runCatching { Http.download(listOf(url), File(gameDir, "icon.png")); inst = instances.update(inst.id) { it.copy(iconPath = File(gameDir, "icon.png").absolutePath) } ?: inst } }
             File(gameDir, ".verdant").mkdirs()
             File(gameDir, ".verdant/pack.json").writeText(LenientJson.encodeToString(PackSource.serializer(), source ?: PackSource(info.format, info.name, info.version)))
-            if (manual.isNotEmpty()) File(gameDir, MANUAL).writeText(LenientJson.encodeToString(ListSerializer(ManualFile.serializer()), manual))
+            ManualDownloads.add(gameDir, manual)
             // Fetch the game and loader now so the first Play starts at once; Play repairs it if this fails.
             onProgress("Installing Minecraft ${info.mcVersion}", null)
             runCatching { inst = games.ensureInstalled(inst, false) { p -> onProgress(p.stage, if (p.total > 0) p.fraction else null) } }
@@ -112,19 +108,10 @@ class ModpackInstaller(
     }
 
     companion object {
-        private const val MANUAL = ".verdant/manual.json"
-
         /** Files still to be downloaded by hand; ones now present in the instance are dropped. */
-        fun manualFiles(gameDir: File): List<ManualFile> {
-            val f = File(gameDir, MANUAL)
-            if (!f.isFile) return emptyList()
-            val all = runCatching { LenientJson.decodeFromString(ListSerializer(ManualFile.serializer()), f.readText()) }.getOrDefault(emptyList())
-            val left = all.filterNot { m -> File(gameDir, "${m.folder}/${m.fileName}").isFile || File(gameDir, "${m.folder}/${m.fileName}.disabled").isFile }
-            if (left.size != all.size) runCatching { if (left.isEmpty()) f.delete() else f.writeText(LenientJson.encodeToString(ListSerializer(ManualFile.serializer()), left)) }
-            return left
-        }
+        fun manualFiles(gameDir: File): List<ManualFile> = ManualDownloads.list(gameDir)
 
-        fun dismissManual(gameDir: File) = File(gameDir, MANUAL).delete()
+        fun dismissManual(gameDir: File) = ManualDownloads.dismiss(gameDir)
     }
 
     private suspend fun resolveLoaderVersion(type: LoaderType, mc: String, v: String?): String? {
@@ -158,10 +145,7 @@ class ModpackInstaller(
 
     private suspend fun installCurseForge(zip: ZipFile, gameDir: File, onProgress: (String, Float?) -> Unit): List<ManualFile> {
         val (_, files, overrides) = Packs.curseForgeInfo(zip.text(Packs.CF_MANIFEST))
-        val cf = sources.curseforge as? CurseForgeSource ?: throw ContentException(
-            "CurseForge modpacks need CurseForge access, which this build doesn't have.",
-            "Use the Modrinth version of the pack, or build the launcher with the CURSEFORGE_API_KEY secret (docs/BUILD.md).",
-        )
+        val cf = sources[Platform.CURSEFORGE] as CurseForgeSource // says what to do when there is no key
         val wanted = files.filter { it.required }
         onProgress("Reading the pack's file list", null)
         val infos = cf.files(wanted.map { it.fileId }).associateBy { it.id }
@@ -173,14 +157,17 @@ class ModpackInstaller(
             val f = v.primaryFile ?: continue
             val project = projects[w.projectId.toString()]
             val folder = when (project?.type) {
-                dev.verdant.core.content.ProjectType.RESOURCE_PACK -> "resourcepacks"
-                dev.verdant.core.content.ProjectType.SHADER -> "shaderpacks"
+                ProjectType.RESOURCE_PACK -> "resourcepacks"
+                ProjectType.SHADER -> "shaderpacks"
                 else -> "mods"
             }
             val name = dev.verdant.core.repo.InstanceFiles.safeName(f.fileName)
             val title = project?.title ?: name
             if (f.url == null) {
-                manual += ManualFile(title, name, folder, "https://www.curseforge.com/minecraft/mc-mods/${project?.slug ?: w.projectId}/files/${w.fileId}")
+                manual += ManualFile(
+                    title, name, folder, CurseForgeSource.filePage(project?.type ?: ProjectType.MOD, project?.slug.orEmpty(), w.projectId.toString(), w.fileId.toString()),
+                    f.sha1, f.size, Platform.CURSEFORGE, w.projectId.toString(), w.fileId.toString(), v.versionNumber, project?.iconUrl,
+                )
                 continue
             }
             val sha1 = f.sha1 ?: throw ContentException("$title has no SHA-1 on CurseForge, so it can't be verified.")
@@ -238,7 +225,7 @@ class ModpackInstaller(
         jobs.map { j ->
             async {
                 gate.withPermit {
-                    if (!j.target.isValid(j.sha1, j.size)) Http.download(j.urls, j.target, j.sha1, j.size)
+                    if (!j.target.isValid(j.sha1)) Http.download(j.urls, j.target, j.sha1, j.size)
                     val d = done.incrementAndGet()
                     onProgress("Downloading mods $d/${jobs.size}", d.toFloat() / jobs.size.coerceAtLeast(1))
                 }

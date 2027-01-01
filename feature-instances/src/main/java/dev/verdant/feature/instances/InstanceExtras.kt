@@ -82,7 +82,8 @@ fun ContentIcon(meta: ItemMeta?, fallback: androidx.compose.ui.graphics.vector.I
 
 /** Files a CurseForge pack couldn't download because their authors block other apps. */
 @Composable
-fun ManualDownloadsCard(files: List<ManualFile>, onDismiss: () -> Unit) {
+fun ManualDownloadsCard(files: List<ManualFile>, onImport: (List<android.net.Uri>) -> Unit, onDismiss: () -> Unit) {
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { if (it.isNotEmpty()) onImport(it) }
     val uri = LocalUriHandler.current
     VerdantCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -93,6 +94,7 @@ fun ManualDownloadsCard(files: List<ManualFile>, onDismiss: () -> Unit) {
                 TextButton(onClick = onDismiss) { Text(stringResource(R.string.hide)) }
             }
             Text(stringResource(R.string.manual_body), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            androidx.compose.material3.OutlinedButton(onClick = { pick.launch(arrayOf("*/*")) }) { Text(stringResource(R.string.manual_import)) }
             files.forEach { f ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {

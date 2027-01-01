@@ -18,7 +18,7 @@ no launch has been verified on a device yet: see `docs/TEST_REPORT.md` for the l
 - authlib-injector and nide8auth servers.
 
 ### Content
-- Modrinth and CurseForge (with the `CURSEFORGE_API_KEY` build secret) browsing, project pages,
+- Modrinth and CurseForge (with your own key, in Settings → CurseForge) browsing, project pages,
   dependency resolution, favourites and open-by-ID.
 - Modpacks: import `.mrpack`, CurseForge, MultiMC/Prism and MCBBS; export `.mrpack`, CurseForge,
   MultiMC/Prism and a full zip.

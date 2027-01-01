@@ -200,4 +200,26 @@
     <string name="f_mod_advice">Smart mod advice</string>
     <string name="f_mod_advice_sum">Before installing and before Play, check for missing or clashing mods, mods for another Minecraft version and mods known to fail on Android, with one-tap fixes.</string>
     <string name="f_mod_profiles_sum">Switch between sets of mods, packs and shaders (Performance, Shaders, All mods) from the instance page or by long-pressing Play.</string>
+    <string name="s_curseforge">CurseForge</string>
+    <string name="s_curseforge_sum">Your API key for browsing and downloading from CurseForge</string>
+    <string name="cf_guide_title">Get a free key</string>
+    <string name="cf_step_1">Open the CurseForge console and sign in.</string>
+    <string name="cf_step_2">Create an API key and copy it.</string>
+    <string name="cf_step_3">Paste it below and tap Save.</string>
+    <string name="cf_open_console">Open CurseForge console</string>
+    <string name="cf_key_saved">A key is saved</string>
+    <string name="cf_no_key">No key saved</string>
+    <string name="cf_key">API key</string>
+    <string name="cf_new_key">Replace with a new key</string>
+    <string name="cf_show">Show key</string>
+    <string name="cf_hide">Hide key</string>
+    <string name="cf_save">Save</string>
+    <string name="cf_test">Test</string>
+    <string name="cf_remove">Remove</string>
+    <string name="cf_cancel">Cancel</string>
+    <string name="cf_works">CurseForge accepts this key.</string>
+    <string name="cf_refused">CurseForge key missing or invalid. Copy the whole key from the console and try again.</string>
+    <string name="cf_remove_title">Remove the CurseForge key?</string>
+    <string name="cf_remove_body">Installed mods stay. CurseForge browsing, downloads and updates stop until you enter a key again.</string>
+    <string name="cf_privacy">The key is stored encrypted on this device only and is sent only to CurseForge. It is never part of logs, crash reports, exports or backups, so enter it again on each device.</string>
 </resources>

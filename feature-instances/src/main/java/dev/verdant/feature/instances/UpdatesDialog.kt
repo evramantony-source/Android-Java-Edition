@@ -40,6 +40,7 @@ fun UpdatesDialog(state: UpdatesUi, vm: InstanceViewModel) {
         title = { Text(stringResource(R.string.updates_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (state.unchecked > 0) Text(stringResource(R.string.updates_unchecked, state.unchecked), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
                 when {
                     state.checking -> {
                         Text(stringResource(R.string.updates_checking))

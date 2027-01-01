@@ -117,6 +117,7 @@ object ProjectRefs {
                 "texture-packs" -> ProjectType.RESOURCE_PACK
                 "shaders" -> ProjectType.SHADER
                 "data-packs" -> ProjectType.DATAPACK
+                "worlds" -> ProjectType.WORLD
                 else -> return null
             }
             return ProjectRef(Platform.CURSEFORGE, m.groupValues[2], type)

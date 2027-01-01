@@ -486,7 +486,7 @@ affected; the fix is in the file named.
 | Skin Studio: apply to a Microsoft account | `api.minecraftservices.com/minecraft/profile/skins` | Same code as the Accounts wardrobe: `core/.../auth/MinecraftProfileApi.kt`. Offline and authlib-injector accounts are unaffected. |
 | Skin Studio: apply to an authlib-injector account | That account's own server (`{api}/api/user/profile/{uuid}/skin`) | Servers decide whether launchers may upload; a refusal is shown as "doesn't let launchers change the skin". Nothing to fix in the launcher. |
 | Skin & Cape Search: player lookup | Same Mojang endpoints as the Skin Studio import | Same fix (`MojangPlayerApi.kt`). The Gallery tab is unaffected. |
-| Skin & Cape Search: gallery | `api.mineskin.org/v2/skins` (no key) | The Gallery tab shows the error; player lookup keeps working. If MineSkin changes its API, update `core/.../skins/MineSkinApi.kt` (tests in `MineSkinApiTest`). If it starts requiring a key, the gallery needs one added as a build secret like the CurseForge key, or the tab can be turned off in Settings → Features. |
+| Skin & Cape Search: gallery | `api.mineskin.org/v2/skins` (no key) | The Gallery tab shows the error; player lookup keeps working. If MineSkin changes its API, update `core/.../skins/MineSkinApi.kt` (tests in `MineSkinApiTest`). If it starts requiring a key, the gallery needs one entered in Settings like the CurseForge key (D-122), or the tab can be turned off in Settings → Features. |
 | Cape Studio: Microsoft official capes | `api.minecraftservices.com/minecraft/profile` (list), `…/minecraft/profile/capes/active` (switch, hide); pictures from `textures.minecraft.net` | `core/.../auth/MinecraftProfileApi.kt`, shared with the Accounts wardrobe. Designing capes and offline/authlib-injector capes are unaffected. |
 | Cape Studio: authlib-injector capes | That account's server (`{api}/api/user/profile/{uuid}/cape`) | Many servers don't accept capes from launchers; the server's refusal is shown. Nothing to fix in the launcher. |
 | Resource Pack Creator | None online: it reads the installed client jar. It depends on the jar's `version.json` `pack_version` (and its layout before 1.14) | If a future version changes how `pack_version` is written, the New pack dialog says the format can't be read for that version. Fix `core/.../packs/PackFormat.kt` (`fromJar`); `ResourcePacksTest` has a case per era, and the "Resource pack" launch-test rows show whether the game accepts the result. |
@@ -631,3 +631,26 @@ run it, and commit `controls/src/main/assets/controls/verdant_default.json`.
 `LayoutGeometryTest` fails if any two buttons overlap, or a button leaves the screen, on screens
 from 540×320 dp to a 13" tablet. A default that a player never changed is replaced on update. One
 they edited is left alone.
+
+## 11. CurseForge
+
+**The key.** Each player enters their own key in **Settings → CurseForge**. Nothing to set up on GitHub: if
+the old `CURSEFORGE_API_KEY` secret exists, delete it (Settings → Secrets and variables → Actions). Never
+paste a key into an issue, a workflow or a file. If a key leaks, delete it at console.curseforge.com and
+create a new one.
+
+| What you see | What to do |
+|---|---|
+| "CurseForge key missing or invalid" in the app | **Settings → CurseForge → Test**. If it fails, copy the whole key again or create a new one. |
+| The same message, and Test says the key works | CurseForge refuses that one request. Send `launcher_latest.log`; the key is never in it. |
+| Downloads fail after CurseForge moved its files to a new address | Add the new host to `HOSTS` in `core/.../net/CurseForgeAuth.kt`. The key goes only to hosts on that list. |
+| A project type is missing or empty | The class numbers are in `core/.../content/CurseForgeSource.kt`; CurseForge lists them at `/v1/categories?gameId=432&classesOnly=true`. |
+| The **P6 checks (curseforge)** row fails | Open its artifact: `runner.txt` names the check, `ui/` has a screenshot of each step. |
+
+**Tests need no key.** `core/src/mockapi/.../FakeCurseForge.kt` is a small server that answers like
+CurseForge. The unit tests (`CurseForgeTest`) and the emulator row both use it: no key, invalid key,
+blocked file, search, and mod and modpack installs. It can't show that CurseForge changed something, so
+check with your own key now and then (docs/TEST_REPORT.md, P4-9).
+
+**Does `edge.forgecdn.net` need the key?** On 1 January 2027 it still gave files without one. The app
+sends the key there anyway, so it keeps working if CurseForge starts asking for it.

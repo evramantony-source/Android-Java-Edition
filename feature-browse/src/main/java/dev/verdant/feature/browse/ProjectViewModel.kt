@@ -27,6 +27,7 @@ data class ProjectUi(
     val loading: Boolean = true,
     val error: String? = null,
     val fix: String? = null,
+    val keyProblem: Boolean = false,
     val versions: List<ProjectVersion> = emptyList(),
     val versionsLoading: Boolean = false,
     val versionsError: String? = null,
@@ -55,11 +56,16 @@ class ProjectViewModel @Inject constructor(
     private val _ui = MutableStateFlow(ProjectUi(target = actions.instance(saved.get<String>("instanceId"))))
     val ui: StateFlow<ProjectUi> = _ui.asStateFlow()
     val instances get() = actions.instanceList
+    val blocked get() = actions.blocked
+    fun importBlocked(uris: List<android.net.Uri>) = viewModelScope.launch { actions.importBlocked(uris) }
+    fun dismissBlocked() = actions.dismissBlocked()
     private var pendingVersion: ProjectVersion? = null
     private var pendingTarget: Instance? = null
 
     init {
         load()
+        // Back from Settings with a key: try again.
+        viewModelScope.launch { actions.hasCurseForgeKey.drop(1).collect { if (it && _ui.value.keyProblem) load() } }
         viewModelScope.launch { actions.busy.collect { b -> _ui.update { it.copy(busy = id in b) } } }
         viewModelScope.launch { actions.changes.drop(1).collect { refreshInstalled() } }
         viewModelScope.launch { favorites.load(); favorites.items.collect { _ui.update { it.copy(favorite = favorites.isFavorite(platform, it.project?.summary?.id ?: id)) } } }
@@ -71,7 +77,7 @@ class ProjectViewModel @Inject constructor(
     }
 
     fun load() = viewModelScope.launch {
-        _ui.update { it.copy(loading = true, error = null) }
+        _ui.update { it.copy(loading = true, error = null, fix = null, keyProblem = false) }
         try {
             val p = actions.sources[platform].project(id)
             _ui.update { it.copy(project = p, loading = false, favorite = favorites.isFavorite(platform, p.summary.id)) }
@@ -79,7 +85,7 @@ class ProjectViewModel @Inject constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            _ui.update { it.copy(loading = false, error = e.message ?: e.toString(), fix = (e as? ContentException)?.fix) }
+            _ui.update { it.copy(loading = false, error = e.message ?: e.toString(), fix = (e as? ContentException)?.fix, keyProblem = e is dev.verdant.core.content.CurseForgeKeyProblem) }
         }
     }
 
@@ -146,7 +152,7 @@ class ProjectViewModel @Inject constructor(
         }
         try {
             val plan = actions.plan(t, p, version, world)
-            if (plan.items.size == 1 && plan.missing.isEmpty() && plan.conflicts.isEmpty() && plan.advice.isEmpty() && !plan.alreadyInstalled) actions.install(plan, p.title)
+            if (plan.simple) actions.install(plan, p.title)
             else _ui.update { it.copy(confirm = plan) }
         } catch (e: CancellationException) {
             throw e

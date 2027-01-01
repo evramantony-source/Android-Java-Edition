@@ -48,6 +48,7 @@ import kotlinx.serialization.Serializable
 @Serializable object HomeRoute
 @Serializable object LibraryRoute
 @Serializable object BrowseRoute
+@Serializable object CurseForgeKeyRoute
 @Serializable object AccountsRoute
 @Serializable object SettingsRoute
 @Serializable object StudioRoute
@@ -111,15 +112,17 @@ fun VerdantNavHost(vm: MainViewModel, crash: CrashRoute?, onCrashShown: () -> Un
     LaunchedEffect(skin) { val id = skin ?: return@LaunchedEffect; onSkinHandled(); nav.navigate(SkinStudioRoute(id)) }
     // Hub tools that start a game: open the instance and start it (into a world or server when asked).
     fun play(id: String, join: QuickJoin?) { open(id); if (vm.launcher.running.value == null) vm.launcher.launch(id, join = join) }
+    fun curseForgeKey() = nav.navigate(CurseForgeKeyRoute) { launchSingleTop = true }
     fun project(platform: String, id: String, instanceId: String?) = nav.navigate(ProjectRoute(platform, id, instanceId))
 
     AppShell(vm, TOP, selected, ::top, ::open, onManageAccounts = { top(AccountsRoute) }, showChrome = chrome) { modifier ->
         NavHost(nav, startDestination = HomeRoute, modifier = modifier) {
             composable<HomeRoute> { HomeScreen(onOpen = ::open, onCreate = { creating = true }, onLibrary = { top(LibraryRoute) }) }
             composable<LibraryRoute> { LibraryScreen(onOpen = ::open, onCreate = { creating = true }) }
-            composable<BrowseRoute> { BrowseScreen(onOpenProject = ::project) }
-            composable<InstanceBrowseRoute> { BrowseScreen(onOpenProject = ::project, onBack = { nav.popBackStack() }) }
-            composable<ProjectRoute> { ProjectScreen(onBack = { nav.popBackStack() }) }
+            composable<BrowseRoute> { BrowseScreen(onOpenProject = ::project, onCurseForgeKey = ::curseForgeKey) }
+            composable<InstanceBrowseRoute> { BrowseScreen(onOpenProject = ::project, onBack = { nav.popBackStack() }, onCurseForgeKey = ::curseForgeKey) }
+            composable<ProjectRoute> { ProjectScreen(onBack = { nav.popBackStack() }, onCurseForgeKey = ::curseForgeKey) }
+            composable<CurseForgeKeyRoute> { dev.verdant.feature.settings.CurseForgeScreen(onBack = { nav.popBackStack() }) }
             composable<AccountsRoute> { AccountsScreen() }
             composable<StudioRoute> {
                 val s by vm.settings.collectAsStateWithLifecycle()

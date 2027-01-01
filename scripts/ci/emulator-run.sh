@@ -19,6 +19,7 @@
 # LOADER_VERSION (environment): a loader build for the instance; without it the CI hook takes the one
 # the launcher picks. The build used is written to loader-version.txt.
 # Scenario "crash" also reads the crash screen at two font sizes (scripts/ci/crash-ui-check.py).
+# Scenario "curseforge" also drives the key settings and Browse (scripts/ci/curseforge-ui.py).
 # RENDERER (environment): a renderer id or name for the instance (else the launcher's choice).
 #
 # DISPLAY_SCALE (environment, a resolution scale in percent): the display test. The emulator starts
@@ -394,6 +395,12 @@ if [ "$SCENARIO" = crash ] && [ "$status" = pass ] && device_ok; then
     for i in 1 2 3 4 5 6 7; do adb shell input swipe $((W/2)) $((H*30/100)) $((W/2)) $((H*85/100)) 200; done; sleep 1
   done
   adb shell settings put system font_scale 1.0
+fi
+if [ "$SCENARIO" = curseforge ] && [ "$status" = pass ] && device_ok; then
+  python3 "$(dirname "$0")/curseforge-ui.py" "$OUT/ui" > "$OUT/.ui" 2>&1 || status=fail
+  log "CurseForge screens:"; tee -a "$OUT/runner.txt" < "$OUT/.ui"; rm -f "$OUT/.ui"
+  # The mock key (FakeCurseForge.KEY) must not show up in the phone's log either.
+  if grep -qaF "0123456789abcdefghijklmnopqrstuvwxyzABCDEF" "$OUT/logcat.txt"; then log "The CurseForge key is in logcat"; status=fail; fi
 fi
 collect
 ci_lines | sed -n 's/^INSTANCE [^ ]* [^ ]* [A-Z_]* \([^ ]*\) api=.*/\1/p' | tail -1 | tr -d '\r' > "$OUT/loader-version.txt"

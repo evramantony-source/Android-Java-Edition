@@ -204,4 +204,26 @@
     <string name="f_mod_advice">نصائح المودات الذكية</string>
     <string name="f_mod_advice_sum">قبل التثبيت وقبل اللعب، يتحقق من المودات الناقصة أو المتعارضة، والمودات المخصصة لإصدار آخر من ماينكرافت، والمودات المعروف أنها لا تعمل على أندرويد، مع إصلاح بنقرة واحدة.</string>
     <string name="f_mod_profiles_sum">التبديل بين مجموعات المودات والحزم والظلال (الأداء، الظلال، كل المودات) من صفحة النسخة أو بالضغط المطول على زر اللعب.</string>
+    <string name="s_curseforge">CurseForge</string>
+    <string name="s_curseforge_sum">مفتاح API الخاص بك للتصفح والتنزيل من CurseForge</string>
+    <string name="cf_guide_title">احصل على مفتاح مجاني</string>
+    <string name="cf_step_1">افتح لوحة تحكم CurseForge وسجّل الدخول.</string>
+    <string name="cf_step_2">أنشئ مفتاح API وانسخه.</string>
+    <string name="cf_step_3">ألصقه أدناه واضغط «حفظ».</string>
+    <string name="cf_open_console">فتح لوحة تحكم CurseForge</string>
+    <string name="cf_key_saved">يوجد مفتاح محفوظ</string>
+    <string name="cf_no_key">لا يوجد مفتاح محفوظ</string>
+    <string name="cf_key">مفتاح API</string>
+    <string name="cf_new_key">استبداله بمفتاح جديد</string>
+    <string name="cf_show">إظهار المفتاح</string>
+    <string name="cf_hide">إخفاء المفتاح</string>
+    <string name="cf_save">حفظ</string>
+    <string name="cf_test">اختبار</string>
+    <string name="cf_remove">إزالة</string>
+    <string name="cf_cancel">إلغاء</string>
+    <string name="cf_works">يقبل CurseForge هذا المفتاح.</string>
+    <string name="cf_refused">مفتاح CurseForge مفقود أو غير صالح. انسخ المفتاح كاملًا من لوحة التحكم وحاول مجددًا.</string>
+    <string name="cf_remove_title">إزالة مفتاح CurseForge؟</string>
+    <string name="cf_remove_body">تبقى المودات المثبتة. يتوقف التصفح والتنزيل والتحديث من CurseForge حتى تُدخل مفتاحًا من جديد.</string>
+    <string name="cf_privacy">يُحفظ المفتاح مشفّرًا على هذا الجهاز فقط ولا يُرسل إلا إلى CurseForge. ولا يدخل أبدًا في السجلات أو تقارير الأعطال أو الملفات المصدّرة أو النسخ الاحتياطية، لذا أدخله مجددًا على كل جهاز.</string>
 </resources>
