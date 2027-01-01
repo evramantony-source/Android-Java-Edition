@@ -56,7 +56,8 @@ would wait forever, so **Play** stops and tells you what is missing:
 - **Get … files from CurseForge** downloads them with your key. Files whose authors block other apps are left
   for you: open their page from the instance's **Content** tab, then tap **Import downloaded files**.
 - No key yet? Add it in **Settings → CurseForge**, then press **Play** again.
-- **Disable 1 mod** turns the checker off so you can play without the files. Mods that need them may not work.
+- **Disable 1 mod** turns the checker off so you can try without the files. Better MC [FORGE] starts that way;
+  Better MC [FABRIC] crashes, because other mods in it need them.
 
 With a key saved, the files are downloaded while the pack installs.
 

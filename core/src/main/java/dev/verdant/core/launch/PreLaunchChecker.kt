@@ -131,7 +131,7 @@ object PreLaunchChecker {
             ),
             LaunchIssue(
                 "pack-files-checker", IssueLevel.BLOCKER, "The pack would wait forever for those files",
-                "Its Missing Mods Checker opens a window that Android can't show, and the game doesn't start until every file is there. You can turn it off and play without the files, but mods that need them may not work.",
+                "Its Missing Mods Checker opens a window that Android can't show, and the game doesn't start until every file is there. You can turn it off and try without the files, but if other mods need them the game crashes while starting.",
                 LaunchFix.DisableMods(checker),
             ),
         )

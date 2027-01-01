@@ -198,6 +198,18 @@ by one tap; the `crash` row reads the crash screen at normal and large font size
 0.31.0-beta.9) got equally far. The crash screen was read and looked at on a 320 dp wide screen at
 font size 1.0 and 1.6.
 
+### Better MC (BMC4 v59 Forge, BMC2 v40 Fabric, both from Modrinth; D-123, D-125, D-126)
+
+| Check, 1 January 2027 | BMC4 | BMC2 |
+|---|---|---|
+| Install | passed, 340/340 files | passed, 336/336 files |
+| Play as it is | froze: its Missing Mods Checker waits for 51 CurseForge files | froze: the same, 34 files |
+| Checker turned off, without those files | **reached the title screen** | crashed while loading: mods need TerraBlender, Balm and FTB Library, which are on the list |
+| With all files | not tested: needs a real CurseForge key | not tested: needs a real CurseForge key |
+
+BMC2 also froze on a console question from its Memory Settings mod when it had less than 3000 MB. With D-126
+the question is answered once and loading goes on.
+
 ### Real devices (Firebase Test Lab)
 
 `.github/workflows/device-test.yml` runs the **arm64** debug APK on real phones in Firebase Test Lab
